@@ -11,3 +11,6 @@ data/*.db
 data/*.db-journal
 data/*.db-shm
 data/*.db-wal
+
+# Plan de implementación local (no se publica)
+IMPLEMENTATION_PLAN.md
