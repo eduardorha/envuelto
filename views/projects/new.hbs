@@ -27,11 +27,11 @@
     </label>
     <div class="form-grid">
       <label>Nombre
-        <input name="name" required maxlength="100" placeholder="ENVuelto" autofocus>
+        <input name="name" required maxlength="100" placeholder="ENVuelto" autofocus data-slug-source>
       </label>
       <label>Slug
-        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="envuelto">
-        <span class="hint">Solo minúsculas, números y guiones.</span>
+        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="envuelto" data-slug-target>
+        <span class="hint">Se genera desde el nombre. Solo minúsculas, números y guiones.</span>
       </label>
     </div>
     <label>Descripción
@@ -43,3 +43,5 @@
     </div>
   </form>
 </div>
+
+<script src="/slug.js" defer></script>

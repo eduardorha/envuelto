@@ -23,8 +23,8 @@ export class WorkspacesController {
   @Get('new')
   @Roles(UserRole.ADMIN)
   @Render('workspaces/new')
-  newWorkspace() {
-    return { title: 'Nuevo espacio de trabajo' };
+  newWorkspace(@Req() request: Request) {
+    return { title: 'Nuevo espacio de trabajo', user: request.user };
   }
 
   @Post()

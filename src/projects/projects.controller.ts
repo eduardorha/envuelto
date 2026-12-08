@@ -40,6 +40,7 @@ export class ProjectsController {
   async newProject(@Req() request: Request, @Query('workspaceId') workspaceId?: string) {
     return {
       title: 'Nuevo proyecto',
+      user: request.user,
       selectedWorkspaceId: workspaceId ?? '',
       workspaces: await this.workspaces.listForUser(request.user!),
     };
