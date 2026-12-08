@@ -14,3 +14,6 @@ data/*.db-wal
 
 # Plan de implementación local (no se publica)
 IMPLEMENTATION_PLAN.md
+
+# Documentación interna local (no se publica)
+docs/
