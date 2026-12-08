@@ -1,0 +1,34 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Nuevo espacio</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Nuevo espacio de trabajo</h1>
+    <p class="subtitle">Un espacio agrupa proyectos. Por ejemplo: “Personal” con ENVuelto, POSole y Sica.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="/workspaces">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Nombre
+        <input name="name" required maxlength="100" placeholder="Personal" autofocus>
+      </label>
+      <label>Slug
+        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="personal">
+        <span class="hint">Solo minúsculas, números y guiones.</span>
+      </label>
+    </div>
+    <label>Descripción
+      <textarea name="description" maxlength="500" rows="4" placeholder="Qué agrupa este espacio y quién lo usa…"></textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="plus"}}Crear espacio</button>
+      <a class="button secondary" href="/workspaces">Cancelar</a>
+    </div>
+  </form>
+</div>

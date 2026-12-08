@@ -1,0 +1,80 @@
+<div class="page-header">
+  <div>
+    <h1>Mi perfil</h1>
+    <p class="subtitle">Consulta los datos de tu cuenta y actualiza tu contraseña de acceso.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects">{{> icon name="arrow-left"}}Volver a proyectos</a>
+  </div>
+</div>
+
+<div class="profile-grid">
+  <section class="panel" aria-labelledby="profile-summary-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="profile-summary-title">Cuenta</h2>
+        <p>Información de tu usuario en ENVuelto.</p>
+      </div>
+    </div>
+
+    <div class="profile-identity">
+      <span class="avatar avatar-lg" aria-hidden="true">{{initial profile.email}}</span>
+      <div>
+        <strong>{{profile.email}}</strong>
+        <span class="badge">{{profile.role}}</span>
+      </div>
+    </div>
+
+    <dl class="meta-list">
+      <dt>Estado</dt>
+      <dd>
+        {{#if profile.isActive}}
+          <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activa</span>
+        {{else}}
+          <span class="badge badge-missing">Inactiva</span>
+        {{/if}}
+      </dd>
+      <dt>Cuenta creada</dt>
+      <dd>{{datetime profile.createdAt}}</dd>
+      <dt>Última actualización</dt>
+      <dd>{{datetime profile.updatedAt}}</dd>
+    </dl>
+  </section>
+
+  <section class="panel" aria-labelledby="password-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="password-title">{{> icon name="key"}}Cambiar contraseña</h2>
+        <p>Confirma tu contraseña actual y define una nueva.</p>
+      </div>
+    </div>
+
+    {{#if error}}
+      <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+    {{/if}}
+
+    <form method="post" action="/profile/password">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>Contraseña actual
+        <input type="password" name="currentPassword" required autocomplete="current-password" placeholder="Tu contraseña actual" autofocus>
+      </label>
+      <div class="form-grid">
+        <label>Nueva contraseña
+          <input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+        </label>
+        <label>Confirmar contraseña
+          <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Repite la nueva contraseña">
+        </label>
+      </div>
+      <p class="hint">La nueva contraseña debe tener al menos 8 caracteres y ser diferente de la actual.</p>
+      <div class="notice">
+        {{> icon name="shield"}}
+        <span>Al actualizarla se cerrarán las demás sesiones activas. Esta sesión se mantendrá abierta.</span>
+      </div>
+      <div class="form-actions">
+        <button type="submit">{{> icon name="key"}}Actualizar contraseña</button>
+        <a class="button secondary" href="/projects">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>

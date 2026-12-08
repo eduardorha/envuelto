@@ -1,0 +1,100 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">{{submission.environment.project.name}}</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables · {{submission.environment.label}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{title}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{title}}</h1>
+    <p class="subtitle">Archivo <strong>{{submission.originalFilename}}</strong> · {{submission.environment.project.name}} · ambiente <strong>{{submission.environment.label}}</strong></p>
+  </div>
+  <div class="page-actions">
+    <span class="badge {{#if (eq submission.status "PENDING")}}badge-new{{else}}badge-ok{{/if}}">{{submission.status}}</span>
+  </div>
+</div>
+
+<div class="panel">
+  <p class="muted">Los valores no se muestran. Solo se informa la categoría de cada clave. Las claves con valor canónico configurado se aplican con el valor del catálogo (<code>CATALOG_PRECEDENCE</code>). Las variables existentes ausentes del archivo se pueden eliminar marcando la casilla y escribiendo <code>ELIMINAR</code>.</p>
+  <div class="pills">
+    <span class="badge badge-new">{{summary.newVariables}} nuevas</span>
+    <span class="badge badge-updated">{{summary.updated}} actualizadas</span>
+    <span class="badge badge-unchanged">{{summary.unchanged}} sin cambios</span>
+    <span class="badge badge-precedence">{{summary.catalogPrecedence}} catálogo prevalece</span>
+    <span class="badge badge-missing">{{summary.missingFromFile}} ausentes del archivo</span>
+    {{#if summary.warnings}}<span class="badge badge-new">{{summary.warnings}} advertencia(s) del catálogo</span>{{/if}}
+  </div>
+  {{#if missingRequired.length}}
+    <div class="warning" style="margin-top:0.85rem">
+      {{> icon name="alert"}}
+      <div>
+        <strong>Variables obligatorias ausentes en el archivo:</strong>
+        <div class="pills" style="margin-top:0.3rem">{{#each missingRequired}}<code>{{this}}</code>{{/each}}</div>
+        <p>Puedes continuar igualmente; la operación quedará registrada en auditoría.</p>
+      </div>
+    </div>
+  {{/if}}
+</div>
+
+<form method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/env-imports/{{submission.id}}/apply">
+  <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+  <div class="table-wrap mt-1">
+    <table>
+      <thead><tr><th>Aplicar</th><th>Línea</th><th>Clave</th><th>Categoría</th><th>Advertencias</th></tr></thead>
+      <tbody>
+        {{#each entries}}
+          <tr class="{{#if warnings.length}}row-warning{{/if}}">
+            <td>
+              <div class="checkbox-row">
+                {{#if defaultSelected}}<input type="checkbox" name="selectedKeys" value="{{key}}" checked title="Aplicar este cambio" aria-label="Aplicar {{key}}">{{/if}}
+                {{#if deletable}}<input type="checkbox" name="deleteKeys" value="{{key}}" title="Eliminar esta variable" aria-label="Eliminar {{key}}">{{/if}}
+              </div>
+            </td>
+            <td class="muted">{{#if lineNumber}}{{lineNumber}}{{else}}—{{/if}}</td>
+            <td class="cell-key"><code>{{key}}</code>{{#if isNew}} <span class="badge badge-new">Nueva</span>{{/if}}</td>
+            <td>
+              {{#if (eq category "NEW")}}<span class="badge badge-new">NEW</span>
+              {{else if (eq category "UPDATED")}}<span class="badge badge-updated">UPDATED</span>
+              {{else if (eq category "UNCHANGED")}}<span class="badge badge-unchanged">UNCHANGED</span>
+              {{else if (eq category "CATALOG_PRECEDENCE")}}<span class="badge badge-precedence">CATALOG_PRECEDENCE</span>
+              {{else}}<span class="badge badge-missing">MISSING_FROM_FILE</span>{{/if}}
+            </td>
+            <td>{{#each warnings}}<div class="muted"><code>{{code}}</code> {{message}}</div>{{/each}}</td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  {{#if (eq submission.status "PENDING")}}
+    {{#if submission.changeRequestId}}
+      <div class="warning mt-1">
+        {{> icon name="clock"}}
+        <span>Esta importación ya generó una solicitud de aprobación. Revísala en <a href="/projects/{{projectId}}/change-requests/{{submission.changeRequestId}}">solicitudes de cambio</a>.</span>
+      </div>
+    {{else}}
+      <div class="panel mt-1">
+        <label>Confirmación de borrado
+          <input name="deleteConfirmation" maxlength="50" placeholder="Escribe ELIMINAR solo si marcaste casillas de borrado">
+          <span class="hint">Obligatorio si seleccionas variables ausentes del archivo para eliminar.</span>
+        </label>
+      </div>
+      <div class="actions mt-1">
+        <button type="submit">{{#if requireApproval}}{{> icon name="send"}}Solicitar aprobación{{else}}{{> icon name="check"}}Aplicar cambios seleccionados y crear versión{{/if}}</button>
+      </div>
+    {{/if}}
+  {{/if}}
+</form>
+
+{{#if (eq submission.status "PENDING")}}
+  {{#unless submission.changeRequestId}}
+    <form class="inline-form mt-1" method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/env-imports/{{submission.id}}/reject" data-confirm="¿Descartar esta importación?">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button class="danger-soft" type="submit">{{> icon name="trash"}}Descartar importación</button>
+    </form>
+  {{/unless}}
+{{/if}}

@@ -1,0 +1,104 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/change-requests">Solicitudes</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Detalle</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Solicitud de cambio</h1>
+    <p class="subtitle">Revisa el alcance antes de aprobar, rechazar o cancelar.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects/{{projectId}}/change-requests">{{> icon name="arrow-left"}}Volver a solicitudes</a>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Resumen</h2>
+      {{#if (eq changeRequest.status "PENDING")}}<span class="badge badge-new">{{changeRequest.status}}</span>
+      {{else if (eq changeRequest.status "APPROVED")}}<span class="badge badge-updated">{{changeRequest.status}}</span>
+      {{else if (eq changeRequest.status "APPLIED")}}<span class="badge badge-ok">{{changeRequest.status}}</span>
+      {{else if (eq changeRequest.status "REJECTED")}}<span class="badge badge-missing">{{changeRequest.status}}</span>
+      {{else}}<span class="badge badge-unchanged">{{changeRequest.status}}</span>{{/if}}
+    </div>
+    <dl class="meta-list">
+      <dt>ID</dt><dd><code>{{changeRequest.id}}</code></dd>
+      <dt>Operación</dt><dd>{{changeRequest.operationType}}</dd>
+      <dt>Ambiente</dt><dd><span class="badge">{{changeRequest.environment.label}}</span></dd>
+      <dt>Solicitante</dt><dd>{{changeRequest.requestedBy.email}}</dd>
+      <dt>Aprobador</dt><dd>{{#if changeRequest.approvedBy}}{{changeRequest.approvedBy.email}}{{else}}<span class="muted">—</span>{{/if}}</dd>
+      <dt>Creada</dt><dd>{{datetime changeRequest.createdAt}}</dd>
+      <dt>Expira</dt><dd>{{datetime changeRequest.expiresAt}}</dd>
+      {{#if changeRequest.approvedAt}}<dt>Aprobada</dt><dd>{{changeRequest.approvedAt}}</dd>{{/if}}
+      {{#if changeRequest.appliedAt}}<dt>Aplicada</dt><dd>{{datetime changeRequest.appliedAt}}</dd>{{/if}}
+      {{#if changeRequest.rejectionReason}}<dt>Motivo de rechazo</dt><dd>{{changeRequest.rejectionReason}}</dd>{{/if}}
+    </dl>
+    <div class="notice" style="margin-top:1rem">
+      {{> icon name="lock"}}
+      <span>Los valores de las variables nunca se muestran; solo claves, acciones y advertencias.</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Cambios incluidos ({{changeRequest.items.length}})</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Clave</th><th>Acción</th><th>Categoría</th></tr></thead>
+        <tbody>
+          {{#each changeRequest.items}}
+            <tr>
+              <td class="cell-key"><code>{{key}}</code></td>
+              <td>{{action}}</td>
+              <td>{{#if metadata.category}}<span class="badge">{{metadata.category}}</span>{{else}}<span class="muted">—</span>{{/if}}</td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{{#if canApprove}}
+  <div class="panel mt-1">
+    <div class="panel-header">
+      <div>
+        <h2>Aprobación</h2>
+        <p>Aprobar aplicará los cambios de inmediato y creará una nueva versión.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <form method="post" action="/projects/{{projectId}}/change-requests/{{changeRequest.id}}/approve">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <button type="submit">{{> icon name="check-circle"}}Aprobar y aplicar</button>
+      </form>
+    </div>
+    <hr class="divider">
+    <form method="post" action="/projects/{{projectId}}/change-requests/{{changeRequest.id}}/reject">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>Motivo del rechazo (opcional)
+        <input name="reason" maxlength="500" placeholder="Explica por qué no se aplica este cambio">
+      </label>
+      <div class="form-actions">
+        <button class="danger" type="submit">{{> icon name="circle-x"}}Rechazar</button>
+      </div>
+    </form>
+  </div>
+{{/if}}
+
+{{#if canCancel}}
+  <div class="actions mt-1">
+    <form method="post" action="/projects/{{projectId}}/change-requests/{{changeRequest.id}}/cancel" class="inline-form" data-confirm="¿Cancelar esta solicitud?">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button class="danger-soft" type="submit">{{> icon name="x"}}Cancelar solicitud</button>
+    </form>
+  </div>
+{{/if}}

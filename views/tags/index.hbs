@@ -1,0 +1,72 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Etiquetas</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Etiquetas del proyecto</h1>
+    <p class="subtitle">Clasifica variables por dominio, equipo o criticidad. Eliminar una etiqueta no elimina sus variables.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Nueva etiqueta</h2>
+      <p>Elige un nombre corto y un color para identificarla rápidamente.</p>
+    </div>
+  </div>
+  <form method="post" action="/projects/{{projectId}}/tags" class="toolbar-search" style="align-items:flex-end">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label class="grow">Nombre
+      <input name="name" required maxlength="50" placeholder="database">
+    </label>
+    <label style="flex:0 0 auto">Color
+      <input name="color" type="color" value="#3366cc">
+    </label>
+    <button type="submit">{{> icon name="plus"}}Crear</button>
+  </form>
+</div>
+
+<div class="panel flush">
+  {{#if tags.length}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Color</th><th>Nombre</th><th>Variables</th><th class="cell-actions">Acciones</th></tr></thead>
+        <tbody>
+          {{#each tags}}
+            <tr>
+              <td><span style="display:inline-block;width:1rem;height:1rem;border-radius:4px;background:{{#if color}}{{color}}{{else}}#888{{/if}}"></span></td>
+              <td><code>{{name}}</code></td>
+              <td><span class="badge">{{_count.variables}}</span></td>
+              <td class="cell-actions">
+                <div class="actions tight" style="justify-content:flex-end">
+                  <form method="post" action="/projects/{{../projectId}}/tags/{{id}}" class="inline-form">
+                    <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+                    <input name="name" value="{{name}}" maxlength="50" required style="width:8rem">
+                    <input name="color" type="color" value="{{#if color}}{{color}}{{else}}#888888{{/if}}">
+                    <button type="submit" class="btn-sm">Guardar</button>
+                  </form>
+                  <form method="post" action="/projects/{{../projectId}}/tags/{{id}}/delete" data-confirm="¿Eliminar la etiqueta {{name}}? Las variables no se eliminan.">
+                    <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+                    <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty-state">
+      <span class="empty-icon">{{> icon name="tag"}}</span>
+      <h3>Sin etiquetas</h3>
+      <p>No hay etiquetas en este proyecto. Crea la primera para clasificar las variables.</p>
+    </div>
+  {{/if}}
+</div>

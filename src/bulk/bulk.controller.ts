@@ -1,0 +1,57 @@
+import { Body, Controller, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { AuthGuard } from '../auth/auth.guards';
+import { SessionService } from '../auth/session.service';
+import { ProjectAccessGuard } from '../projects/project-access.guard';
+import { ProjectPermissionGuard } from '../projects/project-permission.guard';
+import { ProjectPermissions } from '../projects/project-permissions';
+import { RequireProjectPermission } from '../projects/project-permissions.decorator';
+import { BulkOperationsService } from './bulk.service';
+import { BulkOperationDto } from './dto/bulk.dto';
+
+@Controller('projects/:projectId/environments/:environmentId/bulk')
+@UseGuards(AuthGuard, ProjectAccessGuard, ProjectPermissionGuard)
+export class BulkController {
+  constructor(
+    private readonly bulk: BulkOperationsService,
+    private readonly sessions: SessionService,
+  ) {}
+
+  @Post('preview')
+  @RequireProjectPermission(ProjectPermissions.EXECUTE_BULK_OPERATIONS)
+  @Render('bulk/preview')
+  async preview(
+    @Param('projectId') projectId: string,
+    @Param('environmentId') environmentId: string,
+    @Body() dto: BulkOperationDto,
+    @Req() request: Request,
+  ) {
+    const preview = await this.bulk.preview(projectId, environmentId, request.user!, dto);
+    return {
+      title: 'Previsualizar operación masiva',
+      projectId,
+      environmentId,
+      user: request.user,
+      preview,
+    };
+  }
+
+  @Post('apply')
+  @RequireProjectPermission(ProjectPermissions.EXECUTE_BULK_OPERATIONS)
+  async apply(
+    @Param('projectId') projectId: string,
+    @Param('environmentId') environmentId: string,
+    @Body() dto: BulkOperationDto,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.bulk.apply(projectId, environmentId, request.user!, dto);
+    if (result.applied) {
+      await this.sessions.setFlash(request.sessionId!, 'Operación masiva aplicada correctamente; se creó una nueva versión');
+      response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
+      return;
+    }
+    await this.sessions.setFlash(request.sessionId!, 'Solicitud de aprobación creada; un aprobador debe revisarla');
+    response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
+  }
+}

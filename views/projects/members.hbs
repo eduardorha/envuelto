@@ -1,0 +1,77 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Miembros</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Miembros del proyecto</h1>
+    <p class="subtitle">Asigna acceso y define el rol de cada persona dentro de este proyecto.</p>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:1rem">
+  <div class="panel-header">
+    <div>
+      <h2>Asignar usuario</h2>
+      <p>El usuario debe existir previamente en la plataforma.</p>
+    </div>
+  </div>
+  <form method="post" action="/projects/{{projectId}}/members" class="toolbar-search" style="align-items:flex-end">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label class="grow">Correo del usuario
+      <input type="email" name="email" required placeholder="developer@example.com">
+    </label>
+    <button type="submit">{{> icon name="users"}}Asignar como VIEWER</button>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Correo</th><th>Rol global</th><th>Estado</th><th>Rol en el proyecto</th><th class="cell-actions">Acciones</th></tr>
+    </thead>
+    <tbody>
+      {{#each members}}
+        <tr>
+          <td>
+            <div class="inline-form">
+              <span class="avatar" style="width:1.8rem;height:1.8rem;font-size:0.7rem">{{initial user.email}}</span>
+              <span>{{user.email}}</span>
+            </div>
+          </td>
+          <td><span class="badge">{{user.role}}</span></td>
+          <td>{{#if user.isActive}}<span class="badge badge-ok">{{> icon name="check"}}Activo</span>{{else}}<span class="badge badge-missing">Inactivo</span>{{/if}}</td>
+          <td>
+            <form method="post" action="/projects/{{../projectId}}/members/{{user.id}}" class="inline-form">
+              <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+              <select name="role" style="width:auto;min-width:12rem">
+                {{#each roleOptions}}
+                  <option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>
+                {{/each}}
+              </select>
+              <button type="submit" class="btn-sm">Guardar</button>
+            </form>
+          </td>
+          <td class="cell-actions">
+            <form method="post" action="/projects/{{../projectId}}/members/{{user.id}}/remove" data-confirm="¿Retirar a {{user.email}} del proyecto?">
+              <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+              <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}Retirar</button>
+            </form>
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</div>
+
+<div class="notice" style="margin-top:1rem">
+  {{> icon name="info"}}
+  <div>
+    <strong>Roles del proyecto</strong>
+    <p>VIEWER (lectura) · EDITOR (lectura y escritura de variables) · OPERATOR (+ transferencias y exportaciones) · APPROVER (aprobaciones y auditoría) · PROJECT_ADMIN (todos los permisos del proyecto).</p>
+  </div>
+</div>

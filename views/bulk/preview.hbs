@@ -1,0 +1,76 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Previsualización</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Previsualización de operación masiva</h1>
+    <p class="subtitle">Operación: <strong>{{preview.operation}}</strong> · Ambiente: {{preview.environment.label}}{{#if preview.target}} {{> icon name="arrow-right" class="icon-sm"}} {{preview.target.label}}{{/if}}</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}Volver a variables</a>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="pills">
+    <span class="badge">{{preview.summary.selected}} seleccionadas</span>
+    <span class="badge badge-new">{{preview.summary.applicable}} se aplicarán</span>
+    <span class="badge badge-unchanged">{{preview.summary.skipped}} omitidas</span>
+    {{#if preview.summary.conflicts}}<span class="badge badge-missing">{{preview.summary.conflicts}} conflictos</span>{{/if}}
+    {{#if preview.summary.catalogOverrides}}<span class="badge badge-precedence">{{preview.summary.catalogOverrides}} con valor de catálogo</span>{{/if}}
+    {{#if preview.summary.warnings}}<span class="badge badge-new">{{preview.summary.warnings}} advertencia(s)</span>{{/if}}
+  </div>
+  <p class="muted" style="margin-top:0.65rem">Los valores nunca se muestran. Las advertencias no bloquean la operación.</p>
+</div>
+
+<div class="panel flush mt-1">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Clave</th><th>Acción</th><th>Estado</th><th>Detalle</th><th>Advertencias</th></tr></thead>
+      <tbody>
+        {{#each preview.rows}}
+          <tr class="{{#if warnings.length}}row-warning{{/if}}">
+            <td class="cell-key"><code>{{key}}</code></td>
+            <td>{{action}}</td>
+            <td>
+              {{#if (eq status "APPLY")}}<span class="badge badge-new">APLICAR</span>
+              {{else if (eq status "CONFLICT")}}<span class="badge badge-missing">CONFLICTO</span>
+              {{else}}<span class="badge badge-unchanged">OMITIR</span>{{/if}}
+            </td>
+            <td>{{detail}}</td>
+            <td>{{#each warnings}}<div class="muted"><code>{{code}}</code> {{message}}</div>{{/each}}</td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{#if preview.summary.applicable}}
+  <form method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/bulk/apply">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <input type="hidden" name="operation" value="{{preview.input.operation}}">
+    {{#each preview.input.variableIds}}<input type="hidden" name="variableIds" value="{{this}}">{{/each}}
+    {{#if preview.input.tagId}}<input type="hidden" name="tagId" value="{{preview.input.tagId}}">{{/if}}
+    {{#if preview.input.content}}<input type="hidden" name="content" value="{{preview.input.content}}">{{/if}}
+    {{#if preview.input.confirmation}}<input type="hidden" name="confirmation" value="{{preview.input.confirmation}}">{{/if}}
+    {{#if preview.input.targetEnvironment}}<input type="hidden" name="targetEnvironment" value="{{preview.input.targetEnvironment}}">{{/if}}
+    <div class="actions mt-1">
+      <button type="submit">{{> icon name="check"}}Aplicar operación ({{preview.summary.applicable}} cambios)</button>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Cancelar</a>
+    </div>
+  </form>
+{{else}}
+  <div class="warning mt-1">
+    {{> icon name="alert"}}
+    <span>No hay cambios aplicables. Corrige la selección o los parámetros.</span>
+  </div>
+  <div class="actions mt-1">
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}Volver</a>
+  </div>
+{{/if}}

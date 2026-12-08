@@ -1,0 +1,80 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{workspace.slug}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{workspace.name}}</h1>
+    <p class="subtitle">{{#if workspace.description}}{{workspace.description}}{{else}}Sin descripción.{{/if}}</p>
+  </div>
+  <div class="page-actions">
+    {{#if isAdmin}}
+      <a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}Nuevo proyecto</a>
+      <a class="button secondary" href="/workspaces/{{workspace.id}}/edit">{{> icon name="edit"}}Editar espacio</a>
+    {{/if}}
+    <a class="button secondary" href="/workspaces">{{> icon name="arrow-left"}}Volver</a>
+  </div>
+</div>
+
+<div class="section-heading">
+  <h2>Proyectos</h2>
+  <span class="badge">{{workspace.projects.length}} proyectos</span>
+</div>
+
+{{#if workspace.projects.length}}
+  <div class="project-grid">
+    {{#each workspace.projects}}
+      <article class="project-card" data-search="{{name}} {{slug}}">
+        <header class="project-card-head">
+          <h2><a href="/projects/{{id}}">{{name}}</a></h2>
+          <code class="slug">{{slug}}</code>
+        </header>
+        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+        <div class="env-chips">
+          {{#each environments}}
+            <span class="env-chip env-{{name}}" title="{{label}} · {{_count.variables}} variables">
+              <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
+            </span>
+          {{/each}}
+        </div>
+        <footer class="project-card-foot">
+          <span>{{> icon name="database" class="icon-sm"}} {{environments.length}} ambientes</span>
+          <a class="button secondary btn-sm" href="/projects/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+        </footer>
+      </article>
+    {{/each}}
+  </div>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="folder"}}</span>
+    <h3>Este espacio aún no tiene proyectos</h3>
+    <p>Crea un proyecto y sus ambientes develop, staging y production se generarán automáticamente.</p>
+    {{#if isAdmin}}
+      <div class="actions"><a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}Crear proyecto</a></div>
+    {{/if}}
+  </div>
+{{/if}}
+
+{{#if isAdmin}}
+  <section class="panel danger-zone">
+    <div class="danger-zone-head">
+      <span class="danger-zone-icon">{{> icon name="alert"}}</span>
+      <div>
+        <h2>Eliminar espacio de trabajo</h2>
+        <p>
+          Se eliminarán permanentemente <strong>{{stats.projectCount}} {{#if (eq stats.projectCount 1)}}proyecto{{else}}proyectos{{/if}}</strong>,
+          <strong>{{stats.environmentCount}} {{#if (eq stats.environmentCount 1)}}ambiente{{else}}ambientes{{/if}}</strong> y
+          <strong>{{stats.variableCount}} {{#if (eq stats.variableCount 1)}}variable{{else}}variables{{/if}}</strong>,
+          junto con su historial, microservicios, etiquetas, miembros y solicitudes de cambio.
+          Esta acción no se puede deshacer.
+        </p>
+      </div>
+    </div>
+    <form method="post" action="/workspaces/{{workspace.id}}/delete" data-confirm="¿Eliminar el espacio {{workspace.name}} y TODOS sus proyectos? Se perderán {{stats.projectCount}} proyectos, {{stats.environmentCount}} ambientes y {{stats.variableCount}} variables, junto con su historial. Esta acción no se puede deshacer.">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button class="danger" type="submit">{{> icon name="trash"}}Eliminar espacio definitivamente</button>
+    </form>
+  </section>
+{{/if}}

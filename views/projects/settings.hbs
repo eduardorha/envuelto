@@ -1,0 +1,66 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios</a></li>
+  {{#if project.workspace}}
+    <li class="sep">/</li>
+    <li><a href="/workspaces/{{project.workspace.id}}">{{project.workspace.name}}</a></li>
+  {{/if}}
+  <li class="sep">/</li>
+  <li><a href="/projects/{{project.id}}">{{project.name}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Configurar</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Configurar proyecto</h1>
+    <p class="subtitle">Cambia los datos del proyecto o muévelo a otro espacio de trabajo.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="/projects/{{project.id}}/settings">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Espacio de trabajo
+      <select name="workspaceId" required>
+        {{#each workspaces}}
+          <option value="{{id}}" {{#if (eq id @root.project.workspaceId)}}selected{{/if}}>{{name}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <div class="form-grid">
+      <label>Nombre
+        <input name="name" required maxlength="100" value="{{project.name}}" autofocus>
+      </label>
+      <label>Slug
+        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{project.slug}}">
+      </label>
+    </div>
+    <label>Descripción
+      <textarea name="description" maxlength="500" rows="4">{{project.description}}</textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar cambios</button>
+      <a class="button secondary" href="/projects/{{project.id}}">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<section class="panel danger-zone">
+  <div class="danger-zone-head">
+    <span class="danger-zone-icon">{{> icon name="alert"}}</span>
+    <div>
+      <h2>Eliminar proyecto</h2>
+      <p>
+        Se eliminarán permanentemente <strong>{{environmentCount}} {{#if (eq environmentCount 1)}}ambiente{{else}}ambientes{{/if}}</strong>,
+        <strong>{{variableCount}} {{#if (eq variableCount 1)}}variable{{else}}variables{{/if}}</strong> y
+        <strong>{{microserviceCount}} {{#if (eq microserviceCount 1)}}microservicio{{else}}microservicios{{/if}}</strong>,
+        junto con el historial de versiones, etiquetas, miembros, solicitudes de cambio e importaciones.
+        Esta acción no se puede deshacer.
+      </p>
+    </div>
+  </div>
+  <form method="post" action="/projects/{{project.id}}/delete" data-confirm="¿Eliminar el proyecto {{project.name}} y TODOS sus datos? Se perderán sus ambientes, variables, historial, microservicios, etiquetas, miembros y solicitudes. Esta acción no se puede deshacer.">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <button class="danger" type="submit">{{> icon name="trash"}}Eliminar proyecto definitivamente</button>
+  </form>
+</section>

@@ -1,0 +1,70 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Solicitudes de cambio</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Solicitudes de cambio</h1>
+    <p class="subtitle">Revisa y aprueba cambios propuestos sobre las variables del proyecto.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects/{{projectId}}">{{> icon name="arrow-left"}}Volver al proyecto</a>
+  </div>
+</div>
+
+<div class="panel toolbar" style="margin-bottom:1rem">
+  <form method="get" action="/projects/{{projectId}}/change-requests" class="toolbar-search" style="align-items:flex-end">
+    <label class="grow">Estado
+      <select name="status">
+        <option value="">Todas</option>
+        {{#each statuses}}
+          <option value="{{this}}" {{#if (eq this ../status)}}selected{{/if}}>{{this}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <button type="submit">{{> icon name="filter"}}Filtrar</button>
+  </form>
+</div>
+
+<div class="panel flush">
+  {{#if requests.length}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Solicitud</th><th>Ambiente</th><th>Operación</th><th>Estado</th><th>Solicitante</th><th>Aprobador</th><th>Items</th><th>Creada</th><th class="cell-actions"></th></tr></thead>
+        <tbody>
+          {{#each requests}}
+            <tr>
+              <td><code>{{id}}</code></td>
+              <td><span class="badge">{{environment.label}}</span></td>
+              <td>{{operationType}}</td>
+              <td>
+                {{#if (eq status "PENDING")}}<span class="badge badge-new">{{status}}</span>
+                {{else if (eq status "APPROVED")}}<span class="badge badge-updated">{{status}}</span>
+                {{else if (eq status "APPLIED")}}<span class="badge badge-ok">{{status}}</span>
+                {{else if (eq status "REJECTED")}}<span class="badge badge-missing">{{status}}</span>
+                {{else}}<span class="badge badge-unchanged">{{status}}</span>{{/if}}
+              </td>
+              <td>{{requestedBy.email}}</td>
+              <td>{{#if approvedBy}}{{approvedBy.email}}{{else}}<span class="muted">—</span>{{/if}}</td>
+              <td><span class="badge">{{_count.items}}</span></td>
+              <td class="muted nowrap">{{datetime createdAt}}</td>
+              <td class="cell-actions">
+                <a class="button secondary btn-sm" href="/projects/{{../projectId}}/change-requests/{{id}}">{{> icon name="eye" class="icon-sm"}}Ver</a>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <div class="empty-state">
+      <span class="empty-icon">{{> icon name="clock"}}</span>
+      <h3>Sin solicitudes</h3>
+      <p>No hay solicitudes registradas para este filtro.</p>
+    </div>
+  {{/if}}
+</div>

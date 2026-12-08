@@ -1,0 +1,49 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Historial de versiones</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Historial de versiones</h1>
+    <p class="subtitle">{{project.name}}{{#if active}} · ambiente <strong>{{active.label}}</strong>{{/if}} · cada modificación genera una versión restaurable del conjunto de claves.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="key"}}Volver a variables</a>
+  </div>
+</div>
+
+{{> environment-tabs}}
+
+{{#if versions.length}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Versión</th><th>Tipo</th><th>Usuario</th><th>Variables</th><th>Fecha</th><th class="cell-actions">Acciones</th></tr></thead>
+      <tbody>
+        {{#each versions}}
+          <tr>
+            <td><span class="badge badge-info">v{{versionNumber}}</span></td>
+            <td><span class="badge">{{changeType}}</span></td>
+            <td>{{createdBy.email}}</td>
+            <td>{{_count.items}}</td>
+            <td class="muted nowrap">{{datetime createdAt}}</td>
+            <td class="cell-actions">
+              <a class="button secondary btn-sm" href="/projects/{{../projectId}}/environments/{{../environmentId}}/versions/{{id}}">{{> icon name="eye" class="icon-sm"}}Detalle</a>
+            </td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="history"}}</span>
+    <h3>Sin versiones</h3>
+    <p>Aún no hay versiones. Se creará una al modificar una variable.</p>
+  </div>
+{{/if}}

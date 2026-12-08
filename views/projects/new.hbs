@@ -1,0 +1,45 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Nuevo proyecto</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Nuevo proyecto</h1>
+    <p class="subtitle">Crea un proyecto dentro de un espacio de trabajo. Nacerá con los ambientes develop, staging y production; después podrás añadir más.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="/projects">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Espacio de trabajo
+      <select name="workspaceId" required>
+        <option value="">Selecciona un espacio</option>
+        {{#each workspaces}}
+          <option value="{{id}}" {{#if (eq id @root.selectedWorkspaceId)}}selected{{/if}}>{{name}}</option>
+        {{/each}}
+      </select>
+      <span class="hint">Si aún no existe el espacio que buscas, <a href="/workspaces/new">créalo primero</a>.</span>
+    </label>
+    <div class="form-grid">
+      <label>Nombre
+        <input name="name" required maxlength="100" placeholder="ENVuelto" autofocus>
+      </label>
+      <label>Slug
+        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="envuelto">
+        <span class="hint">Solo minúsculas, números y guiones.</span>
+      </label>
+    </div>
+    <label>Descripción
+      <textarea name="description" maxlength="500" rows="4" placeholder="Qué cubre este proyecto y quién lo mantiene…"></textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="plus"}}Crear proyecto</button>
+      <a class="button secondary" href="/projects">Cancelar</a>
+    </div>
+  </form>
+</div>

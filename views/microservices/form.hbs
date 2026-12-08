@@ -1,0 +1,54 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/microservices">Microservicios</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{title}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{title}}</h1>
+    <p class="subtitle">Define la URL base y el puerto de operación del servicio.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <form method="post" action="{{#if isNew}}/projects/{{projectId}}/microservices{{else}}/projects/{{projectId}}/microservices/{{microservice.id}}{{/if}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Nombre
+        <input name="name" value="{{microservice.name}}" required minlength="2" maxlength="100" placeholder="orders-api">
+      </label>
+      <label>Slug
+        <input name="slug" value="{{microservice.slug}}" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="100" placeholder="orders-api">
+        <span class="hint">Opcional. Se genera a partir del nombre si se deja vacío.</span>
+      </label>
+    </div>
+    {{#if isNew}}
+      <label>Ambiente
+        <select name="environmentId" required>
+          {{#each environments}}
+            <option value="{{id}}">{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    {{else}}
+      <label>Ambiente
+        <input value="{{microservice.environment.label}}" readonly>
+      </label>
+    {{/if}}
+    <div class="form-grid">
+      <label>URL base
+        <input type="url" name="baseUrl" value="{{microservice.baseUrl}}" required placeholder="https://orders.example.com">
+      </label>
+      <label>Puerto
+        <input type="number" name="port" value="{{microservice.port}}" min="1" max="65535" required>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar</button>
+      <a class="button secondary" href="/projects/{{projectId}}/microservices">Cancelar</a>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,52 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/versions">Historial</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">v{{version.versionNumber}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Versión v{{version.versionNumber}}</h1>
+    <p class="subtitle">{{version.items.length}} claves en el snapshot.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/versions">{{> icon name="arrow-left"}}Volver al historial</a>
+  </div>
+</div>
+
+{{> environment-tabs}}
+
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Metadatos</h2>
+      <span class="badge">{{version.changeType}}</span>
+    </div>
+    <dl class="meta-list">
+      <dt>Creada por</dt><dd>{{version.createdBy.email}}</dd>
+      <dt>Fecha</dt><dd>{{datetime version.createdAt}}</dd>
+      {{#if version.comment}}<dt>Comentario</dt><dd>{{version.comment}}</dd>{{/if}}
+    </dl>
+    <hr class="divider">
+    <form method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/versions/{{version.id}}/restore" data-confirm="¿Restaurar la versión v{{version.versionNumber}}? Se creará una nueva versión con el estado actual.">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button type="submit" class="secondary">{{> icon name="restore"}}Restaurar esta versión</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Claves del snapshot</h2>
+      <span class="badge">{{version.items.length}}</span>
+    </div>
+    <ul class="version-list">
+      {{#each version.items}}<li><code>{{key}}</code></li>{{/each}}
+    </ul>
+  </div>
+</div>

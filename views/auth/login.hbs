@@ -1,0 +1,40 @@
+<div class="auth-layout">
+  <section class="auth-hero">
+    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} Acceso seguro</span>
+    <h1>Los ambientes de tu equipo, bajo control.</h1>
+    <p>Centraliza variables cifradas, valores canónicos por ambiente y un historial completo de cada cambio.</p>
+    <div class="auth-features">
+      <div class="auth-feature">
+        <span class="feature-icon">{{> icon name="lock" class="icon-sm"}}</span>
+        <span>Valores cifrados y nunca visibles en los listados.</span>
+      </div>
+      <div class="auth-feature">
+        <span class="feature-icon">{{> icon name="history" class="icon-sm"}}</span>
+        <span>Versiones restaurables y auditoría de cada operación.</span>
+      </div>
+      <div class="auth-feature">
+        <span class="feature-icon">{{> icon name="users" class="icon-sm"}}</span>
+        <span>Permisos por proyecto y flujos de aprobación.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="login card" aria-labelledby="login-title">
+    <h1 id="login-title">Iniciar sesión</h1>
+    <p class="muted">Accede al administrador de ambientes.</p>
+    {{#if error}}
+      <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+    {{/if}}
+    <form method="post" action="/login">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>Correo
+        <input type="email" name="email" value="{{email}}" required autocomplete="username" placeholder="tu@empresa.com" autofocus>
+      </label>
+      <label>Contraseña
+        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+      </label>
+      <button type="submit">{{> icon name="login"}}Ingresar</button>
+    </form>
+    <p class="login-foot">¿Problemas para acceder? Contacta al administrador de la plataforma.</p>
+  </section>
+</div>

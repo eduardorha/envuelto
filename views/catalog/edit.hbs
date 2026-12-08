@@ -1,0 +1,188 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/variables/catalog">Catálogo</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Editar</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Editar variable del catálogo</h1>
+    <p class="subtitle"><code>{{definition.key}}</code> · reglas, obligatoriedad y valores configurados.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/variables/catalog">{{> icon name="arrow-left"}}Volver al catálogo</a>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Datos generales</h2>
+      <p>Los cambios aplican a futuras validaciones del catálogo.</p>
+    </div>
+  </div>
+  <form method="post" action="/variables/catalog/{{definition.id}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Clave
+        <input name="key" value="{{definition.key}}" required pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="255">
+      </label>
+      <label>Descripción
+        <input name="description" value="{{definition.description}}" maxlength="500">
+      </label>
+      <label>Obligatoriedad
+        <select name="requiredMode" required>
+          <option value="NONE"{{#if (eq definition.requiredMode "NONE")}} selected{{/if}}>No es obligatoria</option>
+          <option value="ALL"{{#if (eq definition.requiredMode "ALL")}} selected{{/if}}>Obligatoria para todos los proyectos</option>
+          <option value="SPECIFIC"{{#if (eq definition.requiredMode "SPECIFIC")}} selected{{/if}}>Obligatoria para proyectos específicos</option>
+        </select>
+      </label>
+      <label>Sensible
+        <select name="isSensitive" required>
+          <option value="true"{{#if definition.isSensitive}} selected{{/if}}>Sí</option>
+          <option value="false"{{#unless definition.isSensitive}} selected{{/unless}}>No</option>
+        </select>
+      </label>
+    </div>
+    <label>Proyectos específicos / excepciones donde será obligatoria
+      <select name="requiredProjectIds" multiple size="6">
+        {{#each projects}}<option value="{{id}}"{{#if selected}} selected{{/if}}>{{name}} ({{slug}})</option>{{/each}}
+      </select>
+      <span class="hint">Solo se utilizan cuando se selecciona “proyectos específicos”.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar cambios</button>
+      <a class="button secondary" href="/variables/catalog">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Reglas del catálogo</h2>
+      <p>Las reglas generan advertencias no bloqueantes durante importaciones, edición manual y operaciones masivas.</p>
+    </div>
+  </div>
+  <div class="notice" style="margin-bottom:0.85rem">
+    {{> icon name="info"}}
+    <div>
+      <code>REQUIRED</code> → <code>MISSING_REQUIRED</code> · <code>NON_EMPTY</code> → <code>EMPTY_VALUE</code> · <code>ALLOWED_ENVIRONMENT</code> → <code>ENVIRONMENT_NOT_ALLOWED</code>
+    </div>
+  </div>
+
+  {{#if definition.rules.length}}
+    <div class="table-wrap" style="margin-bottom:1rem">
+      <table>
+        <thead><tr><th>Tipo</th><th>Proyecto</th><th>Ambiente</th><th>Ambientes permitidos</th><th>Activa</th><th class="cell-actions">Acciones</th></tr></thead>
+        <tbody>
+          {{#each definition.rules}}
+            <tr>
+              <td><code>{{type}}</code></td>
+              <td>{{#if projectName}}{{projectName}}{{else if projectId}}{{projectId}}{{else}}Todos{{/if}}</td>
+              <td>{{#if environmentName}}{{environmentName}}{{else}}Todos{{/if}}</td>
+              <td>
+                {{#if configuration.environments}}
+                  <div class="pills">{{#each configuration.environments}}<span class="badge">{{this}}</span>{{/each}}</div>
+                {{else}}<span class="muted">—</span>{{/if}}
+              </td>
+              <td>{{#if enabled}}<span class="badge badge-ok">Sí</span>{{else}}<span class="badge badge-unchanged">No</span>{{/if}}</td>
+              <td class="cell-actions">
+                <div class="actions tight" style="justify-content:flex-end">
+                  <form class="inline-form" method="post" action="/variables/catalog/{{../definition.id}}/rules/{{id}}/update">
+                    <input type="hidden" name="csrfToken" value="{{../../csrfToken}}">
+                    <input type="hidden" name="enabled" value="{{#if enabled}}false{{else}}true{{/if}}">
+                    <button type="submit" class="btn-sm">{{#if enabled}}Desactivar{{else}}Activar{{/if}}</button>
+                  </form>
+                  <form class="inline-form" method="post" action="/variables/catalog/{{../definition.id}}/rules/{{id}}/delete" data-confirm="¿Eliminar esta regla?">
+                    <input type="hidden" name="csrfToken" value="{{../../csrfToken}}">
+                    <button class="icon-btn danger" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="muted">Esta variable no tiene reglas adicionales.</p>
+  {{/if}}
+
+  <div class="fieldset">
+    <h3>Agregar regla</h3>
+    <form method="post" action="/variables/catalog/{{definition.id}}/rules">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <div class="form-grid">
+        <label>Tipo de regla
+          <select name="type" required>
+            <option value="REQUIRED">Obligatoria (REQUIRED)</option>
+            <option value="NON_EMPTY">Valor no vacío (NON_EMPTY)</option>
+            <option value="ALLOWED_ENVIRONMENT">Ambientes permitidos (ALLOWED_ENVIRONMENT)</option>
+          </select>
+        </label>
+        <label>Proyecto (opcional)
+          <select name="projectId">
+            <option value="">Todos los proyectos</option>
+            {{#each projects}}<option value="{{id}}">{{name}} ({{slug}})</option>{{/each}}
+          </select>
+        </label>
+        <label>Ambiente (opcional)
+          <select name="environmentName">
+            <option value="">Todos los ambientes</option>
+            {{#each environmentNames}}
+              <option value="{{name}}">{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label>Ambientes permitidos (solo para regla ALLOWED_ENVIRONMENT)
+          <select name="environments" multiple size="3">
+            {{#each environmentNames}}
+              <option value="{{name}}">{{label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+      <div class="form-actions"><button type="submit">{{> icon name="plus"}}Agregar regla</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Valores configurados</h2>
+      <p>Los valores se muestran descifrados únicamente en esta pantalla de edición. Cada valor pertenece a un proyecto y ambiente.</p>
+    </div>
+  </div>
+  {{#if definition.values.length}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Proyecto</th><th>Ambiente</th><th>Valor</th><th>Última actualización</th><th class="cell-actions">Acción</th></tr></thead>
+        <tbody>
+          {{#each definition.values}}
+            <tr>
+              <td>{{project.name}}</td>
+              <td><span class="badge">{{environment.label}}</span></td>
+              <td>
+                <form method="post" action="/variables/catalog/{{../id}}/values/{{environment.id}}">
+                  <input type="hidden" name="csrfToken" value="{{../../csrfToken}}">
+                  <textarea name="value" required maxlength="10000" rows="3">{{value}}</textarea>
+                  <button type="submit" class="btn-sm" style="margin-top:0.4rem">{{> icon name="check" class="icon-sm"}}Guardar valor</button>
+                </form>
+              </td>
+              <td class="muted nowrap">{{datetime updatedAt}}</td>
+              <td class="cell-actions">
+                <a class="button secondary btn-sm" href="/projects/{{project.id}}/environments/{{environment.id}}/values?definitionId={{definitionId}}">{{> icon name="edit" class="icon-sm"}}Editar valor</a>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="muted">No hay valores canónicos configurados para esta variable.</p>
+  {{/if}}
+</div>

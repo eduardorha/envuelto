@@ -1,0 +1,35 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li class="sep">/</li>
+  <li><a href="/workspaces/{{workspace.id}}">{{workspace.slug}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Editar</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Editar espacio de trabajo</h1>
+    <p class="subtitle">Cambia el nombre, el slug o la descripción del espacio.</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="/workspaces/{{workspace.id}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Nombre
+        <input name="name" required maxlength="100" value="{{workspace.name}}" autofocus>
+      </label>
+      <label>Slug
+        <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{workspace.slug}}">
+      </label>
+    </div>
+    <label>Descripción
+      <textarea name="description" maxlength="500" rows="4">{{workspace.description}}</textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar cambios</button>
+      <a class="button secondary" href="/workspaces/{{workspace.id}}">Cancelar</a>
+    </div>
+  </form>
+</div>

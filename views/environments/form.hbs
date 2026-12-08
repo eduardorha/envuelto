@@ -1,0 +1,45 @@
+<ul class="breadcrumb">
+  <li><a href="/workspaces">Espacios</a></li>
+  {{#if project.workspace}}
+    <li class="sep">/</li>
+    <li><a href="/workspaces/{{project.workspace.id}}">{{project.workspace.name}}</a></li>
+  {{/if}}
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">{{project.name}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{#if isNew}}Nuevo ambiente{{else}}Editar ambiente{{/if}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{#if isNew}}Nuevo ambiente{{else}}Editar ambiente{{/if}}</h1>
+    <p class="subtitle">{{#if isNew}}Añade un ambiente al proyecto, por ejemplo pre-production o qa.{{else}}Cambia la etiqueta visible o la posición del ambiente.{{/if}}</p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:720px">
+  <form method="post" action="{{#if isNew}}/projects/{{projectId}}/environments{{else}}/projects/{{projectId}}/environments/{{environment.id}}{{/if}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Identificador
+      {{#if isNew}}
+        <input name="name" required maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="pre-production" autofocus>
+        <span class="hint">Minúsculas, números y guiones. Se usa en URLs y reglas del catálogo.</span>
+      {{else}}
+        <input value="{{environment.name}}" disabled>
+        <span class="hint">El identificador no se puede cambiar para no romper reglas ni enlaces.</span>
+      {{/if}}
+    </label>
+    <label>Etiqueta visible
+      <input name="label" maxlength="80" value="{{environment.label}}" placeholder="Pre-production">
+      <span class="hint">Si la dejas vacía, se genera a partir del identificador.</span>
+    </label>
+    <label>Posición
+      <input name="position" type="number" min="0" max="999" value="{{environment.position}}" placeholder="3">
+      <span class="hint">Orden dentro del proyecto. Las transferencias rápidas avanzan al siguiente ambiente según esta posición.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}{{#if isNew}}Crear ambiente{{else}}Guardar cambios{{/if}}</button>
+      <a class="button secondary" href="/projects/{{projectId}}">Cancelar</a>
+    </div>
+  </form>
+</div>

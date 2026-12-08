@@ -1,0 +1,48 @@
+<div class="page-header">
+  <div>
+    <h1>Espacios de trabajo</h1>
+    <p class="subtitle">Agrupa tus proyectos por contexto: personal, trabajo, clientes o cualquier otra organización.</p>
+  </div>
+  <div class="page-actions">
+    {{#if (eq user.role "ADMIN")}}
+      <a class="button" href="/workspaces/new">{{> icon name="plus"}}Nuevo espacio</a>
+    {{/if}}
+    <a class="button secondary" href="/projects">{{> icon name="folder"}}Todos los proyectos</a>
+  </div>
+</div>
+
+{{#if workspaces.length}}
+  <div class="project-grid">
+    {{#each workspaces}}
+      <article class="project-card">
+        <header class="project-card-head">
+          <h2><a href="/workspaces/{{id}}">{{name}}</a></h2>
+          <code class="slug">{{slug}}</code>
+        </header>
+        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+        <div class="env-chips">
+          {{#if projects.length}}
+            {{#each projects}}
+              <span class="env-chip" title="{{name}}">{{> icon name="folder" class="icon-sm"}}{{name}}</span>
+            {{/each}}
+          {{else}}
+            <span class="muted">Sin proyectos todavía</span>
+          {{/if}}
+        </div>
+        <footer class="project-card-foot">
+          <span>{{> icon name="layers" class="icon-sm"}} {{projectCount}} proyectos · {{variableCount}} variables</span>
+          <a class="button secondary btn-sm" href="/workspaces/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+        </footer>
+      </article>
+    {{/each}}
+  </div>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="layers"}}</span>
+    <h3>Aún no hay espacios de trabajo</h3>
+    <p>Crea un espacio como “Personal” y dentro agrupa proyectos como ENVuelto, POSole o Sica.</p>
+    {{#if (eq user.role "ADMIN")}}
+      <div class="actions"><a class="button" href="/workspaces/new">{{> icon name="plus"}}Crear el primero</a></div>
+    {{/if}}
+  </div>
+{{/if}}

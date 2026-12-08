@@ -1,0 +1,61 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Valores canónicos · {{environment.label}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Valores canónicos · {{environment.label}}</h1>
+    <p class="subtitle">{{project.name}} · los valores se almacenan cifrados; el listado no los muestra.</p>
+  </div>
+</div>
+
+{{> environment-tabs}}
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Clave</th><th>Obligatoria</th><th>Valor</th><th>Última actualización</th><th class="cell-actions">Acciones</th></tr></thead>
+    <tbody>
+      {{#each definitions}}
+        <tr>
+          <td class="cell-key"><code>{{key}}</code></td>
+          <td>{{#if isRequiredForProject}}<span class="badge badge-new">Sí</span>{{else}}<span class="badge badge-unchanged">No</span>{{/if}}</td>
+          <td>{{#if value}}<span class="badge badge-ok">{{> icon name="check"}}Configurado</span>{{else}}<span class="badge badge-missing">Pendiente</span>{{/if}}</td>
+          <td class="muted nowrap">{{datetime value.updatedAt}}</td>
+          <td class="cell-actions">
+            {{#if value}}
+              <form class="inline-form" method="post" action="/projects/{{../projectId}}/environments/{{../environment.id}}/values/{{id}}/delete" data-confirm="¿Eliminar el valor de {{key}}?">
+                <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+                <button class="icon-btn danger" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar valor</button>
+              </form>
+            {{else}}<span class="muted">—</span>{{/if}}
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</div>
+
+<div class="panel mt-1">
+  <div class="panel-header">
+    <div>
+      <h2>Definir o actualizar valor para este ambiente</h2>
+      <p>El valor se cifra antes de guardarse y prevalece sobre el valor de las variables en importaciones.</p>
+    </div>
+  </div>
+  <form method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/values">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Variable
+      <select name="definitionId" required>{{#each definitions}}<option value="{{id}}"{{#if selected}} selected{{/if}}>{{key}}</option>{{/each}}</select>
+    </label>
+    <label>Valor
+      <textarea name="value" required maxlength="10000">{{#each definitions}}{{#if selected}}{{currentValue}}{{/if}}{{/each}}</textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="lock"}}Guardar valor cifrado</button>
+    </div>
+  </form>
+</div>

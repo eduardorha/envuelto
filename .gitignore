@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+backups/
+.prisma/
+*.log
+data/*.db
+data/*.db-journal
+data/*.db-shm
+data/*.db-wal

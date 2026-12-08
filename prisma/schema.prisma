@@ -1,0 +1,511 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum ChangeType {
+  CREATE
+  UPDATE
+  DELETE
+  IMPORT
+  RESTORE
+}
+
+enum ImportStatus {
+  PENDING
+  APPLIED
+  REJECTED
+  EXPIRED
+  FAILED
+}
+
+enum IntegrationType {
+  S3
+  GOOGLE_DRIVE
+  SMTP
+}
+
+enum DeliveryType {
+  S3
+  GOOGLE_DRIVE
+  EMAIL
+}
+
+enum DeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum CatalogRequiredMode {
+  NONE
+  ALL
+  SPECIFIC
+}
+
+enum ProjectRole {
+  VIEWER
+  EDITOR
+  OPERATOR
+  APPROVER
+  PROJECT_ADMIN
+}
+
+enum ChangeRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  APPLIED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum ChangeOperationType {
+  IMPORT
+  CREATE
+  UPDATE
+  DELETE
+  BULK_UPDATE
+  BULK_DELETE
+  BULK_TAG
+  BULK_COPY
+}
+
+enum ChangeItemAction {
+  CREATE
+  UPDATE
+  DELETE
+  TAG_ADD
+  TAG_REMOVE
+  COPY
+}
+
+enum CatalogRuleType {
+  REQUIRED
+  NON_EMPTY
+  ALLOWED_ENVIRONMENT
+}
+
+enum CatalogRuleSeverity {
+  WARNING
+}
+
+model User {
+  id                  String              @id @default(cuid())
+  email               String              @unique
+  passwordHash        String
+  role                UserRole            @default(USER)
+  isActive            Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  sessions            Session[]
+  projectMemberships  ProjectMember[]
+  createdVersions     EnvironmentVersion[] @relation("VersionCreatedBy")
+  auditLogs           AuditLog[]          @relation("AuditActor")
+  imports             EnvImport[]         @relation("ImportCreatedBy")
+  deliveries          DeliveryRecord[]    @relation("DeliveryRequestedBy")
+  requestedChanges    ChangeRequest[]     @relation("ChangeRequestedBy")
+  approvedChanges     ChangeRequest[]     @relation("ChangeApprovedBy")
+  auditApprovals      AuditLog[]          @relation("AuditApprover")
+  tagsCreated         ProjectTag[]        @relation("TagCreatedBy")
+  variableTagsCreated EnvironmentVariableTag[] @relation("VariableTagCreatedBy")
+
+  @@index([role, isActive])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  lastAccessAt DateTime @default(now())
+  flash        Json?
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Workspace {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  projects    Project[]
+
+  @@index([name])
+}
+
+model Project {
+  id                         String                             @id @default(cuid())
+  workspaceId                String?
+  name                       String
+  slug                       String                             @unique
+  description                String?
+  createdAt                  DateTime                           @default(now())
+  updatedAt                  DateTime                           @updatedAt
+  workspace                  Workspace?                         @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  members                    ProjectMember[]
+  environments               Environment[]
+  auditLogs                  AuditLog[]
+  imports                    EnvImport[]
+  microservices              Microservice[]
+  requiredVariableDefinitions EnvironmentVariableDefinitionProject[]
+  tags                       ProjectTag[]
+  changeRequests             ChangeRequest[]
+  catalogRules               CatalogRule[]
+
+  @@index([workspaceId])
+  @@index([name])
+}
+
+model ProjectMember {
+  projectId String
+  userId    String
+  role      ProjectRole @default(EDITOR)
+  createdAt DateTime    @default(now())
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
+model Environment {
+  id           String              @id @default(cuid())
+  projectId    String
+  name         String
+  label        String
+  position     Int                 @default(0)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  variables    EnvironmentVariable[]
+  versions     EnvironmentVersion[]
+  auditLogs    AuditLog[]
+  imports      EnvImport[]
+  microservices Microservice[]
+  deliveries   DeliveryRecord[]
+  variableValues EnvironmentVariableValue[]
+  changePolicy   EnvironmentChangePolicy?
+  changeRequests ChangeRequest[]
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model Microservice {
+  id            String      @id @default(cuid())
+  projectId     String
+  environmentId String
+  name          String
+  slug          String
+  baseUrl       String
+  port          Int
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, environmentId, name])
+  @@index([projectId, environmentId])
+  @@index([projectId, slug])
+}
+
+model EnvironmentVariable {
+  id             String      @id @default(cuid())
+  environmentId  String
+  key            String
+  encryptedValue String
+  valueFingerprint String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  environment    Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([environmentId, key])
+  @@index([environmentId, updatedAt])
+  @@index([environmentId, valueFingerprint])
+
+  tags EnvironmentVariableTag[]
+}
+
+model EnvironmentVersion {
+  id            String                 @id @default(cuid())
+  environmentId String
+  versionNumber Int
+  createdById   String
+  changeType    ChangeType
+  comment       String?
+  createdAt     DateTime               @default(now())
+  environment   Environment            @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  createdBy     User                   @relation("VersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  items         EnvironmentVersionItem[]
+  deliveries    DeliveryRecord[]       @relation("DeliveryVersion")
+
+  @@unique([environmentId, versionNumber])
+  @@index([environmentId, createdAt])
+}
+
+model EnvironmentVersionItem {
+  id              String             @id @default(cuid())
+  versionId       String
+  key             String
+  encryptedValue  String
+  version         EnvironmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, key])
+  @@index([versionId])
+}
+
+model AuditLog {
+  id                 String       @id @default(cuid())
+  actorUserId        String
+  projectId          String?
+  environmentId      String?
+  action             String
+  resourceType       String
+  resourceId         String
+  metadata           Json?
+  requestId          String?
+  result             String?
+  ipAddress          String?
+  userAgent          String?
+  approvedById       String?
+  beforeFingerprint  String?
+  afterFingerprint   String?
+  changeRequestId    String?
+  createdAt          DateTime     @default(now())
+  actor              User         @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  approvedBy         User?        @relation("AuditApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  project            Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  environment        Environment? @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  changeRequest      ChangeRequest? @relation(fields: [changeRequestId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+  @@index([environmentId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([requestId])
+  @@index([changeRequestId, createdAt])
+}
+
+model EnvImport {
+  id              String            @id @default(cuid())
+  projectId       String
+  environmentId   String
+  createdById     String
+  originalFilename String
+  contentChecksum  String
+  status          ImportStatus      @default(PENDING)
+  summary         Json?
+  changeRequestId String?
+  createdAt       DateTime          @default(now())
+  appliedAt       DateTime?
+  expiresAt       DateTime
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment     Environment       @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  createdBy       User              @relation("ImportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  changeRequest   ChangeRequest?    @relation(fields: [changeRequestId], references: [id], onDelete: SetNull)
+  entries         EnvImportEntry[]
+
+  @@index([projectId, environmentId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model EnvImportEntry {
+  id             String    @id @default(cuid())
+  importId       String
+  key            String
+  encryptedValue String
+  lineNumber     Int
+  import         EnvImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@unique([importId, key])
+  @@index([importId])
+}
+
+
+model IntegrationConfig {
+  id              String          @id @default(cuid())
+  type            IntegrationType @unique
+  name            String
+  isActive        Boolean         @default(true)
+  encryptedConfig String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+model DeliveryRecord {
+  id            String             @id @default(cuid())
+  environmentId String
+  versionId     String?
+  requestedById String
+  type          DeliveryType
+  destination   String
+  status        DeliveryStatus
+  errorMessage  String?
+  createdAt     DateTime           @default(now())
+  environment   Environment        @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  version       EnvironmentVersion? @relation("DeliveryVersion", fields: [versionId], references: [id], onDelete: SetNull)
+  requestedBy   User               @relation("DeliveryRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([environmentId, createdAt])
+  @@index([requestedById, createdAt])
+}
+
+
+model EnvironmentVariableDefinition {
+  id             String                             @id @default(cuid())
+  key            String                             @unique
+  description    String?
+  requiredMode   CatalogRequiredMode               @default(NONE)
+  isSensitive    Boolean                            @default(true)
+  isActive       Boolean                            @default(true)
+  createdAt      DateTime                           @default(now())
+  updatedAt      DateTime                           @updatedAt
+  values         EnvironmentVariableValue[]
+  requiredProjects EnvironmentVariableDefinitionProject[]
+  rules          CatalogRule[]
+
+  @@index([requiredMode, isActive])
+}
+
+model EnvironmentVariableDefinitionProject {
+  definitionId String
+  projectId    String
+  definition   EnvironmentVariableDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  project      Project                       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([definitionId, projectId])
+  @@index([projectId])
+}
+
+model EnvironmentVariableValue {
+  id             String                       @id @default(cuid())
+  definitionId   String
+  environmentId  String
+  encryptedValue String
+  valueFingerprint String
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+  definition     EnvironmentVariableDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  environment    Environment                 @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+
+  @@unique([definitionId, environmentId])
+  @@index([environmentId, updatedAt])
+}
+
+model EnvironmentChangePolicy {
+  id                     String        @id @default(cuid())
+  environmentId          String        @unique
+  requireApproval        Boolean       @default(false)
+  allowAdminSelfApproval Boolean       @default(true)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  environment            Environment   @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+}
+
+model ChangeRequest {
+  id             String              @id @default(cuid())
+  projectId      String
+  environmentId  String
+  requestedById  String
+  approvedById   String?
+  operationType  ChangeOperationType
+  status         ChangeRequestStatus @default(PENDING_APPROVAL)
+  summary        Json?
+  rejectionReason String?
+  createdAt      DateTime            @default(now())
+  approvedAt     DateTime?
+  rejectedAt     DateTime?
+  appliedAt      DateTime?
+  expiresAt      DateTime
+  project        Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  environment    Environment         @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  requestedBy    User                @relation("ChangeRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  approvedBy     User?               @relation("ChangeApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  items          ChangeRequestItem[]
+  auditLogs      AuditLog[]
+  imports        EnvImport[]
+
+  @@index([projectId, status])
+  @@index([environmentId, status])
+  @@index([requestedById, createdAt])
+  @@index([createdAt])
+  @@index([status, expiresAt])
+}
+
+model ChangeRequestItem {
+  id                   String          @id @default(cuid())
+  changeRequestId      String
+  variableId           String?
+  key                  String
+  action               ChangeItemAction
+  encryptedValue       String?
+  sourceEnvironmentId  String?
+  metadata             Json?
+  changeRequest        ChangeRequest   @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+
+  @@index([changeRequestId])
+  @@index([changeRequestId, key])
+}
+
+model CatalogRule {
+  id               String               @id @default(cuid())
+  definitionId     String
+  type             CatalogRuleType
+  projectId        String?
+  environmentName  String?
+  enabled          Boolean              @default(true)
+  severity         CatalogRuleSeverity  @default(WARNING)
+  configuration    Json?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  definition       EnvironmentVariableDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  project          Project?             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([definitionId, enabled])
+  @@index([projectId, enabled])
+}
+
+model ProjectTag {
+  id          String                @id @default(cuid())
+  projectId   String
+  name        String
+  color       String?
+  createdById String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  project     Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User?                 @relation("TagCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  variables   EnvironmentVariableTag[]
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model EnvironmentVariableTag {
+  variableId  String
+  tagId       String
+  createdById String?
+  createdAt   DateTime                @default(now())
+  variable    EnvironmentVariable     @relation(fields: [variableId], references: [id], onDelete: Cascade)
+  tag         ProjectTag              @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdBy   User?                   @relation("VariableTagCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@id([variableId, tagId])
+  @@index([tagId])
+}

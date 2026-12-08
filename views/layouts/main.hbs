@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{title}} · ENVuelto</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js"></script>
+</head>
+<body>
+  {{> icons}}
+  {{#if user}}
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Navegación lateral">
+        <div class="sidebar-head">
+          <a class="brand" href="/projects">
+            <span class="brand-mark">{{> icon name="layers"}}</span>
+            <span class="brand-text">
+              <strong>ENVuelto</strong>
+              <small>Environment Manager</small>
+            </span>
+          </a>
+          <button class="icon-button sidebar-close" type="button" data-nav-close aria-label="Cerrar menú">
+            {{> icon name="x"}}
+          </button>
+        </div>
+
+        <nav class="nav" aria-label="Navegación principal">
+          <p class="nav-label">Organización</p>
+          <a class="nav-link" href="/workspaces" data-nav="workspaces">
+            {{> icon name="layers"}}<span>Espacios de trabajo</span>
+          </a>
+          <a class="nav-link" href="/projects" data-nav="projects">
+            {{> icon name="folder"}}<span>Proyectos</span>
+          </a>
+          <a class="nav-link" href="/variables/catalog" data-nav="catalog">
+            {{> icon name="book"}}<span>Catálogo de variables</span>
+          </a>
+          {{#if (eq user.role "ADMIN")}}
+            <a class="nav-link" href="/reports/duplicate-variables" data-nav="reports">
+              {{> icon name="chart"}}<span>Reportes</span>
+            </a>
+            <p class="nav-label">Administración</p>
+            <a class="nav-link" href="/admin/integrations" data-nav="integrations">
+              {{> icon name="plug"}}<span>Integraciones</span>
+            </a>
+          {{/if}}
+        </nav>
+
+        <div class="sidebar-foot">
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema">
+            <span class="theme-toggle-label">
+              {{> icon name="moon" class="icon-moon icon-sm"}}
+              {{> icon name="sun" class="icon-sun icon-sm"}}
+              <span data-theme-label>Tema oscuro</span>
+            </span>
+            {{> icon name="chevron-right" class="icon-sm"}}
+          </button>
+
+          <a class="user-card" href="/profile" data-profile-nav title="Mi perfil y contraseña">
+            <span class="avatar" aria-hidden="true">{{initial user.email}}</span>
+            <div class="user-meta">
+              <strong title="{{user.email}}">{{user.email}}</strong>
+              <span>{{user.role}} · Mi perfil</span>
+            </div>
+            {{> icon name="chevron-right" class="icon-sm user-card-chevron"}}
+          </a>
+
+          <form class="logout-form" method="post" action="/logout">
+            <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+            <button class="link-button" type="submit">{{> icon name="logout" class="icon-sm"}}Cerrar sesión</button>
+          </form>
+        </div>
+      </aside>
+
+      <div class="sidebar-scrim" data-nav-close aria-hidden="true"></div>
+
+      <div class="app-main">
+        <header class="topbar">
+          <div class="topbar-start">
+            <button class="icon-button nav-toggle" type="button" data-nav-open aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+              {{> icon name="menu"}}
+            </button>
+            <div class="topbar-context">
+              <strong data-section-label>{{title}}</strong>
+              <span>{{user.role}} · ENVuelto</span>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button theme-toggle-top" type="button" data-theme-toggle aria-label="Cambiar tema">
+              {{> icon name="moon" class="icon-moon"}}
+              {{> icon name="sun" class="icon-sun"}}
+            </button>
+            <a class="button secondary btn-sm" href="/projects">{{> icon name="arrow-left" class="icon-sm"}}Proyectos</a>
+          </div>
+        </header>
+
+        <main class="container" id="main-content">
+          {{{body}}}
+        </main>
+      </div>
+    </div>
+  {{else}}
+    <div class="guest-shell">
+      <header class="guest-topbar">
+        <a class="brand" href="/">
+          <span class="brand-mark">{{> icon name="layers"}}</span>
+          <span class="brand-text">
+            <strong>ENVuelto</strong>
+            <small>Environment Manager</small>
+          </span>
+        </a>
+        <button class="theme-toggle guest-theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema">
+          {{> icon name="moon" class="icon-moon icon-sm"}}
+          {{> icon name="sun" class="icon-sun icon-sm"}}
+          <span data-theme-label>Tema oscuro</span>
+        </button>
+      </header>
+      <main class="guest-main" id="main-content">
+        {{{body}}}
+      </main>
+    </div>
+  {{/if}}
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true">
+    {{#if flash}}
+      <div class="toast {{#if (eq flash.type "error")}}is-error{{else}}is-success{{/if}}" data-toast role="status">
+        <span class="toast-icon">
+          {{#if (eq flash.type "error")}}{{> icon name="alert"}}{{else}}{{> icon name="check-circle"}}{{/if}}
+        </span>
+        <div class="toast-message">{{flash.message}}</div>
+        <button class="toast-close" type="button" data-toast-close aria-label="Cerrar notificación">{{> icon name="x" class="icon-sm"}}</button>
+      </div>
+    {{/if}}
+  </div>
+</body>
+</html>

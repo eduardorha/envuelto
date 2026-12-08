@@ -1,0 +1,83 @@
+<div class="page-header">
+  <div>
+    <ul class="breadcrumb">
+      <li><a href="/workspaces">Espacios</a></li>
+      {{#if project.workspace}}
+        <li class="sep">/</li>
+        <li><a href="/workspaces/{{project.workspace.id}}">{{project.workspace.name}}</a></li>
+      {{/if}}
+      <li class="sep">/</li>
+      <li><a href="/projects">Proyectos</a></li>
+      <li class="sep">/</li>
+      <li aria-current="page">{{project.slug}}</li>
+    </ul>
+    <h1>{{project.name}}</h1>
+    <p class="subtitle">{{#if project.description}}{{project.description}}{{else}}Sin descripción.{{/if}}</p>
+  </div>
+  <div class="page-actions">
+    {{#if isAdmin}}<a class="button secondary" href="/projects/{{project.id}}/settings">{{> icon name="edit"}}Configurar proyecto</a>{{/if}}
+    {{#if canManageMembers}}<a class="button secondary" href="/projects/{{project.id}}/members">{{> icon name="users"}}Miembros</a>{{/if}}
+    {{#if canApprove}}<a class="button secondary" href="/projects/{{project.id}}/change-requests">{{> icon name="clock"}}Solicitudes</a>{{/if}}
+    <a class="button secondary" href="/variables/catalog">{{> icon name="book"}}Catálogo</a>
+    <a class="button secondary" href="/projects/{{project.id}}/variables/compare">{{> icon name="compare"}}Comparar ambientes</a>
+  </div>
+</div>
+
+{{> environment-tabs}}
+
+{{#if activeEnvironment}}
+  <section class="panel env-focus env-{{activeEnvironment.name}}">
+    <div class="env-focus-head">
+      <div class="env-focus-title">
+        <span class="env-chip env-{{activeEnvironment.name}}">
+          <span class="env-dot" aria-hidden="true"></span>{{activeEnvironment.label}}
+        </span>
+        <div>
+          <h2>{{activeEnvironment.label}}</h2>
+          <p class="muted">
+            Identificador <code>{{activeEnvironment.name}}</code> · posición {{activeEnvironment.position}}
+          </p>
+        </div>
+      </div>
+      <div class="env-focus-stats">
+        <span class="env-stat"><strong>{{activeEnvironment._count.variables}}</strong> variables</span>
+        <span class="env-stat"><strong>{{activeEnvironment._count.microservices}}</strong> microservicios</span>
+      </div>
+    </div>
+
+    <p class="muted env-focus-copy">Gestiona las claves, los valores cifrados y el historial de este ambiente. Cambia de ambiente desde las pestañas superiores sin salir de la sección.</p>
+
+    <div class="env-focus-actions">
+      <a class="button" href="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/variables">{{> icon name="key" class="icon-sm"}}Variables</a>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/versions">{{> icon name="history" class="icon-sm"}}Historial</a>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/values">{{> icon name="book" class="icon-sm"}}Valores canónicos</a>
+      <a class="button secondary" href="/projects/{{projectId}}/microservices?environment={{activeEnvironment.name}}">{{> icon name="box" class="icon-sm"}}Microservicios</a>
+      {{#if canSubmit}}
+        <a class="button secondary" href="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/variables/import">{{> icon name="upload" class="icon-sm"}}Importar .env</a>
+      {{/if}}
+      {{#if canManageEnvironments}}
+        <details class="disclosure env-focus-more">
+          <summary>Más acciones</summary>
+          <div class="disclosure-body actions">
+            <a class="button secondary btn-sm" href="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar ambiente</a>
+            {{#if (eq activeEnvironment._count.variables 0)}}
+              <form class="inline-form" method="post" action="/projects/{{projectId}}/environments/{{activeEnvironment.id}}/delete" data-confirm="¿Eliminar el ambiente {{activeEnvironment.label}}?">
+                <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+                <button class="btn-sm danger" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar ambiente</button>
+              </form>
+            {{/if}}
+          </div>
+        </details>
+      {{/if}}
+    </div>
+  </section>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="layers"}}</span>
+    <h3>Este proyecto todavía no tiene ambientes</h3>
+    <p>Crea el primero para empezar a organizar variables y secretos.</p>
+    {{#if canManageEnvironments}}
+      <div class="actions"><a class="button" href="/projects/{{projectId}}/environments/new">{{> icon name="plus"}}Nuevo ambiente</a></div>
+    {{/if}}
+  </div>
+{{/if}}

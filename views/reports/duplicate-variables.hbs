@@ -1,0 +1,81 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Reportes</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Variables con valores repetidos</h1>
+    <p class="subtitle">Muestra variables con nombres distintos y el mismo valor dentro de proyectos diferentes. Los valores y fingerprints nunca se muestran.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/reports/duplicate-variables.csv?environment={{environment}}{{#if search}}&search={{urlencode search}}{{/if}}">{{> icon name="download"}}Descargar CSV</a>
+  </div>
+</div>
+
+<div class="panel" style="margin-bottom:1rem">
+  <form method="get" action="/reports/duplicate-variables">
+    <div class="form-grid">
+      <label>Environment
+        <select name="environment" required>
+          {{#each environments}}
+            <option value="{{this}}" {{#if (eq this ../environment)}}selected{{/if}}>{{this}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label>Buscar por proyecto, slug o variable
+        <input type="search" name="search" value="{{search}}" maxlength="100" placeholder="Ej. DATABASE_URL">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="search"}}Buscar</button>
+      <a class="button secondary" href="/reports/duplicate-variables?environment={{environment}}">Limpiar búsqueda</a>
+    </div>
+  </form>
+</div>
+
+<p class="results-count">Environment: <strong>{{environment}}</strong> · {{totalGroups}} grupos encontrados.</p>
+
+{{#if groups.length}}
+  <div class="report-group">
+    {{#each groups}}
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Grupo {{groupNumber}}</h2>
+          <div class="pills">
+            <span class="badge">{{projectCount}} proyectos</span>
+            <span class="badge">{{variableCount}} variables</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Proyecto</th><th>Slug</th><th>Environment</th><th>Variable</th></tr></thead>
+            <tbody>
+              {{#each entries}}
+                <tr>
+                  <td>{{projectName}}</td>
+                  <td><code>{{projectSlug}}</code></td>
+                  <td><span class="badge">{{environment}}</span></td>
+                  <td class="cell-key"><code>{{key}}</code></td>
+                </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {{/each}}
+  </div>
+
+  <div class="pagination" style="justify-content:center">
+    {{#if hasPrevious}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}&search={{urlencode search}}&page={{previousPage}}">{{> icon name="arrow-left" class="icon-sm"}}Anterior</a>{{/if}}
+    <span class="results-count">Página {{page}} de {{totalPages}}</span>
+    {{#if hasNext}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}&search={{urlencode search}}&page={{nextPage}}">Siguiente{{> icon name="arrow-right" class="icon-sm"}}</a>{{/if}}
+  </div>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="check-circle"}}</span>
+    <h3>Sin duplicados</h3>
+    <p>No se encontraron variables con nombres distintos y valores iguales para este filtro.</p>
+  </div>
+{{/if}}

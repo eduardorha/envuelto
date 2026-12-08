@@ -1,0 +1,37 @@
+{{#if environments.length}}
+  <nav class="env-tabs" aria-label="Ambientes del proyecto">
+    <div class="env-tabs-track">
+      {{#if (eq @root.section "microservices")}}
+        <a class="env-tab{{#unless @root.activeEnvironmentId}} is-active{{/unless}}" href="/projects/{{@root.projectId}}/microservices">
+          <span class="env-tab-label">Todos</span>
+        </a>
+      {{/if}}
+      {{#each environments}}
+        <a
+          class="env-tab env-{{name}}{{#if (eq id @root.activeEnvironmentId)}} is-active{{/if}}"
+          {{#if (eq id @root.activeEnvironmentId)}}aria-current="page"{{/if}}
+          {{#if (eq @root.section "overview")}}
+            href="/projects/{{@root.projectId}}?environment={{id}}"
+          {{else if (eq @root.section "versions")}}
+            href="/projects/{{@root.projectId}}/environments/{{id}}/versions"
+          {{else if (eq @root.section "values")}}
+            href="/projects/{{@root.projectId}}/environments/{{id}}/values"
+          {{else if (eq @root.section "microservices")}}
+            href="/projects/{{@root.projectId}}/microservices?environment={{name}}"
+          {{else}}
+            href="/projects/{{@root.projectId}}/environments/{{id}}/variables"
+          {{/if}}
+        >
+          <span class="env-dot" aria-hidden="true"></span>
+          <span class="env-tab-label">{{label}}</span>
+          <span class="env-tab-count">{{_count.variables}}</span>
+        </a>
+      {{/each}}
+      {{#if @root.canManageEnvironments}}
+        <a class="env-tab env-tab-add" href="/projects/{{@root.projectId}}/environments/new">
+          {{> icon name="plus" class="icon-sm"}}<span>Nuevo</span>
+        </a>
+      {{/if}}
+    </div>
+  </nav>
+{{/if}}

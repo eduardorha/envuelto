@@ -1,0 +1,73 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">{{source.project.name}}</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{source.id}}/variables">{{source.label}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{title}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{title}}</h1>
+    <p class="subtitle">{{source.project.name}} · <strong>{{source.label}}</strong> {{> icon name="arrow-right" class="icon-sm"}} <strong>{{target.label}}</strong></p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="notice">
+    {{> icon name="info"}}
+    <div>
+      <p>Se transferirán las variables del ambiente origen al ambiente destino del mismo proyecto.</p>
+      <p>Cuando existe un valor configurado en el catálogo para el ambiente destino, se utilizará ese valor. De lo contrario, se conservará el valor del ambiente origen. Los valores no se muestran.</p>
+    </div>
+  </div>
+  <div class="stat-grid" style="margin-top:0.5rem">
+    <div class="stat">
+      <span class="stat-label">{{> icon name="key" class="icon-sm"}} Variables</span>
+      <span class="stat-value">{{summary.entries}}</span>
+      <span class="stat-foot">en el ambiente origen</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">{{> icon name="book" class="icon-sm"}} Valor del catálogo</span>
+      <span class="stat-value">{{summary.catalogValues}}</span>
+      <span class="stat-foot">prevalece en destino</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">{{> icon name="refresh" class="icon-sm"}} Valor del origen</span>
+      <span class="stat-value">{{summary.sourceValues}}</span>
+      <span class="stat-foot">se conservará</span>
+    </div>
+  </div>
+</div>
+
+{{#if entries.length}}
+  <div class="table-wrap mt-1">
+    <table>
+      <thead><tr><th>Clave</th><th>Origen del valor</th><th>Variable en destino</th></tr></thead>
+      <tbody>
+        {{#each entries}}
+          <tr>
+            <td><code>{{key}}</code></td>
+            <td>{{#if (eq source "CATALOG_TARGET")}}<span class="badge badge-precedence">Catálogo · {{../target.label}}</span>{{else}}<span class="badge">Ambiente origen</span>{{/if}}</td>
+            <td>{{#if targetAlreadyExists}}<span class="badge badge-updated">Se actualizará</span>{{else}}<span class="badge badge-new">Se creará</span>{{/if}}</td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <div class="actions mt-1">
+    <form class="inline-form" method="post" action="/projects/{{projectId}}/environments/{{source.id}}/variables/transfer/{{target.name}}">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button type="submit">{{> icon name="arrow-right"}}Confirmar transferencia a {{target.label}}</button>
+    </form>
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{source.id}}/variables">Cancelar</a>
+  </div>
+{{else}}
+  <div class="panel empty-state mt-1">
+    <span class="empty-icon">{{> icon name="alert"}}</span>
+    <h3>Nada que transferir</h3>
+    <p>El ambiente origen no tiene variables para transferir.</p>
+  </div>
+{{/if}}

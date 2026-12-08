@@ -1,0 +1,34 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">{{environment.project.name}}</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables · {{environment.label}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{title}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{title}}</h1>
+    <p class="subtitle">{{environment.project.name}} · ambiente <strong>{{environment.label}}</strong></p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <div class="notice" style="margin-bottom:1rem">
+    {{> icon name="info"}}
+    <span>El archivo se analizará y se mostrará una previsualización. Ningún valor se modificará hasta que confirmes la aplicación.</span>
+  </div>
+  <form method="post" enctype="multipart/form-data" action="/projects/{{projectId}}/environments/{{environmentId}}/variables/import?csrfToken={{csrfToken}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Archivo .env
+      <input type="file" name="file" accept=".env,text/plain" required>
+      <span class="hint">Tamaño máximo: 1 MB. Los valores recibidos se almacenan cifrados mientras esperan revisión.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="upload"}}Analizar archivo</button>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Cancelar</a>
+    </div>
+  </form>
+</div>

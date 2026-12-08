@@ -1,0 +1,21 @@
+services:
+  environment-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: envuelto-environment-manager
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      # El archivo SQLite vive en ./data y se comparte con el host.
+      # Así los backups y las migraciones se ejecutan sin entrar al contenedor.
+      - ./data:/app/data
+    ports:
+      - "3020:3020"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3020/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

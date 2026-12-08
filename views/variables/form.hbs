@@ -1,0 +1,49 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}">{{environment.project.name}}</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{environment.label}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{title}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{title}}</h1>
+    <p class="subtitle">{{environment.project.name}} · ambiente <strong>{{environment.label}}</strong></p>
+  </div>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <form method="post" action="{{#if isNew}}/projects/{{projectId}}/environments/{{environmentId}}/variables{{else}}/projects/{{projectId}}/environments/{{environmentId}}/variables/{{variable.id}}{{/if}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Clave
+      <input name="key" value="{{variable.key}}" required pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="255" {{#unless isNew}}readonly{{/unless}} placeholder="DATABASE_URL">
+      <span class="hint">Letras, números y guiones bajos. No puede comenzar con un número.</span>
+    </label>
+    <label>Valor
+      <textarea name="value" required maxlength="10000" rows="6" placeholder="valor de la variable">{{variable.value}}</textarea>
+      <span class="hint">{{> icon name="lock" class="icon-sm"}} El valor se guarda cifrado.</span>
+    </label>
+
+    {{#if warnings.length}}
+      <div class="warning">
+        {{> icon name="alert"}}
+        <div>
+          <strong>Advertencias del catálogo</strong>
+          <p>Puedes continuar; estas advertencias no bloquean la operación.</p>
+          {{#each warnings}}<div><code>{{code}}</code> {{message}}</div>{{/each}}
+          <label class="checkbox-inline" style="display:flex;margin-top:0.5rem">
+            <input type="checkbox" name="confirmed" value="true" required> Entiendo las advertencias y deseo continuar
+          </label>
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="form-actions">
+      <button type="submit">{{#if warnings.length}}Confirmar y guardar{{else}}{{> icon name="check"}}Guardar{{/if}}</button>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Cancelar</a>
+    </div>
+  </form>
+</div>

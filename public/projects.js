@@ -1,0 +1,27 @@
+(function () {
+  var input = document.getElementById('project-filter');
+  var grid = document.getElementById('project-grid');
+  if (!input || !grid) return;
+
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.project-card'));
+  var count = document.getElementById('project-count');
+  var empty = document.getElementById('project-empty');
+
+  function apply() {
+    var needle = input.value.trim().toLowerCase();
+    var visible = 0;
+
+    cards.forEach(function (card) {
+      var haystack = (card.getAttribute('data-search') || '').toLowerCase();
+      var match = !needle || haystack.indexOf(needle) !== -1;
+      card.style.display = match ? '' : 'none';
+      if (match) visible += 1;
+    });
+
+    if (count) count.textContent = visible + (visible === 1 ? ' proyecto' : ' proyectos');
+    if (empty) empty.style.display = visible === 0 ? '' : 'none';
+  }
+
+  input.addEventListener('input', apply);
+  apply();
+})();

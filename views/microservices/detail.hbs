@@ -1,0 +1,36 @@
+<ul class="breadcrumb">
+  <li><a href="/projects">Proyectos</a></li>
+  <li class="sep">/</li>
+  <li><a href="/projects/{{microservice.projectId}}/microservices">Microservicios</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{microservice.name}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{microservice.name}}</h1>
+    <p class="subtitle"><code>{{microservice.slug}}</code></p>
+  </div>
+  <div class="page-actions">
+    <span class="badge">{{microservice.environment.label}}</span>
+    {{#if microservice.isActive}}<span class="badge badge-ok">{{> icon name="activity"}}Activo</span>{{else}}<span class="badge badge-unchanged">Inactivo</span>{{/if}}
+  </div>
+</div>
+
+<div class="panel" style="max-width:820px">
+  <dl class="meta-list">
+    <dt>URL base</dt><dd><a href="{{microservice.baseUrl}}" target="_blank" rel="noopener noreferrer">{{microservice.baseUrl}} {{> icon name="external" class="icon-sm"}}</a></dd>
+    <dt>Puerto</dt><dd><code>{{microservice.port}}</code></dd>
+    <dt>Estado</dt><dd>{{#if microservice.isActive}}Activo{{else}}Inactivo{{/if}}</dd>
+    <dt>Actualizado</dt><dd>{{datetime microservice.updatedAt}}</dd>
+  </dl>
+  <div class="actions mt-1">
+    <a class="button" href="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/edit">{{> icon name="edit"}}Editar</a>
+    {{#if microservice.isActive}}
+      <form class="inline-form" method="post" action="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/delete" data-confirm="¿Desactivar {{microservice.name}}?">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <button class="danger-soft" type="submit">{{> icon name="circle-x"}}Desactivar</button>
+      </form>
+    {{/if}}
+  </div>
+</div>
