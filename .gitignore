@@ -4,13 +4,17 @@ dist/
 .env.*
 !.env.example
 coverage/
-backups/
+/backups/
 .prisma/
 *.log
 data/*.db
 data/*.db-journal
 data/*.db-shm
 data/*.db-wal
+data/*.before-import-*
+data/backup-imports/
+data/backup-exports/
+data/restore.log
 
 # Plan de implementación local (no se publica)
 IMPLEMENTATION_PLAN.md

@@ -4,6 +4,7 @@ import appConfig, { validateConfiguration } from './config/configuration';
 import { PrismaModule } from './prisma/prisma.module';
 import { SecurityModule } from './security/security.module';
 import { AuthModule } from './auth/auth.module';
+import { BackupsModule } from './backups/backups.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ProjectsModule } from './projects/projects.module';
 import { WorkspacesModule } from './workspaces/workspaces.module';
@@ -31,6 +32,7 @@ import { HomeController } from './home.controller';
     PrismaModule,
     SecurityModule,
     AuthModule,
+    BackupsModule,
     CatalogModule,
     ProjectsModule,
     WorkspacesModule,

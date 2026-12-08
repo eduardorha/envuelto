@@ -1,0 +1,64 @@
+<div class="page-header">
+  <div>
+    <h1>Respaldos</h1>
+    <p class="subtitle">Descarga una copia completa del sistema o restaura una copia anterior reemplazando todos los datos actuales.</p>
+  </div>
+</div>
+
+<div class="notice">
+  {{> icon name="shield"}}
+  <span>
+    El respaldo contiene todos los espacios, proyectos, usuarios, variables cifradas, historial, auditoría e integraciones.
+    Guárdalo en un lugar seguro y conserva la <code>MASTER_ENCRYPTION_KEY</code> por separado: sin ella los secretos no se pueden descifrar.
+  </span>
+</div>
+
+<section class="panel mt-1" aria-labelledby="backup-download-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="backup-download-title">{{> icon name="database"}} Descargar respaldo completo</h2>
+      <p>Genera una copia consistente de la base SQLite en el momento de la descarga.</p>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    {{#each stats}}
+      <div class="stat">
+        <span class="stat-label">{{label}}</span>
+        <span class="stat-value">{{value}}</span>
+      </div>
+    {{/each}}
+  </div>
+
+  <div class="form-actions mt-1">
+    <a class="button" href="/admin/backups/download">{{> icon name="download"}}Descargar respaldo .db</a>
+  </div>
+</section>
+
+<section class="panel mt-1" aria-labelledby="backup-import-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="backup-import-title">{{> icon name="restore"}} Importar respaldo</h2>
+      <p>Primero se analiza el archivo. Nada se modifica hasta que confirmes la importación.</p>
+    </div>
+  </div>
+
+  <div class="warning">
+    {{> icon name="alert"}}
+    <span>
+      La importación reemplaza <strong>todo</strong> el sistema, incluidos usuarios, contraseñas e integraciones.
+      Todos los usuarios actuales serán desconectados. Usa un archivo generado por esta misma versión de ENVuelto.
+    </span>
+  </div>
+
+  <form class="mt-1" method="post" enctype="multipart/form-data" action="/admin/backups/inspect?csrfToken={{csrfToken}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Archivo de respaldo
+      <input type="file" name="file" accept=".db,application/vnd.sqlite3,application/octet-stream" required>
+      <span class="hint">Tamaño máximo: {{maxSizeMb}} MB. Se validará la integridad, el esquema, los administradores y la clave de cifrado.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="upload"}}Analizar respaldo</button>
+    </div>
+  </form>
+</section>

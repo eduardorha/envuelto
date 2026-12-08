@@ -19,6 +19,7 @@ Repositorio: [github.com/eduardorha/envuelto](https://github.com/eduardorha/envu
 - Etiquetas por proyecto, microservicios e integraciones S3, Google Drive y SMTP.
 - Eliminación de proyectos y espacios de trabajo con confirmación y borrado en cascada.
 - Perfil de usuario con cambio de contraseña y cierre de las demás sesiones.
+- Respaldo completo descargable y restauración desde la interfaz de administración.
 - Interfaz responsive con modo claro/oscuro y navegación persistente entre ambientes.
 
 ## Stack
@@ -142,6 +143,7 @@ El perfil también muestra el correo, rol, estado y fechas de la cuenta. No perm
 | `CSRF_COOKIE_NAME` | Nombre de la cookie CSRF | `env_csrf` |
 | `COOKIE_SECURE` | Exige HTTPS para las cookies | `false` en desarrollo |
 | `MASTER_ENCRYPTION_KEY` | Clave de 64 caracteres hex para cifrar secretos | Obligatoria |
+| `BACKUP_MAX_SIZE_MB` | Tamaño máximo del archivo `.db` que se puede importar (máx. 2048) | `512` |
 | `SEED_ADMIN_EMAIL` | Correo del administrador del seed | `admin@example.com` |
 | `SEED_ADMIN_PASSWORD` | Contraseña del administrador del seed | Cambiar |
 
@@ -211,6 +213,29 @@ npm run db:setup
 
 El backup usa `VACUUM INTO`, por lo que obtiene una copia íntegra y consistente incluso con la aplicación en ejecución y la base en modo WAL. No requiere `sqlite3` ni Docker.
 
+### Respaldos desde la interfaz
+
+Un usuario `ADMIN` puede abrir <http://localhost:3020/admin/backups> para:
+
+- Descargar un respaldo completo de la base SQLite en cualquier momento.
+- Subir un respaldo `.db`, revisar su contenido y reemplazar por completo el sistema.
+
+La importación valida la cabecera SQLite, la integridad del archivo, las referencias foráneas, las migraciones, la estructura de tablas, la `MASTER_ENCRYPTION_KEY` y que exista al menos un administrador activo. Solo se aplica si todas las comprobaciones pasan.
+
+Al confirmar la importación:
+
+- Se reemplazan todos los datos actuales, incluidos usuarios, contraseñas hasheadas, variables cifradas e integraciones.
+- Se exige escribir `REEMPLAZAR` y la contraseña actual del administrador.
+- Se guarda automáticamente una copia de la base anterior como `data/environment.db.before-import-<fecha>`.
+- Se registra la operación en `data/restore.log` y, si el usuario existe en el respaldo, en la auditoría.
+- Se cierran todas las sesiones y se redirige al inicio de sesión.
+
+El archivo subido se guarda temporalmente en `data/backup-imports/` y se elimina al completar la importación o después de 24 horas. El tamaño máximo se controla con `BACKUP_MAX_SIZE_MB`.
+
+> La restauración desde la interfaz solo acepta respaldos de la misma versión de esquema. Para respaldos antiguos, detén la aplicación y usa `npm run db:restore` seguido de `npm run prisma:deploy`.
+
+### Respaldo por consola
+
 ```bash
 npm run db:backup
 ```
@@ -228,7 +253,7 @@ $env:BACKUP_DIR = "D:\backups\envuelto"
 npm run db:backup
 ```
 
-### Restaurar un backup
+### Restaurar un backup por consola
 
 1. Detén la aplicación y el contenedor si está en Docker.
 2. Restaura el archivo:

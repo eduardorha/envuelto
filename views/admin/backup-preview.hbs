@@ -1,0 +1,144 @@
+<ul class="breadcrumb">
+  <li><a href="/admin/backups">Respaldos</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Revisar respaldo</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Revisar respaldo</h1>
+    <p class="subtitle">Comprueba el contenido antes de reemplazar el sistema.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/admin/backups">{{> icon name="arrow-left"}}Volver a respaldos</a>
+  </div>
+</div>
+
+{{#if error}}
+  <div class="error">{{> icon name="alert"}}<span>{{error}}</span></div>
+{{/if}}
+
+{{#if inspection.errors.length}}
+  <div class="error">
+    {{> icon name="alert"}}
+    <span>
+      <strong>Este respaldo no se puede importar:</strong>
+      <ul>
+        {{#each inspection.errors}}<li>{{this}}</li>{{/each}}
+      </ul>
+    </span>
+  </div>
+{{/if}}
+
+{{#if inspection.warnings.length}}
+  <div class="warning mt-1">
+    {{> icon name="alert"}}
+    <span>
+      <ul>
+        {{#each inspection.warnings}}<li>{{this}}</li>{{/each}}
+      </ul>
+    </span>
+  </div>
+{{/if}}
+
+<section class="panel mt-1" aria-labelledby="backup-summary-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="backup-summary-title">{{> icon name="file"}} {{inspection.fileName}}</h2>
+      <p>{{inspection.sizeLabel}} · modificado {{datetime inspection.modifiedAt}}</p>
+    </div>
+  </div>
+
+  <dl class="meta-list">
+    <dt>Esquema del respaldo</dt>
+    <dd><code>{{inspection.migrationName}}</code></dd>
+    <dt>Esquema esperado</dt>
+    <dd><code>{{inspection.expectedMigrationName}}</code></dd>
+    <dt>Estructura</dt>
+    <dd>
+      {{#if inspection.schemaMatches}}
+        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Compatible</span>
+      {{else}}
+        <span class="badge badge-missing">Incompatible</span>
+      {{/if}}
+    </dd>
+    <dt>Clave de cifrado</dt>
+    <dd>
+      {{#if inspection.keyVerified}}
+        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Compatible</span>
+      {{else}}
+        {{#if inspection.encryptedSampleCount}}
+          <span class="badge badge-missing">No compatible</span>
+        {{else}}
+          <span class="badge badge-missing">No verificable</span>
+        {{/if}}
+      {{/if}}
+    </dd>
+    <dt>Administradores</dt>
+    <dd>
+      {{#if inspection.adminEmails.length}}
+        <div class="actions">
+          {{#each inspection.adminEmails}}<code>{{this}}</code>{{/each}}
+        </div>
+      {{else}}
+        <span class="muted">Ninguno</span>
+      {{/if}}
+    </dd>
+  </dl>
+</section>
+
+{{#if inspection.counts.length}}
+  <section class="panel mt-1" aria-labelledby="backup-content-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="backup-content-title">{{> icon name="list"}} Contenido del respaldo</h2>
+        <p>Estos datos reemplazarán por completo el sistema actual.</p>
+      </div>
+    </div>
+    <div class="stat-grid">
+      {{#each inspection.counts}}
+        <div class="stat">
+          <span class="stat-label">{{label}}</span>
+          <span class="stat-value">{{value}}</span>
+        </div>
+      {{/each}}
+    </div>
+  </section>
+{{/if}}
+
+{{#unless inspection.errors.length}}
+  {{#if importId}}
+    <section class="panel danger-zone mt-1" aria-labelledby="backup-apply-title">
+      <div class="danger-zone-head">
+        <span class="danger-zone-icon">{{> icon name="alert"}}</span>
+        <div>
+          <h2 id="backup-apply-title">Reemplazar todo el sistema</h2>
+          <p>
+            Se eliminarán los datos actuales y se copiará el contenido del respaldo. Se cerrarán todas las sesiones.
+            Antes de aplicar se guardará una copia automática de la base actual junto al archivo SQLite.
+            Después deberás iniciar sesión con las credenciales incluidas en el respaldo.
+          </p>
+        </div>
+      </div>
+
+      <form method="post" action="/admin/backups/apply">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <input type="hidden" name="importId" value="{{importId}}">
+        <div class="form-grid" style="width:100%">
+          <label>Confirmación
+            <input name="confirmation" required maxlength="50" autocomplete="off" placeholder="REEMPLAZAR">
+            <span class="hint">Escribe <strong>REEMPLAZAR</strong> para confirmar.</span>
+          </label>
+          <label>Contraseña actual
+            <input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password" placeholder="Tu contraseña actual">
+            <span class="hint">Se usa únicamente para confirmar tu identidad.</span>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="danger" type="submit">{{> icon name="restore"}}Importar y reemplazar todo</button>
+          <a class="button secondary" href="/admin/backups">Cancelar</a>
+        </div>
+      </form>
+    </section>
+  {{/if}}
+{{/unless}}

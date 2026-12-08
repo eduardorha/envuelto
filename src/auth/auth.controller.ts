@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Render, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Render, Req, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -19,8 +19,8 @@ export class AuthController {
 
   @Get('login')
   @Render('auth/login')
-  loginPage(@Req() request: Request): Record<string, unknown> {
-    return { user: request.user, title: 'Iniciar sesión' };
+  loginPage(@Req() request: Request, @Query('restored') restored?: string): Record<string, unknown> {
+    return { user: request.user, title: 'Iniciar sesión', restored: restored === '1' };
   }
 
   @Post('login')

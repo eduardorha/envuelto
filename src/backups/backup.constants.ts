@@ -1,0 +1,5 @@
+export const DEFAULT_BACKUP_MAX_SIZE_MB = 512;
+export const BACKUP_HARD_MAX_SIZE_MB = 2048;
+export const BACKUP_CONFIRMATION_PHRASE = 'REEMPLAZAR';
+export const BACKUP_STAGING_TTL_MS = 24 * 60 * 60 * 1000;
+export const BACKUP_EXPORT_TTL_MS = 60 * 60 * 1000;

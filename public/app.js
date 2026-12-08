@@ -194,8 +194,9 @@
     var section = /^\/projects/.test(path) ? 'projects'
       : /^\/variables/.test(path) ? 'catalog'
         : /^\/reports/.test(path) ? 'reports'
-          : /^\/admin/.test(path) ? 'integrations'
-            : '';
+          : /^\/admin\/backups/.test(path) ? 'backups'
+            : /^\/admin/.test(path) ? 'integrations'
+              : '';
 
     for (var i = 0; i < navLinks.length; i += 1) {
       if (navLinks[i].getAttribute('data-nav') === section) {
