@@ -292,25 +292,15 @@ hr {
   min-width: 0;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.15rem;
-  height: 2.15rem;
-  border-radius: 11px;
-  color: #ffffff;
-  background: linear-gradient(140deg, #6366f1, #4f46e5 55%, #0ea5e9);
-  box-shadow: 0 6px 16px -6px rgba(79, 70, 229, 0.9);
+.brand-logo {
+  display: block;
+  width: auto;
+  height: 3.3rem;
+  max-width: 100%;
 }
-.brand-mark .icon { width: 1.25rem; height: 1.25rem; stroke-width: 2; }
 
-.brand-text { display: grid; line-height: 1.1; }
-.brand-text strong { font-size: 0.98rem; letter-spacing: -0.01em; }
-.brand-text small {
-  font-size: 0.72rem;
-  color: var(--sidebar-text);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+html[data-theme="light"] .guest-topbar .brand-logo {
+  filter: invert(1);
 }
 
 .nav {
@@ -1629,7 +1619,6 @@ tbody td code { font-size: 0.8rem; }
   padding: 1.1rem 1.5rem;
 }
 .guest-topbar .brand { color: var(--text); }
-.guest-topbar .brand-text small { color: var(--muted); }
 .guest-main {
   flex: 1;
   display: grid;

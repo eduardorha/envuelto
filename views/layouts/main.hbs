@@ -1,11 +1,17 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{{title}} · ENVuelto</title>
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js"></script>
 </head>
@@ -17,11 +23,7 @@
       <aside class="sidebar" id="sidebar" aria-label="Navegación lateral">
         <div class="sidebar-head">
           <a class="brand" href="/projects">
-            <span class="brand-mark">{{> icon name="layers"}}</span>
-            <span class="brand-text">
-              <strong>ENVuelto</strong>
-              <small>Environment Manager</small>
-            </span>
+            <img class="brand-logo" src="/logo_envuelto_3.png" alt="ENVuelto — Environment Manager" width="460" height="174" decoding="async">
           </a>
           <button class="icon-button sidebar-close" type="button" data-nav-close aria-label="Cerrar menú">
             {{> icon name="x"}}
@@ -110,11 +112,7 @@
     <div class="guest-shell">
       <header class="guest-topbar">
         <a class="brand" href="/">
-          <span class="brand-mark">{{> icon name="layers"}}</span>
-          <span class="brand-text">
-            <strong>ENVuelto</strong>
-            <small>Environment Manager</small>
-          </span>
+          <img class="brand-logo" src="/logo_envuelto_3.png" alt="ENVuelto — Environment Manager" width="460" height="174" decoding="async">
         </a>
         <button class="theme-toggle guest-theme-toggle" type="button" data-theme-toggle aria-label="Cambiar tema">
           {{> icon name="moon" class="icon-moon icon-sm"}}
