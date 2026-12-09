@@ -2,6 +2,14 @@
    Environment Manager · Design system
    ========================================================================== */
 
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
 
@@ -153,8 +161,8 @@ h4 {
 }
 
 h1 { font-size: 1.7rem; margin: 0 0 0.4rem; font-weight: 700; }
-h2 { font-size: 1.15rem; margin: 0 0 0.65rem; font-weight: 650; }
-h3 { font-size: 1rem; margin: 0 0 0.5rem; font-weight: 650; }
+h2 { font-size: 1.15rem; margin: 0 0 0.65rem; font-weight: 700; }
+h3 { font-size: 1rem; margin: 0 0 0.5rem; font-weight: 700; }
 
 p { margin: 0 0 0.75rem; }
 p:last-child { margin-bottom: 0; }
