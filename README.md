@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/github-cover.jpg" alt="ENVuelto · Environment Manager" width="880">
+</p>
+
 # ENVuelto · Environment Manager
 
 Administrador server-rendered de espacios de trabajo, proyectos, ambientes y variables de entorno cifradas.
@@ -8,7 +12,7 @@ Repositorio: [github.com/eduardorha/envuelto](https://github.com/eduardorha/envu
 
 ## Características principales
 
-- Espacios de trabajo que agrupan proyectos (por ejemplo, “Personal” con ENVuelto, POSole y Sica).
+- Espacios de trabajo que agrupan proyectos.
 - Ambientes configurables por proyecto: `develop`, `staging` y `production` por defecto, más ambientes propios como `pre-production`.
 - Variables cifradas en reposo; los valores nunca se muestran en los listados.
 - Catálogo de variables canónicas, reglas y valores por ambiente.
