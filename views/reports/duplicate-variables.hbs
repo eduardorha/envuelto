@@ -10,13 +10,21 @@
     <p class="subtitle">Muestra variables con nombres distintos y el mismo valor dentro de proyectos diferentes. Los valores y fingerprints nunca se muestran.</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/reports/duplicate-variables.csv?environment={{environment}}{{#if search}}&search={{urlencode search}}{{/if}}">{{> icon name="download"}}Descargar CSV</a>
+    <a class="button secondary" href="/reports/duplicate-variables.csv?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}{{#if search}}&search={{urlencode search}}{{/if}}">{{> icon name="download"}}Descargar CSV</a>
   </div>
 </div>
 
 <div class="panel" style="margin-bottom:1rem">
   <form method="get" action="/reports/duplicate-variables">
     <div class="form-grid">
+      <label>Espacio de trabajo
+        <select name="workspace">
+          <option value="" {{#unless workspace}}selected{{/unless}}>Todos los espacios</option>
+          {{#each workspaces}}
+            <option value="{{id}}" {{#if (eq id ../workspace)}}selected{{/if}}>{{name}}</option>
+          {{/each}}
+        </select>
+      </label>
       <label>Environment
         <select name="environment" required>
           {{#each environments}}
@@ -30,12 +38,12 @@
     </div>
     <div class="form-actions">
       <button type="submit">{{> icon name="search"}}Buscar</button>
-      <a class="button secondary" href="/reports/duplicate-variables?environment={{environment}}">Limpiar búsqueda</a>
+      <a class="button secondary" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}">Limpiar búsqueda</a>
     </div>
   </form>
 </div>
 
-<p class="results-count">Environment: <strong>{{environment}}</strong> · {{totalGroups}} grupos encontrados.</p>
+<p class="results-count">Environment: <strong>{{environment}}</strong> · Espacio: <strong>{{workspaceName}}</strong> · {{totalGroups}} grupos encontrados.</p>
 
 {{#if groups.length}}
   <div class="report-group">
@@ -68,9 +76,9 @@
   </div>
 
   <div class="pagination" style="justify-content:center">
-    {{#if hasPrevious}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}&search={{urlencode search}}&page={{previousPage}}">{{> icon name="arrow-left" class="icon-sm"}}Anterior</a>{{/if}}
+    {{#if hasPrevious}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{previousPage}}">{{> icon name="arrow-left" class="icon-sm"}}Anterior</a>{{/if}}
     <span class="results-count">Página {{page}} de {{totalPages}}</span>
-    {{#if hasNext}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}&search={{urlencode search}}&page={{nextPage}}">Siguiente{{> icon name="arrow-right" class="icon-sm"}}</a>{{/if}}
+    {{#if hasNext}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{nextPage}}">Siguiente{{> icon name="arrow-right" class="icon-sm"}}</a>{{/if}}
   </div>
 {{else}}
   <div class="panel empty-state">

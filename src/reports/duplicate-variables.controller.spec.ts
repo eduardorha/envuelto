@@ -30,12 +30,12 @@ describe('DuplicateVariablesController', () => {
       end: jest.fn(),
     };
 
-    await controller.csv({ user: { id: 'admin-1' } } as never, 'STAGING', '', response as never);
+    await controller.csv({ user: { id: 'admin-1' } } as never, 'STAGING', '', '', response as never);
 
     const csv = chunks.join('');
     expect(Reflect.getMetadata(ROLES_KEY, DuplicateVariablesController)).toEqual([UserRole.ADMIN]);
-    expect(list).toHaveBeenNthCalledWith(1, 'STAGING', '', 1, 100);
-    expect(list).toHaveBeenNthCalledWith(2, 'STAGING', '', 2, 100);
+    expect(list).toHaveBeenNthCalledWith(1, 'STAGING', '', 1, 100, '');
+    expect(list).toHaveBeenNthCalledWith(2, 'STAGING', '', 2, 100, '');
     expect(csv).toContain('"\'=FORMULA"');
     expect(csv).toContain('"API,""URL"""');
     expect(csv).toContain('"Wallet"');

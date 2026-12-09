@@ -22,15 +22,25 @@ export class DuplicateVariablesController {
     @Req() request: Request,
     @Query('environment') environment = 'develop',
     @Query('search') search = '',
+    @Query('workspace') workspace = '',
     @Query('page') page = '1',
   ) {
-    const environments = await this.environmentNames();
+    const workspaces = await this.workspaceOptions();
+    const selectedWorkspaceId = workspaces.some((item) => item.id === workspace) ? workspace : '';
+    const environments = await this.environmentNames(selectedWorkspaceId);
     const selectedEnvironment = environments.includes(environment)
       ? environment
       : environments.includes('develop')
         ? 'develop'
         : environments[0] ?? 'develop';
-    const report = await this.reports.list(selectedEnvironment, search, this.parsePage(page));
+    const selectedWorkspace = workspaces.find((item) => item.id === selectedWorkspaceId);
+    const report = await this.reports.list(
+      selectedEnvironment,
+      search,
+      this.parsePage(page),
+      50,
+      selectedWorkspaceId,
+    );
     await this.audit.record(this.prisma, {
       actorUserId: request.user!.id,
       action: 'REPORT_VIEWED',
@@ -38,6 +48,7 @@ export class DuplicateVariablesController {
       resourceId: report.environment,
       metadata: {
         environment: report.environment,
+        workspaceId: report.workspaceId || null,
         searchApplied: Boolean(report.search),
         page: report.page,
         totalGroups: report.totalGroups,
@@ -47,6 +58,9 @@ export class DuplicateVariablesController {
       title: 'Variables con valores repetidos',
       user: request.user,
       environments,
+      workspaces,
+      workspace: selectedWorkspaceId,
+      workspaceName: selectedWorkspace?.name ?? 'Todos los espacios',
       hasPrevious: report.page > 1,
       hasNext: report.page < report.totalPages,
       previousPage: report.page - 1,
@@ -60,11 +74,13 @@ export class DuplicateVariablesController {
     @Req() request: Request,
     @Query('environment') environment = 'develop',
     @Query('search') search = '',
+    @Query('workspace') workspace = '',
     @Res() response: Response,
   ): Promise<void> {
+    const selectedWorkspaceId = await this.validateWorkspaceId(workspace);
     const selectedEnvironment = this.reports.parseEnvironment(environment);
     const normalizedSearch = search.trim().slice(0, 100);
-    const firstPage = await this.reports.list(selectedEnvironment, normalizedSearch, 1, 100);
+    const firstPage = await this.reports.list(selectedEnvironment, normalizedSearch, 1, 100, selectedWorkspaceId);
     await this.audit.record(this.prisma, {
       actorUserId: request.user!.id,
       action: 'REPORT_EXPORTED',
@@ -72,6 +88,7 @@ export class DuplicateVariablesController {
       resourceId: selectedEnvironment,
       metadata: {
         environment: selectedEnvironment,
+        workspaceId: selectedWorkspaceId || null,
         searchApplied: Boolean(normalizedSearch),
         totalGroups: firstPage.totalGroups,
       },
@@ -98,18 +115,35 @@ export class DuplicateVariablesController {
         }
       }
       if (report.page >= report.totalPages) break;
-      report = await this.reports.list(selectedEnvironment, normalizedSearch, report.page + 1, 100);
+      report = await this.reports.list(selectedEnvironment, normalizedSearch, report.page + 1, 100, selectedWorkspaceId);
     }
     response.end();
   }
 
-  private async environmentNames(): Promise<string[]> {
+  private async environmentNames(workspaceId = ''): Promise<string[]> {
     const environments = await this.prisma.environment.findMany({
+      where: workspaceId ? { project: { workspaceId } } : undefined,
       distinct: ['name'],
       select: { name: true },
       orderBy: { name: 'asc' },
     });
     return environments.map((environment) => environment.name);
+  }
+
+  private async workspaceOptions(): Promise<Array<{ id: string; name: string; slug: string }>> {
+    return this.prisma.workspace.findMany({
+      select: { id: true, name: true, slug: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  private async validateWorkspaceId(workspaceId: string): Promise<string> {
+    if (!workspaceId.trim()) return '';
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId.trim() },
+      select: { id: true },
+    });
+    return workspace?.id ?? '';
   }
 
   private parsePage(value: string): number {

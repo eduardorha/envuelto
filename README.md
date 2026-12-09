@@ -371,7 +371,7 @@ Disponible para usuarios `ADMIN` desde la página de proyectos o directamente en
 /reports/duplicate-variables
 ```
 
-Permite seleccionar cualquiera de los ambientes configurados (`develop`, `staging`, `production`, `pre-production`, etc.) y buscar por nombre de proyecto, slug o variable. Agrupa variables con el mismo valor en al menos dos proyectos y nombres distintos. La pantalla y el CSV no muestran valores, valores enmascarados ni fingerprints.
+Permite seleccionar un espacio de trabajo y cualquiera de los ambientes configurados (`develop`, `staging`, `production`, `pre-production`, etc.), además de buscar por nombre de proyecto, slug o variable. Agrupa variables con el mismo valor en al menos dos proyectos y nombres distintos. La pantalla y el CSV no muestran valores, valores enmascarados ni fingerprints.
 
 ### Backfill de fingerprints
 
