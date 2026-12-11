@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeType, Prisma } from '@prisma/client';
+import { ChangeType, Prisma } from '../prisma/client';
 import { AuditService, type AuditDbClient } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';

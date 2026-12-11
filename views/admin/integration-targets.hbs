@@ -1,0 +1,95 @@
+<ul class="breadcrumb">
+  <li><a href="/admin/integrations">Integraciones</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">Destinos</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>Destinos de {{integration.name}}</h1>
+    <p class="subtitle">{{typeLabel}} · Los destinos de ambiente tienen prioridad sobre los de proyecto, y estos sobre el global.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/admin/integrations">{{> icon name="arrow-left"}}Volver</a>
+  </div>
+</div>
+
+{{#if targets.length}}
+  <div class="panel flush mt-1">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Alcance</th><th>Configuración</th><th></th></tr>
+        </thead>
+        <tbody>
+          {{#each targets}}
+            <tr>
+              <td><strong>{{scopeLabel}}</strong></td>
+              <td><pre class="mb-0"><code>{{configJson}}</code></pre></td>
+              <td class="text-right">
+                <form class="inline-form" method="post" action="/admin/integrations/{{../integration.id}}/targets/{{id}}/delete" data-confirm="¿Eliminar este destino?">
+                  <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+                  <button class="danger-soft btn-sm" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+                </form>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{{else}}
+  <div class="panel empty-state mt-1">
+    <span class="empty-icon">{{> icon name="layers"}}</span>
+    <h3>Sin destinos específicos</h3>
+    <p>Si no defines un destino, se usará la configuración global de la integración.</p>
+  </div>
+{{/if}}
+
+<section class="panel mt-1" style="max-width:760px">
+  <div class="panel-header">
+    <div>
+      <h2>Agregar o actualizar destino</h2>
+      <p>Define una ruta, carpeta o prefijo distinto por proyecto o ambiente.</p>
+    </div>
+  </div>
+  <form method="post" action="/admin/integrations/{{integration.id}}/targets">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Alcance
+        <select name="scopeType" required>
+          <option value="GLOBAL">Global</option>
+          <option value="PROJECT">Proyecto</option>
+          <option value="ENVIRONMENT">Ambiente</option>
+        </select>
+      </label>
+      <label>Proyecto
+        <select name="projectId">
+          <option value="">Selecciona un proyecto</option>
+          {{#each projects}}
+            <option value="{{id}}">{{name}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label>Ambiente
+        <select name="environmentId">
+          <option value="">Selecciona un ambiente</option>
+          {{#each projects}}
+            <optgroup label="{{name}}">
+              {{#each environments}}
+                <option value="{{id}}">{{label}} ({{name}})</option>
+              {{/each}}
+            </optgroup>
+          {{/each}}
+        </select>
+      </label>
+    </div>
+    <label>Configuración del destino (JSON)
+      <textarea name="configJson" rows="6" spellcheck="false" placeholder='{"prefix":"envuelto/proyecto/develop"}'>{}</textarea>
+      <span class="hint">Ejemplos: S3 <code>{"prefix":"..."}</code>, Drive <code>{"folderId":"..."}</code>.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar destino</button>
+    </div>
+  </form>
+</section>

@@ -1,11 +1,12 @@
-import { PrismaClient } from '@prisma/client';
-import { CryptoService } from '../src/security/crypto.service';
+import { PrismaClient } from '../src/prisma/client';
+import { createCryptoFromEnv } from '../scripts/crypto-env';
+import { createPrismaClient } from '../src/prisma/create-client';
 
-const prisma = new PrismaClient();
-const crypto = new CryptoService({ getOrThrow: () => process.env.MASTER_ENCRYPTION_KEY ?? '' } as never);
+const prisma = createPrismaClient();
 const batchSize = 500;
 
 async function main(): Promise<void> {
+  const crypto = await createCryptoFromEnv();
   let cursor: string | undefined;
   let processed = 0;
 

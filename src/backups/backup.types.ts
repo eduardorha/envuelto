@@ -9,6 +9,7 @@ export interface BackupInspection {
   sizeBytes: number;
   sizeLabel: string;
   modifiedAt: string;
+  encrypted: boolean;
   migrationName: string;
   expectedMigrationName: string;
   schemaMatches: boolean;
@@ -26,6 +27,7 @@ export interface StagedBackupMeta {
   size: number;
   createdAt: string;
   createdByUserId: string;
+  encrypted?: boolean;
   inspection?: BackupInspection;
 }
 
@@ -38,4 +40,5 @@ export interface ExportSnapshot {
   path: string;
   fileName: string;
   sizeBytes: number;
+  encrypted: boolean;
 }

@@ -1,51 +1,68 @@
 import { ForbiddenException, Injectable, type NestMiddleware } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { NextFunction, Request, Response } from 'express';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { CsrfService } from './csrf.service';
+
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Rutas multipart cuyo formulario se valida después de Multer. Para cualquier
+ * otra ruta multipart se rechaza la petición: no se puede validar el cuerpo
+ * antes de que el parser de archivos lo procese.
+ */
+const DEFERRED_MULTIPART_PATHS = [
+  /^\/admin\/backups\/inspect\/?$/,
+  /^\/projects\/[^/]+\/environments\/[^/]+\/variables\/import\/?$/,
+];
 
 @Injectable()
 export class CsrfMiddleware implements NestMiddleware {
-  private readonly cookieName: string;
-  private readonly secureCookie: boolean;
-
-  constructor(config: ConfigService) {
-    this.cookieName = config.getOrThrow<string>('app.csrfCookieName');
-    this.secureCookie = config.getOrThrow<boolean>('app.cookieSecure');
-  }
+  constructor(private readonly csrf: CsrfService) {}
 
   use(request: Request, response: Response, next: NextFunction): void {
-    const cookies = this.parseCookies(request.headers.cookie ?? '');
-    const token = cookies[this.cookieName] ?? randomBytes(32).toString('base64url');
-    response.cookie(this.cookieName, token, {
-      httpOnly: false,
-      sameSite: 'lax',
-      secure: this.secureCookie,
-      path: '/',
-    });
-    response.locals.csrfToken = token;
+    const path = this.requestPath(request);
 
-    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
+    if (path === '/health') {
       next();
       return;
     }
 
-    const submitted = request.get('x-csrf-token') ?? request.body?.csrfToken ?? request.query.csrfToken;
-    if (!submitted || !this.safeEqual(token, String(submitted))) throw new ForbiddenException('Invalid CSRF token');
+    response.locals.csrfToken = this.csrf.issueToken(request, response);
+
+    if (!UNSAFE_METHODS.has(request.method)) {
+      next();
+      return;
+    }
+
+    if (this.isMultipart(request)) {
+      if (this.isDeferredMultipartPath(path)) {
+        next();
+        return;
+      }
+      throw new ForbiddenException('Invalid CSRF token');
+    }
+
+    if (!this.csrf.isRequestValid(request)) {
+      throw new ForbiddenException('Invalid CSRF token');
+    }
+
     next();
   }
 
-  private safeEqual(left: string, right: string): boolean {
-    const a = Buffer.from(left);
-    const b = Buffer.from(right);
-    return a.length === b.length && timingSafeEqual(a, b);
+  private isMultipart(request: Request): boolean {
+    return Boolean(request.is('multipart/form-data'));
   }
 
-  private parseCookies(header: string): Record<string, string> {
-    return header.split(';').reduce<Record<string, string>>((result, part) => {
-      const index = part.indexOf('=');
-      if (index < 0) return result;
-      result[part.slice(0, index).trim()] = decodeURIComponent(part.slice(index + 1).trim());
-      return result;
-    }, {});
+  private isDeferredMultipartPath(path: string): boolean {
+    return DEFERRED_MULTIPART_PATHS.some((pattern) => pattern.test(path));
+  }
+
+  /**
+   * Nest monta el middleware con un comodín y Express puede dejar `req.path`
+   * como `/`. `originalUrl` conserva la ruta completa antes del montaje.
+   */
+  private requestPath(request: Request): string {
+    const original = request.originalUrl || request.url || '';
+    const path = original.split('?')[0].split('#')[0];
+    return path || '/';
   }
 }

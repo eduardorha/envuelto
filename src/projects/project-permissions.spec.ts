@@ -1,4 +1,4 @@
-import { ProjectRole, UserRole } from '@prisma/client';
+import { ProjectRole, UserRole } from '../prisma/client';
 import {
   PROJECT_ROLE_PERMISSIONS,
   ProjectPermissions,

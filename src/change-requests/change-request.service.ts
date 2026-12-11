@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
   ChangeItemAction,
   ChangeOperationType,
@@ -7,7 +7,7 @@ import {
   ImportStatus,
   Prisma,
   UserRole,
-} from '@prisma/client';
+} from '../prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditDbClient, AuditService } from '../audit/audit.service';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';
@@ -18,6 +18,7 @@ import { ProjectPermissions } from '../projects/project-permissions';
 import { VersionsService } from '../versions/versions.service';
 import { EnvironmentPolicyService } from './environment-policy.service';
 import { SubmitChangeInput, SubmitChangeResult } from './change-request.types';
+import { IntegrationsService } from '../integrations/integrations.service';
 
 type RequestWithItems = Prisma.ChangeRequestGetPayload<{ include: { items: true } }>;
 
@@ -33,6 +34,7 @@ export class ChangeRequestService {
     private readonly audit: AuditService,
     private readonly access: ProjectAccessService,
     private readonly policy: EnvironmentPolicyService,
+    @Optional() private readonly integrations?: IntegrationsService,
   ) {}
 
   async submit(input: SubmitChangeInput): Promise<SubmitChangeResult> {
@@ -42,7 +44,7 @@ export class ChangeRequestService {
     const environmentFingerprint = await this.computeFingerprint(this.prisma, input.environmentId);
     const summary = { ...(input.summary ?? {}), environmentFingerprint } as Prisma.InputJsonValue;
 
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       const request = await transaction.changeRequest.create({
         data: {
           projectId: input.projectId,
@@ -89,6 +91,13 @@ export class ChangeRequestService {
       const versionId = await this.applyInternal(transaction, request, input.actor, input.changeType, input.comment);
       return { requestId: request.id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
     });
+    await this.notify(
+      result.applied ? 'change_request.applied' : 'change_request.created',
+      input.projectId,
+      input.environmentId,
+      input.actor,
+    );
+    return result;
   }
 
   async approve(projectId: string, id: string, actor: Express.User): Promise<SubmitChangeResult> {
@@ -133,6 +142,9 @@ export class ChangeRequestService {
         undefined,
       );
       return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
+    }).then(async (result) => {
+      await this.notify('change_request.approved', projectId, request.environmentId, actor);
+      return result;
     });
   }
 
@@ -163,6 +175,7 @@ export class ChangeRequestService {
       });
       await this.applyImportHook(transaction, request, ImportStatus.REJECTED);
     });
+    await this.notify('change_request.rejected', projectId, request.environmentId, actor);
   }
 
   async cancel(projectId: string, id: string, actor: Express.User): Promise<void> {
@@ -203,7 +216,7 @@ export class ChangeRequestService {
       throw new BadRequestException('Change request is not approved');
     }
     const changeType = this.changeTypeFor(request.operationType);
-    return this.prisma.$transaction(async (transaction) => {
+    const result = await this.prisma.$transaction(async (transaction) => {
       const fresh = await transaction.changeRequest.findUnique({ where: { id }, include: { items: true } });
       if (!fresh) throw new NotFoundException('Change request not found');
       if (fresh.status === ChangeRequestStatus.APPLIED) {
@@ -215,6 +228,15 @@ export class ChangeRequestService {
       const versionId = await this.applyInternal(transaction, fresh, actor, changeType, undefined);
       return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
     });
+    await this.notify('change_request.applied', projectId, request.environmentId, actor);
+    return result;
+  }
+
+  private async notify(event: string, projectId: string, environmentId: string, actor: Express.User): Promise<void> {
+    if (!this.integrations) return;
+    await this.integrations
+      .notifyEvent(event, projectId, environmentId, actor.id, actor.email)
+      .catch(() => undefined);
   }
 
   async expire(): Promise<number> {

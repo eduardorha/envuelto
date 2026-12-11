@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../prisma/client';
 import { ROLES_KEY } from '../auth/auth.guards';
 import { DuplicateVariablesController } from './duplicate-variables.controller';
 

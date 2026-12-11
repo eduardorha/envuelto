@@ -1,0 +1,132 @@
+<div class="page-header">
+  <div>
+    <h1>Claves de cifrado</h1>
+    <p class="subtitle">Estado del keyring y de los valores cifrados. No se muestran claves ni secretos.</p>
+  </div>
+</div>
+
+{{#if status.pending}}
+  <div class="warning" role="alert">
+    {{> icon name="alert"}}
+    <span>
+      Hay <strong>{{status.pending}}</strong> valores cifrados con una clave antigua o en formato v1.
+      Ejecuta <code>npm run keys:reencrypt -- --dry-run</code> y después
+      <code>npm run keys:reencrypt</code> para migrarlos a la clave actual.
+    </span>
+  </div>
+{{else}}
+  <div class="success" role="status">
+    {{> icon name="check-circle"}}
+    <span>Todos los valores están cifrados con la clave actual.</span>
+  </div>
+{{/if}}
+
+<div class="stat-grid mt-1">
+  <div class="stat">
+    <span class="stat-label">Proveedor</span>
+    <span class="stat-value"><code>{{status.provider}}</code></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Clave actual</span>
+    <span class="stat-value"><code>{{status.currentKeyId}}</code></span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Payloads cifrados</span>
+    <span class="stat-value">{{status.total}}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Pendientes de re-cifrar</span>
+    <span class="stat-value">{{status.pending}}</span>
+  </div>
+</div>
+
+<section class="panel mt-1" aria-labelledby="keyring-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="keyring-title">{{> icon name="key"}}Keyring</h2>
+      <p>Claves disponibles para descifrar. Solo se muestran sus identificadores.</p>
+    </div>
+  </div>
+
+  <div class="actions">
+    {{#each status.keyIds}}
+      <span class="badge {{#if (eq this @root.status.currentKeyId)}}badge-ok{{else}}badge-unchanged{{/if}}">
+        <code>{{this}}</code>{{#if (eq this @root.status.currentKeyId)}} · actual{{/if}}
+      </span>
+    {{/each}}
+  </div>
+
+  <div class="notice mt-1">
+    {{> icon name="info"}}
+    <span>
+      Las claves antiguas se configuran en <code>MASTER_ENCRYPTION_KEYS</code> y se usan solo para descifrar.
+      No las elimines hasta que el re-cifrado termine y hayas verificado la aplicación y los respaldos.
+    </span>
+  </div>
+</section>
+
+<section class="panel mt-1" aria-labelledby="key-usage-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="key-usage-title">{{> icon name="list"}}Uso por clave</h2>
+      <p>Distribución de los valores cifrados según el <code>keyId</code> del payload.</p>
+    </div>
+  </div>
+
+  {{#if status.usage.length}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Clave</th><th>Valores</th><th>Estado</th></tr></thead>
+        <tbody>
+          {{#each status.usage}}
+            <tr>
+              <td><code>{{keyId}}</code></td>
+              <td>{{count}}</td>
+              <td>
+                {{#if (eq keyId @root.status.currentKeyId)}}
+                  <span class="badge badge-ok">Actual</span>
+                {{else}}
+                  <span class="badge badge-missing">Pendiente</span>
+                {{/if}}
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="muted">No hay valores cifrados todavía.</p>
+  {{/if}}
+</section>
+
+<section class="panel mt-1" aria-labelledby="key-rotation-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="key-rotation-title">{{> icon name="refresh"}}Rotación recomendada</h2>
+      <p>Procedimiento seguro con keyring y re-cifrado verificable.</p>
+    </div>
+  </div>
+
+  <ol class="stack">
+    <li>Genera una clave nueva y un identificador, por ejemplo <code>2027-06</code>.</li>
+    <li>
+      Detén la aplicación y actualiza el entorno:
+      <pre><code>MASTER_ENCRYPTION_KEY_ID=2027-06
+MASTER_ENCRYPTION_KEY=&lt;clave-nueva-64-hex&gt;
+MASTER_ENCRYPTION_KEYS={"2026-12":"&lt;clave-anterior-64-hex&gt;"}
+FINGERPRINT_KEY=&lt;clave-estable-64-hex&gt;</code></pre>
+    </li>
+    <li>Arranca la aplicación. Los datos antiguos se siguen leyendo con el keyring.</li>
+    <li>Ejecuta <code>npm run keys:reencrypt -- --dry-run</code> y revisa el resultado.</li>
+    <li>Ejecuta <code>npm run keys:reencrypt</code>. Se crea un backup previo y se verifica todo.</li>
+    <li>Prueba login, variables, integraciones, MFA y SSO. Después elimina la clave antigua de <code>MASTER_ENCRYPTION_KEYS</code>.</li>
+  </ol>
+
+  <div class="notice">
+    {{> icon name="shield"}}
+    <span>
+      Para Vault Transit o AWS KMS configura <code>KEY_PROVIDER</code>, <code>VAULT_*</code> o <code>AWS_KMS_*</code>
+      y mantén <code>FINGERPRINT_KEY</code> estable. La DEK se desenvuelve al arrancar y nunca se muestra en esta pantalla.
+    </span>
+  </div>
+</section>

@@ -20,7 +20,7 @@
     {{> icon name="info"}}
     <span>El archivo se analizará y se mostrará una previsualización. Ningún valor se modificará hasta que confirmes la aplicación.</span>
   </div>
-  <form method="post" enctype="multipart/form-data" action="/projects/{{projectId}}/environments/{{environmentId}}/variables/import?csrfToken={{csrfToken}}">
+  <form method="post" enctype="multipart/form-data" action="/projects/{{projectId}}/environments/{{environmentId}}/variables/import">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>Archivo .env
       <input type="file" name="file" accept=".env,text/plain" required>

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { CatalogRequiredMode, CatalogRuleType } from '@prisma/client';
+import { CatalogRequiredMode, CatalogRuleType } from '../prisma/client';
 import { CatalogService } from './catalog.service';
 
 describe('CatalogService CRUD', () => {

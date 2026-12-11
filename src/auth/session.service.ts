@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../prisma/client';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
@@ -22,11 +22,14 @@ export class SessionService {
     this.ttlDays = configService.getOrThrow<number>('app.sessionTtlDays');
   }
 
-  async create(userId: string): Promise<{ token: string; expiresAt: Date }> {
+  async create(
+    userId: string,
+    authMethod: 'local' | 'sso' = 'local',
+  ): Promise<{ token: string; expiresAt: Date }> {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + this.ttlDays * 24 * 60 * 60 * 1000);
     await this.prisma.session.create({
-      data: { userId, tokenHash: this.hash(token), expiresAt },
+      data: { userId, tokenHash: this.hash(token), expiresAt, authMethod },
     });
     return { token, expiresAt };
   }
@@ -55,6 +58,8 @@ export class SessionService {
         email: session.user.email,
         role: session.user.role,
         isActive: session.user.isActive,
+        mfaEnabled: session.user.mfaEnabled,
+        authMethod: session.authMethod === 'sso' ? 'sso' : 'local',
       },
     };
   }

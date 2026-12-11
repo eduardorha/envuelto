@@ -1,4 +1,4 @@
-import { IntegrationType } from '@prisma/client';
+import { IntegrationType } from '../prisma/client';
 
 export { IntegrationType };
 
@@ -32,4 +32,45 @@ export interface SmtpIntegrationConfig {
   from: string;
 }
 
-export type IntegrationConfig = S3IntegrationConfig | GoogleDriveIntegrationConfig | SmtpIntegrationConfig;
+export interface WebhookIntegrationConfig {
+  url: string;
+  secret?: string;
+  events?: string[];
+  timeoutMs?: number;
+}
+
+export interface SlackIntegrationConfig {
+  webhookUrl: string;
+  events?: string[];
+  channel?: string;
+}
+
+export interface TeamsIntegrationConfig {
+  webhookUrl: string;
+  events?: string[];
+}
+
+export type IntegrationConfig =
+  | S3IntegrationConfig
+  | GoogleDriveIntegrationConfig
+  | SmtpIntegrationConfig
+  | WebhookIntegrationConfig
+  | SlackIntegrationConfig
+  | TeamsIntegrationConfig;
+
+export const NOTIFICATION_INTEGRATION_TYPES: readonly IntegrationType[] = [
+  IntegrationType.WEBHOOK,
+  IntegrationType.SLACK,
+  IntegrationType.TEAMS,
+];
+
+export const DEFAULT_NOTIFICATION_EVENTS = [
+  'change_request.created',
+  'change_request.approved',
+  'change_request.rejected',
+  'change_request.applied',
+] as const;
+
+export function isNotificationType(type: IntegrationType): boolean {
+  return NOTIFICATION_INTEGRATION_TYPES.includes(type);
+}

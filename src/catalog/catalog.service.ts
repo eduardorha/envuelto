@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CatalogRequiredMode, CatalogRuleType, ChangeType, Prisma } from '@prisma/client';
+import { CatalogRequiredMode, CatalogRuleType, ChangeType, Prisma } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';

@@ -1,5 +1,5 @@
 import { Controller, Get, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { AuditService } from '../audit/audit.service';

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeItemAction, ChangeOperationType, ChangeType, ImportStatus, Prisma } from '@prisma/client';
+import { ChangeItemAction, ChangeOperationType, ChangeType, ImportStatus, Prisma } from '../prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { CatalogValidationService, CatalogWarning, DefinitionContext } from '../catalog/catalog-validation.service';

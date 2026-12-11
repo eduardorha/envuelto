@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-import { mkdirSync } from 'node:fs';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaClient } from './client';
+import { resolveSqliteUrl } from './create-client';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 @Injectable()
@@ -8,13 +10,14 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    super();
+    super({ adapter: new PrismaBetterSqlite3({ url: resolveSqliteUrl() }) });
     this.ensureDatabaseDirectory();
   }
 
   async onModuleInit(): Promise<void> {
     await this.$connect();
     await this.applySqlitePragmas();
+    this.applyFilePermissions();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -25,19 +28,48 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    * SQLite crea el archivo al conectar, pero no la carpeta que lo contiene.
    * Prisma resuelve las rutas `file:...` relativas a prisma/schema.prisma.
    */
-  private ensureDatabaseDirectory(): void {
+  private databaseFilePath(): string | null {
     const url = process.env.DATABASE_URL ?? '';
-    if (!url.startsWith('file:')) return;
+    if (!url.startsWith('file:')) return null;
 
     const filePath = url.slice('file:'.length).split('?')[0];
-    if (!filePath || filePath === ':memory:') return;
+    if (!filePath || filePath === ':memory:') return null;
 
     const schemaDirectory = join(process.cwd(), 'prisma');
-    const absolutePath = isAbsolute(filePath) ? filePath : resolve(schemaDirectory, filePath);
+    return isAbsolute(filePath) ? filePath : resolve(schemaDirectory, filePath);
+  }
+
+  private ensureDatabaseDirectory(): void {
+    const absolutePath = this.databaseFilePath();
+    if (!absolutePath) return;
     try {
       mkdirSync(dirname(absolutePath), { recursive: true });
     } catch (error) {
       this.logger.warn(`No se pudo crear el directorio de la base de datos: ${String(error)}`);
+    }
+  }
+
+  /**
+   * Los secretos viven en SQLite; el archivo, WAL y SHM no deben ser legibles
+   * por otros usuarios del sistema. Se aplica best-effort para no romper
+   * despliegues donde el proceso no es propietario del archivo.
+   */
+  private applyFilePermissions(): void {
+    const absolutePath = this.databaseFilePath();
+    if (!absolutePath) return;
+
+    try {
+      chmodSync(dirname(absolutePath), 0o700);
+    } catch (error) {
+      this.logger.warn(`No se pudieron ajustar permisos del directorio de la base: ${String(error)}`);
+    }
+
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        chmodSync(`${absolutePath}${suffix}`, 0o600);
+      } catch {
+        /* el archivo auxiliar puede no existir todavía */
+      }
     }
   }
 

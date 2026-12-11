@@ -1,137 +1,74 @@
 <div class="page-header">
   <div>
     <h1>Integraciones</h1>
-    <p class="subtitle">Configura los destinos de exportación. Las configuraciones se cifran antes de guardarse.</p>
+    <p class="subtitle">Configura destinos de entrega y canales de notificación. Puedes tener varias instancias del mismo tipo.</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects">{{> icon name="arrow-left"}}Volver a proyectos</a>
+    <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}Nueva integración</a>
   </div>
 </div>
 
-<div class="grid">
-  <article class="card integration-card">
-    <div class="panel-header" style="margin-bottom:0">
-      <div>
-        <h2>{{> icon name="cloud"}} S3</h2>
-        <p>Subida privada de archivos .env.</p>
-      </div>
-    </div>
-    {{#each integrations}}{{#if (eq type "S3")}}
-      <div class="integration-status">
-        <span class="badge badge-ok">{{> icon name="check"}}Configurado</span>
-        <span class="muted">{{name}}</span>
-      </div>
-      <form method="post" action="/admin/integrations/S3/test">
-        <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-        <button type="submit" class="btn-sm secondary">{{> icon name="activity" class="icon-sm"}}Probar conexión</button>
-      </form>
-    {{/if}}{{/each}}
-    <p class="muted">Ejemplo JSON para AWS (usa credenciales del entorno o del rol IAM):</p>
-    <pre><code>{
-  "region": "us-east-1",
-  "bucket": "private-env-files",
-  "prefix": "environment-files"
-}</code></pre>
-    <p class="muted">Para LocalStack u otro S3 compatible, indica el endpoint y las credenciales:</p>
-    <pre><code>{
-  "region": "us-east-1",
-  "bucket": "envuelto-env",
-  "prefix": "environment-files",
-  "endpoint": "http://localhost:4566",
-  "forcePathStyle": true,
-  "accessKeyId": "test",
-  "secretAccessKey": "test",
-  "serverSideEncryption": false
-}</code></pre>
-    <p class="muted">Si la aplicación corre en Docker, usa <code>http://host.docker.internal:4566</code> como endpoint.</p>
-  </article>
-
-  <article class="card integration-card">
-    <div class="panel-header" style="margin-bottom:0">
-      <div>
-        <h2>{{> icon name="cloud"}} Google Drive</h2>
-        <p>Cuenta de servicio u OAuth.</p>
-      </div>
-    </div>
-    {{#each integrations}}{{#if (eq type "GOOGLE_DRIVE")}}
-      <div class="integration-status">
-        <span class="badge badge-ok">{{> icon name="check"}}Configurado</span>
-        <span class="muted">{{name}}</span>
-      </div>
-      <div class="actions">
-        <form method="post" action="/admin/integrations/GOOGLE_DRIVE/test">
-          <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-          <button type="submit" class="btn-sm secondary">{{> icon name="activity" class="icon-sm"}}Probar conexión</button>
-        </form>
-        <a class="button secondary btn-sm" href="/admin/integrations/google-drive/oauth/start">{{> icon name="external" class="icon-sm"}}Autorizar OAuth</a>
-      </div>
-    {{/if}}{{/each}}
-    <p class="muted">Ejemplo JSON con cuenta de servicio:</p>
-    <pre><code>{
-  "mode": "service_account",
-  "folderId": "google-drive-folder-id",
-  "serviceAccountJson": {
-    "client_email": "service-account@example.iam.gserviceaccount.com",
-    "private_key": "PRIVATE_KEY_PLACEHOLDER"
-  }
-}</code></pre>
-  </article>
-
-  <article class="card integration-card">
-    <div class="panel-header" style="margin-bottom:0">
-      <div>
-        <h2>{{> icon name="mail"}} SMTP</h2>
-        <p>Envío de archivos por correo.</p>
-      </div>
-    </div>
-    {{#each integrations}}{{#if (eq type "SMTP")}}
-      <div class="integration-status">
-        <span class="badge badge-ok">{{> icon name="check"}}Configurado</span>
-        <span class="muted">{{name}}</span>
-      </div>
-      <form method="post" action="/admin/integrations/SMTP/test">
-        <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-        <button type="submit" class="btn-sm secondary">{{> icon name="activity" class="icon-sm"}}Probar conexión</button>
-      </form>
-    {{/if}}{{/each}}
-    <p class="muted">Ejemplo JSON:</p>
-    <pre><code>{
-  "host": "smtp.example.com",
-  "port": 587,
-  "secure": false,
-  "user": "smtp-user",
-  "password": "SMTP_PASSWORD_PLACEHOLDER",
-  "from": "environment@example.com"
-}</code></pre>
-  </article>
+<div class="notice">
+  {{> icon name="info"}}
+  <span>
+    S3, Google Drive y SMTP entregan archivos <code>.env</code>.
+    Webhook, Slack y Teams envían notificaciones de eventos como solicitudes de cambio y versiones.
+  </span>
 </div>
 
-<div class="panel mt-1">
-  <div class="panel-header">
-    <div>
-      <h2>Guardar configuración</h2>
-      <p>No incluyas esta configuración en logs ni repositorios. El JSON se cifra en la base de datos.</p>
+{{#if integrations.length}}
+  <div class="grid mt-1">
+    {{#each integrations}}
+      <article class="card integration-card">
+        <div class="panel-header" style="margin-bottom:0">
+          <div>
+            <h2>{{typeLabel}}</h2>
+            <p class="muted">{{name}}</p>
+          </div>
+          {{#if isActive}}
+            <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activa</span>
+          {{else}}
+            <span class="badge badge-missing">Inactiva</span>
+          {{/if}}
+        </div>
+
+        {{#if description}}
+          <p class="muted">{{description}}</p>
+        {{/if}}
+
+        <dl class="meta-list">
+          <dt>Tipo</dt>
+          <dd><code>{{type}}</code></dd>
+          <dt>Destinos</dt>
+          <dd>{{_count.targets}}</dd>
+          <dt>Creada</dt>
+          <dd>{{datetime createdAt}}</dd>
+        </dl>
+
+        <div class="actions">
+          <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar</a>
+          {{#if supportsTargets}}
+            <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/targets">{{> icon name="layers" class="icon-sm"}}Destinos</a>
+          {{/if}}
+          <form class="inline-form" method="post" action="/admin/integrations/{{id}}/test">
+            <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+            <button class="secondary btn-sm" type="submit">{{> icon name="activity" class="icon-sm"}}Probar</button>
+          </form>
+          <form class="inline-form" method="post" action="/admin/integrations/{{id}}/delete" data-confirm="¿Eliminar la integración {{name}}? Sus destinos e historial de ejecuciones también se eliminarán.">
+            <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
+            <button class="danger-soft btn-sm" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+          </form>
+        </div>
+      </article>
+    {{/each}}
+  </div>
+{{else}}
+  <div class="panel empty-state mt-1">
+    <span class="empty-icon">{{> icon name="plug"}}</span>
+    <h3>Sin integraciones</h3>
+    <p>Crea tu primera integración para entregar archivos .env o enviar notificaciones.</p>
+    <div class="actions">
+      <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}Nueva integración</a>
     </div>
   </div>
-  <form method="post" action="/admin/integrations">
-    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <div class="form-grid">
-      <label>Tipo
-        <select name="type" required>
-          <option value="S3">S3</option>
-          <option value="GOOGLE_DRIVE">Google Drive</option>
-          <option value="SMTP">SMTP</option>
-        </select>
-      </label>
-      <label>Nombre
-        <input name="name" required maxlength="100" placeholder="Producción">
-      </label>
-    </div>
-    <label>Configuración JSON
-      <textarea name="configJson" rows="12" required placeholder='{"region":"us-east-1","bucket":"private-env","prefix":"environment-files"}'></textarea>
-    </label>
-    <div class="form-actions">
-      <button type="submit">{{> icon name="lock"}}Guardar cifrado</button>
-    </div>
-  </form>
-</div>
+{{/if}}

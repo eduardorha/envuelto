@@ -1,5 +1,5 @@
 import { IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import { ProjectRole } from '@prisma/client';
+import { ProjectRole } from '../../prisma/client';
 
 export class CreateProjectDto {
   @IsString()

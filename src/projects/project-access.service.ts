@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectRole } from '@prisma/client';
+import { ProjectRole } from '../prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { permissionsFor, ProjectPermission } from './project-permissions';
 

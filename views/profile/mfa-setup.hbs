@@ -1,0 +1,44 @@
+<div class="page-header">
+  <div>
+    <h1>Configurar MFA</h1>
+    <p class="subtitle">Escanea el código QR y confirma con un código de tu aplicación autenticadora.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}Volver al perfil</a>
+  </div>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <div class="notice">
+    {{> icon name="shield"}}
+    <span>El secreto se guarda cifrado. No compartas el QR ni la clave manual con nadie.</span>
+  </div>
+
+  {{#if error}}
+    <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+  {{/if}}
+
+  <div class="profile-grid mt-1">
+    <div style="text-align:center">
+      <img src="{{qrDataUrl}}" alt="Código QR para configurar MFA en la aplicación autenticadora" width="240" height="240">
+    </div>
+    <div>
+      <p>Si no puedes escanear el QR, introduce esta clave manualmente:</p>
+      <p><code>{{secret}}</code></p>
+      <p class="hint">Aplicación: ENVuelto · Cuenta: {{user.email}} · TOTP de 30 segundos, 6 dígitos.</p>
+      <p class="hint">Abre tu aplicación autenticadora, añade una cuenta y selecciona «Introducir clave de configuración».</p>
+    </div>
+  </div>
+
+  <form class="mt-1" method="post" action="/profile/mfa/enable">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>Código de verificación
+      <input name="code" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" autofocus>
+      <span class="hint">Introduce el código actual de 6 dígitos para activar MFA.</span>
+    </label>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check-circle"}}Activar MFA</button>
+      <a class="button secondary" href="/profile">Cancelar</a>
+    </div>
+  </form>
+</div>

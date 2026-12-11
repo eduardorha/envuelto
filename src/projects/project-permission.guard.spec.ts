@@ -1,6 +1,6 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../prisma/client';
 import { ProjectAccessService } from './project-access.service';
 import { ProjectPermissionGuard } from './project-permission.guard';
 import { ProjectPermissions } from './project-permissions';

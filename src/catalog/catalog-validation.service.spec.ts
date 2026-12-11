@@ -1,4 +1,4 @@
-import { CatalogRequiredMode, CatalogRuleType } from '@prisma/client';
+import { CatalogRequiredMode, CatalogRuleType } from '../prisma/client';
 import { CatalogValidationService, DefinitionContext } from './catalog-validation.service';
 
 describe('CatalogValidationService', () => {

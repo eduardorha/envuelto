@@ -1,4 +1,4 @@
-import { ChangeItemAction, ChangeOperationType, ChangeType, Prisma } from '@prisma/client';
+import { ChangeItemAction, ChangeOperationType, ChangeType, Prisma } from '../prisma/client';
 import type { ProjectPermission } from '../projects/project-permissions';
 
 export interface ChangeRequestItemInput {

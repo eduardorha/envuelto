@@ -1,23 +1,27 @@
 <div class="page-header">
   <div>
     <h1>Respaldos</h1>
-    <p class="subtitle">Descarga una copia completa del sistema o restaura una copia anterior reemplazando todos los datos actuales.</p>
+    <p class="subtitle">Descarga una copia cifrada del sistema o restaura una copia anterior reemplazando todos los datos actuales.</p>
   </div>
 </div>
+
+{{#if error}}
+  <div class="error">{{> icon name="alert"}}<span>{{error}}</span></div>
+{{/if}}
 
 <div class="notice">
   {{> icon name="shield"}}
   <span>
     El respaldo contiene todos los espacios, proyectos, usuarios, variables cifradas, historial, auditoría e integraciones.
-    Guárdalo en un lugar seguro y conserva la <code>MASTER_ENCRYPTION_KEY</code> por separado: sin ella los secretos no se pueden descifrar.
+    Se cifra con una contraseña independiente y conserva la <code>MASTER_ENCRYPTION_KEY</code>: sin ambas no se pueden recuperar los secretos.
   </span>
 </div>
 
 <section class="panel mt-1" aria-labelledby="backup-download-title">
   <div class="panel-header">
     <div>
-      <h2 id="backup-download-title">{{> icon name="database"}} Descargar respaldo completo</h2>
-      <p>Genera una copia consistente de la base SQLite en el momento de la descarga.</p>
+      <h2 id="backup-download-title">{{> icon name="database"}} Descargar respaldo cifrado</h2>
+      <p>Genera una copia consistente de la base SQLite y la cifra con AES-256-GCM antes de descargarla.</p>
     </div>
   </div>
 
@@ -30,9 +34,31 @@
     {{/each}}
   </div>
 
-  <div class="form-actions mt-1">
-    <a class="button" href="/admin/backups/download">{{> icon name="download"}}Descargar respaldo .db</a>
-  </div>
+  <form class="mt-1" method="post" action="/admin/backups/download">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-grid">
+      <label>Contraseña actual
+        <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="Tu contraseña de ENVuelto">
+        <span class="hint">Se verifica antes de exportar. No se guarda.</span>
+      </label>
+      {{#if user.mfaEnabled}}
+        <label>Código MFA
+          <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+          <span class="hint">Requerido porque MFA está activo.</span>
+        </label>
+      {{/if}}
+      <label>Contraseña del respaldo
+        <input type="password" name="passphrase" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Mínimo 12 caracteres">
+        <span class="hint">Cifra el archivo. Guárdala por separado: no se puede recuperar.</span>
+      </label>
+      <label>Repetir contraseña del respaldo
+        <input type="password" name="passphraseConfirm" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Repite la contraseña">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{> icon name="download"}}Descargar respaldo cifrado</button>
+    </div>
+  </form>
 </section>
 
 <section class="panel mt-1" aria-labelledby="backup-import-title">
@@ -51,12 +77,18 @@
     </span>
   </div>
 
-  <form class="mt-1" method="post" enctype="multipart/form-data" action="/admin/backups/inspect?csrfToken={{csrfToken}}">
+  <form class="mt-1" method="post" enctype="multipart/form-data" action="/admin/backups/inspect">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <label>Archivo de respaldo
-      <input type="file" name="file" accept=".db,application/vnd.sqlite3,application/octet-stream" required>
-      <span class="hint">Tamaño máximo: {{maxSizeMb}} MB. Se validará la integridad, el esquema, los administradores y la clave de cifrado.</span>
-    </label>
+    <div class="form-grid">
+      <label>Archivo de respaldo
+        <input type="file" name="file" accept=".envuelto-backup,.db,application/vnd.envuelto.backup,application/vnd.sqlite3,application/octet-stream" required>
+        <span class="hint">Tamaño máximo: {{maxSizeMb}} MB. Se validará la integridad, el esquema, los administradores y la clave de cifrado.</span>
+      </label>
+      <label>Contraseña del respaldo
+        <input type="password" name="passphrase" maxlength="256" autocomplete="off" placeholder="Solo si el respaldo está cifrado">
+        <span class="hint">Necesaria para los respaldos <code>.envuelto-backup</code>. Los <code>.db</code> antiguos no están cifrados.</span>
+      </label>
+    </div>
     <div class="form-actions">
       <button type="submit">{{> icon name="upload"}}Analizar respaldo</button>
     </div>

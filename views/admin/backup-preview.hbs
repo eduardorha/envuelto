@@ -62,6 +62,14 @@
         <span class="badge badge-missing">Incompatible</span>
       {{/if}}
     </dd>
+    <dt>Cifrado</dt>
+    <dd>
+      {{#if inspection.encrypted}}
+        <span class="badge badge-ok">{{> icon name="lock" class="icon-sm"}}AES-256-GCM</span>
+      {{else}}
+        <span class="badge badge-missing">Sin cifrar</span>
+      {{/if}}
+    </dd>
     <dt>Clave de cifrado</dt>
     <dd>
       {{#if inspection.keyVerified}}
@@ -130,9 +138,21 @@
             <span class="hint">Escribe <strong>REEMPLAZAR</strong> para confirmar.</span>
           </label>
           <label>Contraseña actual
-            <input type="password" name="currentPassword" required maxlength="128" autocomplete="current-password" placeholder="Tu contraseña actual">
+            <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="Tu contraseña actual">
             <span class="hint">Se usa únicamente para confirmar tu identidad.</span>
           </label>
+          {{#if user.mfaEnabled}}
+            <label>Código MFA
+              <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+              <span class="hint">Requerido porque MFA está activo.</span>
+            </label>
+          {{/if}}
+          {{#if inspection.encrypted}}
+            <label>Contraseña del respaldo
+              <input type="password" name="passphrase" required maxlength="256" autocomplete="off" placeholder="Contraseña usada al crear el respaldo">
+              <span class="hint">Se pide de nuevo para descifrar y aplicar el archivo. No se guarda.</span>
+            </label>
+          {{/if}}
         </div>
         <div class="form-actions">
           <button class="danger" type="submit">{{> icon name="restore"}}Importar y reemplazar todo</button>

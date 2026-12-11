@@ -14,16 +14,22 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../prisma/client';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { AuthService } from '../auth/auth.service';
+import { MfaService } from '../auth/mfa.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CsrfService } from '../security/csrf.service';
 import { BACKUP_CONFIRMATION_PHRASE } from './backup.constants';
+import { BACKUP_MIME_TYPE } from './backup-crypto';
 import { backupHardMaxSizeBytes, backupMaxSizeMb, backupUploadDirectory } from './backup-paths';
 import { ApplyBackupDto } from './dto/apply-backup.dto';
+import { DownloadBackupDto } from './dto/download-backup.dto';
+import { InspectBackupDto } from './dto/inspect-backup.dto';
 import { BackupsService, type UploadedBackupFile } from './backups.service';
 import type { BackupInspection } from './backup.types';
+import { CsrfMultipartInterceptor } from '../security/csrf-multipart.interceptor';
 
 @Controller('admin/backups')
 @UseGuards(AuthGuard, RolesGuard)
@@ -35,8 +41,10 @@ export class BackupsController {
   constructor(
     private readonly backups: BackupsService,
     private readonly auth: AuthService,
+    private readonly mfa: MfaService,
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly csrf: CsrfService,
     configService: ConfigService,
   ) {
     this.sessionCookieName = configService.getOrThrow<string>('app.sessionCookieName');
@@ -51,19 +59,66 @@ export class BackupsController {
       user: request.user,
       stats: await this.backups.getSystemStats(),
       maxSizeMb: backupMaxSizeMb(),
+      error: null,
     };
   }
 
-  @Get('download')
-  async download(@Req() request: Request, @Res() response: Response): Promise<void> {
-    const snapshot = await this.backups.createExportSnapshot();
+  @Post('download')
+  async download(
+    @Body() dto: DownloadBackupDto,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (dto.passphrase !== dto.passphraseConfirm) {
+      await this.renderIndex(response, request, 'Las contraseñas del respaldo no coinciden.');
+      return;
+    }
+
+    const credentials = await this.auth.validateCredentials(request.user!.email, dto.currentPassword);
+    if (!credentials) {
+      await this.audit
+        .record(this.prisma, {
+          actorUserId: request.user!.id,
+          action: 'BACKUP_EXPORT_DENIED',
+          resourceType: 'System',
+          resourceId: 'database',
+          metadata: { reason: 'invalid_current_password' },
+        })
+        .catch(() => undefined);
+      await this.renderIndex(response, request, 'La contraseña actual no es correcta.');
+      return;
+    }
+
+    if (request.user!.mfaEnabled) {
+      const verification = await this.mfa.verifyForUser(request.user!.id, dto.mfaCode);
+      if (!verification.valid) {
+        await this.audit
+          .record(this.prisma, {
+            actorUserId: request.user!.id,
+            action: 'BACKUP_EXPORT_DENIED',
+            resourceType: 'System',
+            resourceId: 'database',
+            metadata: { reason: 'invalid_mfa' },
+          })
+          .catch(() => undefined);
+        await this.renderIndex(response, request, 'El código MFA no es válido.');
+        return;
+      }
+    }
+
+    const snapshot = await this.backups.createExportSnapshot(dto.passphrase);
     try {
       await this.audit.record(this.prisma, {
         actorUserId: request.user!.id,
         action: 'BACKUP_EXPORTED',
         resourceType: 'System',
         resourceId: 'database',
-        metadata: { fileName: snapshot.fileName, sizeBytes: snapshot.sizeBytes },
+        metadata: {
+          fileName: snapshot.fileName,
+          sizeBytes: snapshot.sizeBytes,
+          encrypted: snapshot.encrypted,
+          mfaVerified: request.user!.mfaEnabled,
+        },
       });
     } catch (error: unknown) {
       await this.backups.removeFile(snapshot.path);
@@ -71,8 +126,9 @@ export class BackupsController {
     }
 
     response.setHeader('Cache-Control', 'no-store');
-    response.type('application/vnd.sqlite3');
-    response.download(snapshot.path, snapshot.fileName, (error) => {
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('Content-Type', BACKUP_MIME_TYPE);
+    response.status(200).download(snapshot.path, snapshot.fileName, (error) => {
       void this.backups.removeFile(snapshot.path);
       if (error && !response.headersSent) {
         response.status(500).send('No se pudo descargar el respaldo.');
@@ -86,20 +142,44 @@ export class BackupsController {
       dest: backupUploadDirectory(),
       limits: { fileSize: backupHardMaxSizeBytes() },
     }),
+    CsrfMultipartInterceptor,
   )
   async inspect(
+    @Body() dto: InspectBackupDto,
     @Req() request: Request,
     @UploadedFile() file: UploadedBackupFile | undefined,
     @Res() response: Response,
   ): Promise<void> {
     if (!file) throw new BadRequestException('Selecciona un archivo de respaldo.');
     const staged = await this.backups.stageUploadedFile(file, request.user!.id);
+
     let inspection: BackupInspection;
     try {
-      inspection = await this.backups.inspectStaged(staged.id, request.user!.id, request.user!.email);
+      inspection = await this.backups.inspectStaged(
+        staged.id,
+        request.user!.id,
+        request.user!.email,
+        dto.passphrase,
+      );
     } catch (error: unknown) {
+      const encrypted = await this.backups
+        .isStagedEncrypted(staged.id, request.user!.id)
+        .catch(() => false);
       await this.backups.discardStaged(staged.id);
-      throw error;
+      const message = error instanceof Error ? error.message : 'No se pudo analizar el respaldo.';
+      response.status(400).render('admin/backup-preview', {
+        title: 'Revisar respaldo',
+        user: request.user,
+        inspection: this.backups.createFailedInspection(
+          staged.fileName,
+          staged.size,
+          encrypted,
+          message,
+        ),
+        importId: null,
+        error: null,
+      });
+      return;
     }
 
     if (inspection.errors.length) {
@@ -114,7 +194,7 @@ export class BackupsController {
       return;
     }
 
-    response.render('admin/backup-preview', {
+    response.status(200).render('admin/backup-preview', {
       title: 'Revisar respaldo',
       user: request.user,
       inspection,
@@ -135,17 +215,51 @@ export class BackupsController {
         request,
         dto.importId,
         `Escribe ${BACKUP_CONFIRMATION_PHRASE} para confirmar la importación.`,
+        dto.passphrase,
       );
       return;
     }
 
     const credentials = await this.auth.validateCredentials(request.user!.email, dto.currentPassword);
     if (!credentials) {
-      await this.renderPreviewError(response, request, dto.importId, 'La contraseña actual no es correcta.');
+      await this.renderPreviewError(
+        response,
+        request,
+        dto.importId,
+        'La contraseña actual no es correcta.',
+        dto.passphrase,
+      );
       return;
     }
 
-    await this.backups.applyStaged(dto.importId, request.user!);
+    if (request.user!.mfaEnabled) {
+      const verification = await this.mfa.verifyForUser(request.user!.id, dto.mfaCode);
+      if (!verification.valid) {
+        await this.renderPreviewError(
+          response,
+          request,
+          dto.importId,
+          'El código MFA no es válido.',
+          dto.passphrase,
+        );
+        return;
+      }
+    }
+
+    try {
+      await this.backups.applyStaged(dto.importId, request.user!, dto.passphrase);
+    } catch (error: unknown) {
+      await this.renderPreviewError(
+        response,
+        request,
+        dto.importId,
+        error instanceof Error ? error.message : 'No se pudo importar el respaldo.',
+        dto.passphrase,
+      );
+      return;
+    }
+
+    this.csrf.rotateBinding(response);
     response.clearCookie(this.sessionCookieName, {
       httpOnly: true,
       sameSite: 'lax',
@@ -155,14 +269,25 @@ export class BackupsController {
     response.redirect('/login?restored=1');
   }
 
+  private async renderIndex(response: Response, request: Request, error: string): Promise<void> {
+    response.status(400).render('admin/backups', {
+      title: 'Respaldos',
+      user: request.user,
+      stats: await this.backups.getSystemStats(),
+      maxSizeMb: backupMaxSizeMb(),
+      error,
+    });
+  }
+
   private async renderPreviewError(
     response: Response,
     request: Request,
     importId: string,
     error: string,
+    passphrase?: string,
   ): Promise<void> {
     const inspection = await this.backups
-      .getStagedInspection(importId, request.user!.id, request.user!.email)
+      .getStagedInspection(importId, request.user!.id, request.user!.email, passphrase)
       .catch(() => null);
     if (!inspection) throw new BadRequestException(error);
     response.status(400).render('admin/backup-preview', {

@@ -1,4 +1,4 @@
-import { ProjectRole, UserRole } from '@prisma/client';
+import { ProjectRole, UserRole } from '../prisma/client';
 
 export const ProjectPermissions = {
   READ_VARIABLES: 'READ_VARIABLES',

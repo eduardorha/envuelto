@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CatalogRequiredMode, CatalogRule, Prisma } from '@prisma/client';
+import { CatalogRequiredMode, CatalogRule, Prisma } from '../prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type CatalogWarningCode = 'EMPTY_VALUE' | 'MISSING_REQUIRED' | 'ENVIRONMENT_NOT_ALLOWED';

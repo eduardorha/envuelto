@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../prisma/client';
 import argon2 from 'argon2';
 import { AuditService } from '../audit/audit.service';
+import { MfaService } from '../auth/mfa.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface Profile {
@@ -9,6 +10,9 @@ export interface Profile {
   email: string;
   role: UserRole;
   isActive: boolean;
+  mfaEnabled: boolean;
+  mfaEnabledAt: Date | null;
+  mfaRecoveryCodesRemaining: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,6 +22,7 @@ export class ProfileService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly mfa: MfaService,
   ) {}
 
   async getProfile(userId: string): Promise<Profile> {
@@ -28,12 +33,17 @@ export class ProfileService {
         email: true,
         role: true,
         isActive: true,
+        mfaEnabled: true,
+        mfaEnabledAt: true,
         createdAt: true,
         updatedAt: true,
       },
     });
     if (!user) throw new NotFoundException('Usuario no encontrado');
-    return user;
+    const mfaRecoveryCodesRemaining = user.mfaEnabled
+      ? await this.prisma.mfaRecoveryCode.count({ where: { userId, usedAt: null } })
+      : 0;
+    return { ...user, mfaRecoveryCodesRemaining };
   }
 
   async changePassword(
@@ -42,15 +52,23 @@ export class ProfileService {
     newPassword: string,
     confirmPassword: string,
     currentSessionId: string,
+    mfaCode?: string,
   ): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, passwordHash: true, isActive: true },
+      select: { id: true, passwordHash: true, isActive: true, mfaEnabled: true },
     });
     if (!user || !user.isActive) throw new UnauthorizedException('La cuenta no está disponible');
 
     const currentPasswordValid = await argon2.verify(user.passwordHash, currentPassword).catch(() => false);
     if (!currentPasswordValid) throw new BadRequestException('La contraseña actual no es correcta');
+
+    if (user.mfaEnabled) {
+      const verification = await this.mfa.verifyForUser(userId, mfaCode);
+      if (!verification.valid) {
+        throw new BadRequestException('El código MFA no es válido');
+      }
+    }
 
     if (newPassword !== confirmPassword) {
       throw new BadRequestException('La nueva contraseña y su confirmación no coinciden');

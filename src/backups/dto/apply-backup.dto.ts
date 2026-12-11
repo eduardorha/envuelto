@@ -1,4 +1,4 @@
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class ApplyBackupDto {
   @IsString()
@@ -12,6 +12,16 @@ export class ApplyBackupDto {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(128)
+  @MaxLength(1024)
   currentPassword!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  passphrase?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  mfaCode?: string;
 }

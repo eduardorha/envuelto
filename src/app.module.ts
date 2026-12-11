@@ -20,6 +20,8 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { MicroservicesModule } from './microservices/microservices.module';
 import { ReportsModule } from './reports/reports.module';
 import { ProfileModule } from './profile/profile.module';
+import { SsoModule } from './sso/sso.module';
+import { KeysModule } from './keys/keys.module';
 import { HomeController } from './home.controller';
 
 @Module({
@@ -48,6 +50,8 @@ import { HomeController } from './home.controller';
     MicroservicesModule,
     ReportsModule,
     ProfileModule,
+    SsoModule,
+    KeysModule,
   ],
   controllers: [HomeController],
 })

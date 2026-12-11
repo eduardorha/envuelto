@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { ProjectRole, UserRole } from '@prisma/client';
+import { ProjectRole, UserRole } from '../prisma/client';
 import { ProjectAccessService } from './project-access.service';
 import { ProjectPermissions } from './project-permissions';
 

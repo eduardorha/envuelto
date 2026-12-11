@@ -8,6 +8,17 @@
   </div>
 </div>
 
+{{#if mfaRequired}}
+  <div class="warning" role="alert">
+    {{> icon name="alert"}}
+    <span>MFA es obligatorio para administradores. Configúralo en la sección <strong>Verificación en dos pasos</strong> para volver a usar ENVuelto.</span>
+  </div>
+{{/if}}
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
 <div class="profile-grid">
   <section class="panel" aria-labelledby="profile-summary-title">
     <div class="panel-header">
@@ -67,6 +78,12 @@
         </label>
       </div>
       <p class="hint">La nueva contraseña debe tener al menos 8 caracteres y ser diferente de la actual.</p>
+      {{#if profile.mfaEnabled}}
+        <label>Código MFA
+          <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 o código de recuperación">
+          <span class="hint">Requerido para cambiar la contraseña con MFA activo.</span>
+        </label>
+      {{/if}}
       <div class="notice">
         {{> icon name="shield"}}
         <span>Al actualizarla se cerrarán las demás sesiones activas. Esta sesión se mantendrá abierta.</span>
@@ -76,5 +93,89 @@
         <a class="button secondary" href="/projects">Cancelar</a>
       </div>
     </form>
+  </section>
+
+  <section class="panel" aria-labelledby="mfa-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="mfa-title">{{> icon name="shield"}}Verificación en dos pasos</h2>
+        <p>Protege tu cuenta con una aplicación autenticadora TOTP.</p>
+      </div>
+      {{#if profile.mfaEnabled}}
+        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activo</span>
+      {{else}}
+        <span class="badge badge-missing">Inactivo</span>
+      {{/if}}
+    </div>
+
+    {{#if profile.mfaEnabled}}
+      <dl class="meta-list">
+        <dt>Activado</dt>
+        <dd>{{datetime profile.mfaEnabledAt}}</dd>
+        <dt>Códigos de recuperación</dt>
+        <dd>{{profile.mfaRecoveryCodesRemaining}} restantes</dd>
+      </dl>
+      <div class="notice">
+        {{> icon name="shield"}}
+        <span>Se pedirá un código MFA al iniciar sesión, cambiar la contraseña y descargar o importar respaldos.</span>
+      </div>
+
+      <details class="disclosure mt-1">
+        <summary>Regenerar códigos de recuperación</summary>
+        <div class="disclosure-body">
+          <p class="hint">Los códigos anteriores dejarán de funcionar.</p>
+          <form method="post" action="/profile/mfa/recovery-codes">
+            <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+            <div class="form-grid">
+              <label>Contraseña actual
+                <input type="password" name="password" required maxlength="1024" autocomplete="current-password">
+              </label>
+              <label>Código MFA
+                <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="secondary" type="submit">{{> icon name="refresh"}}Regenerar códigos</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details class="disclosure mt-1">
+        <summary>Desactivar MFA</summary>
+        <div class="disclosure-body">
+          <div class="warning">
+            {{> icon name="alert"}}
+            <span>Tu cuenta quedará protegida solo por la contraseña.</span>
+          </div>
+          <form method="post" action="/profile/mfa/disable">
+            <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+            <div class="form-grid">
+              <label>Contraseña actual
+                <input type="password" name="password" required maxlength="1024" autocomplete="current-password">
+              </label>
+              <label>Código MFA
+                <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="danger-soft" type="submit">{{> icon name="lock"}}Desactivar MFA</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    {{else}}
+      <p class="muted">Añade un segundo factor para que una contraseña comprometida no sea suficiente.</p>
+      <div class="notice">
+        {{> icon name="info"}}
+        <span>Necesitarás una aplicación autenticadora como Google Authenticator, 1Password o Authy.</span>
+      </div>
+      <form method="post" action="/profile/mfa/setup">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <div class="form-actions">
+          <button type="submit">{{> icon name="shield"}}Configurar MFA</button>
+        </div>
+      </form>
+    {{/if}}
   </section>
 </div>

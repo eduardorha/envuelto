@@ -1,0 +1,39 @@
+<div class="auth-layout">
+  <section class="auth-hero">
+    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} Verificación en dos pasos</span>
+    <h1>Un paso más para proteger tus ambientes.</h1>
+    <p>Introduce el código de tu aplicación autenticadora o uno de tus códigos de recuperación.</p>
+    <div class="auth-features">
+      <div class="auth-feature">
+        <span class="feature-icon">{{> icon name="key" class="icon-sm"}}</span>
+        <span>Compatible con Google Authenticator, 1Password, Authy y similares.</span>
+      </div>
+      <div class="auth-feature">
+        <span class="feature-icon">{{> icon name="shield" class="icon-sm"}}</span>
+        <span>Los códigos de recuperación se usan una sola vez.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="login card" aria-labelledby="mfa-title">
+    <h1 id="mfa-title">Verificación en dos pasos</h1>
+    <p class="muted">Cuenta: <strong>{{email}}</strong></p>
+
+    {{#if error}}
+      <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+    {{/if}}
+
+    <form method="post" action="/login/mfa">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>Código de verificación
+        <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 o código de recuperación" autofocus>
+        <span class="hint">Puedes usar un código TOTP de 6 dígitos o un código de recuperación.</span>
+      </label>
+      {{#if attemptsLeft}}
+        <p class="hint">Intentos restantes: {{attemptsLeft}}</p>
+      {{/if}}
+      <button type="submit">{{> icon name="login"}}Verificar</button>
+    </form>
+    <p class="login-foot"><a href="/login">Volver a iniciar sesión</a></p>
+  </section>
+</div>

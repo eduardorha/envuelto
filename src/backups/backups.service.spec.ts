@@ -2,12 +2,14 @@ import { cpSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../prisma/client';
+import { createPrismaClient } from '../prisma/create-client';
 import type { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BackupsService } from './backups.service';
+import { decryptBackupFile, encryptBackupFile } from './backup-crypto';
 
 jest.setTimeout(60_000);
 
@@ -34,8 +36,8 @@ describe('BackupsService inspection', () => {
     });
     cpSync(currentPath, sourcePath);
 
-    currentClient = new PrismaClient({ datasourceUrl: `file:${currentPath}` });
-    sourceClient = new PrismaClient({ datasourceUrl: `file:${sourcePath}` });
+    currentClient = createPrismaClient(`file:${currentPath}`);
+    sourceClient = createPrismaClient(`file:${sourcePath}`);
     crypto = new CryptoService({ getOrThrow: () => KEY } as unknown as ConfigService);
     service = new BackupsService(
       currentClient as unknown as PrismaService,
@@ -78,6 +80,8 @@ describe('BackupsService inspection', () => {
       adminEmails: string[];
       errors: string[];
       warnings: string[];
+      encrypted: boolean;
+      sizeBytes: number;
     }>;
   }
 
@@ -86,6 +90,48 @@ describe('BackupsService inspection', () => {
     expect(inspection.schemaMatches).toBe(true);
     expect(inspection.keyVerified).toBe(true);
     expect(inspection.adminEmails).toEqual(['admin@example.com']);
+    expect(inspection.errors).toEqual([]);
+    expect(inspection.warnings.join(' ')).toContain('no está cifrado');
+  });
+
+  it('inspects a decrypted encrypted backup and keeps the encrypted file size', async () => {
+    const encryptedPath = join(root, 'encrypted.envuelto-backup');
+    const decryptedPath = join(root, 'encrypted-decrypted.db');
+    const passphrase = 'correct horse battery staple';
+    await encryptBackupFile(sourcePath, encryptedPath, passphrase);
+    await decryptBackupFile(encryptedPath, decryptedPath, passphrase);
+    const encryptedSize = statSync(encryptedPath).size;
+
+    const inspectFile = (
+      service as unknown as {
+        inspectFile: (
+          filePath: string,
+          fileName: string,
+          size: number,
+          email?: string,
+          options?: { encrypted?: boolean; displaySize?: number },
+        ) => Promise<{
+          schemaMatches: boolean;
+          keyVerified: boolean;
+          errors: string[];
+          warnings: string[];
+          encrypted: boolean;
+          sizeBytes: number;
+        }>;
+      }
+    ).inspectFile.bind(service);
+    const inspection = await inspectFile(
+      decryptedPath,
+      'backup.envuelto-backup',
+      encryptedSize,
+      'admin@example.com',
+      { encrypted: true, displaySize: encryptedSize },
+    );
+
+    expect(inspection.encrypted).toBe(true);
+    expect(inspection.sizeBytes).toBe(encryptedSize);
+    expect(inspection.schemaMatches).toBe(true);
+    expect(inspection.keyVerified).toBe(true);
     expect(inspection.errors).toEqual([]);
     expect(inspection.warnings).toEqual([]);
   });
@@ -109,7 +155,7 @@ describe('BackupsService inspection', () => {
   it('rejects a backup with a different table structure', async () => {
     const mismatchPath = join(root, 'mismatch.db');
     cpSync(sourcePath, mismatchPath);
-    const client = new PrismaClient({ datasourceUrl: `file:${mismatchPath}` });
+    const client = createPrismaClient(`file:${mismatchPath}`);
     try {
       await client.$executeRawUnsafe('DROP TABLE "ProjectTag"');
     } finally {
@@ -123,7 +169,7 @@ describe('BackupsService inspection', () => {
   it('rejects a backup without an active administrator', async () => {
     const noAdminPath = join(root, 'no-admin.db');
     cpSync(sourcePath, noAdminPath);
-    const client = new PrismaClient({ datasourceUrl: `file:${noAdminPath}` });
+    const client = createPrismaClient(`file:${noAdminPath}`);
     try {
       await client.user.deleteMany();
     } finally {
@@ -147,8 +193,8 @@ describe('BackupsService inspection', () => {
     cpSync(currentPath, targetPath);
     cpSync(sourcePath, applySourcePath);
 
-    const targetClient = new PrismaClient({ datasourceUrl: `file:${targetPath}` });
-    const applySourceClient = new PrismaClient({ datasourceUrl: `file:${applySourcePath}` });
+    const targetClient = createPrismaClient(`file:${targetPath}`);
+    const applySourceClient = createPrismaClient(`file:${applySourcePath}`);
     try {
       const sourceUser = await applySourceClient.user.findFirstOrThrow();
       await applySourceClient.session.create({

@@ -6,7 +6,8 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from '../prisma/client';
+import { createPrismaClient } from '../prisma/create-client';
 import { chmod, copyFile, open, readdir, readFile, rename, rm, stat, writeFile, appendFile } from 'node:fs/promises';
 import { readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -15,6 +16,13 @@ import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BACKUP_EXPORT_TTL_MS, BACKUP_STAGING_TTL_MS } from './backup.constants';
+import {
+  BACKUP_FILE_EXTENSION,
+  assertBackupPassphrase,
+  decryptBackupFile,
+  encryptBackupFile,
+  isEncryptedBackupFile,
+} from './backup-crypto';
 import {
   backupExportDirectory,
   backupMaxSizeBytes,
@@ -65,6 +73,8 @@ const TABLE_LABELS: Record<string, string> = {
   EnvironmentVersionItem: 'Ítems de versiones',
   AuditLog: 'Eventos de auditoría',
   IntegrationConfig: 'Integraciones',
+  IntegrationTarget: 'Destinos de integración',
+  IntegrationRun: 'Ejecuciones de integración',
   Microservice: 'Microservicios',
   ProjectTag: 'Etiquetas',
   ChangeRequest: 'Solicitudes de cambio',
@@ -73,6 +83,11 @@ const TABLE_LABELS: Record<string, string> = {
   EnvImportEntry: 'Entradas de importación',
   DeliveryRecord: 'Entregas',
   CatalogRule: 'Reglas de catálogo',
+  MfaRecoveryCode: 'Códigos de recuperación MFA',
+  MfaChallenge: 'Desafíos MFA',
+  ExternalIdentity: 'Identidades externas',
+  SsoConfig: 'Configuración SSO',
+  SsoLoginState: 'Estados SSO',
 };
 
 const COUNT_ORDER = [
@@ -91,6 +106,8 @@ const COUNT_ORDER = [
   'EnvironmentVersionItem',
   'AuditLog',
   'IntegrationConfig',
+  'IntegrationTarget',
+  'IntegrationRun',
   'Microservice',
   'ProjectTag',
   'ChangeRequest',
@@ -99,6 +116,9 @@ const COUNT_ORDER = [
   'EnvImportEntry',
   'DeliveryRecord',
   'CatalogRule',
+  'MfaRecoveryCode',
+  'ExternalIdentity',
+  'SsoConfig',
 ];
 
 const ENCRYPTED_COLUMNS: Array<[string, string]> = [
@@ -107,6 +127,9 @@ const ENCRYPTED_COLUMNS: Array<[string, string]> = [
   ['EnvImportEntry', 'encryptedValue'],
   ['EnvironmentVariableValue', 'encryptedValue'],
   ['IntegrationConfig', 'encryptedConfig'],
+  ['User', 'mfaSecretEncrypted'],
+  ['User', 'mfaPendingSecretEncrypted'],
+  ['SsoConfig', 'clientSecretEncrypted'],
 ];
 
 const SQLITE_HEADER = 'SQLite format 3\u0000';
@@ -127,8 +150,35 @@ export class BackupsService implements OnModuleInit {
     });
   }
 
-  async getSystemStats(): Promise<Array<{ label: string; value: number }>> {
-    const [users, workspaces, projects, environments, variables, versions, auditLogs, integrations] = await Promise.all([
+  createFailedInspection(
+    fileName: string,
+    sizeBytes: number,
+    encrypted: boolean,
+    message: string,
+  ): BackupInspection {
+    const expectedMigrations = this.expectedMigrationNames();
+    return {
+      fileName,
+      sizeBytes,
+      sizeLabel: formatBytes(sizeBytes),
+      modifiedAt: new Date().toISOString(),
+      encrypted,
+      migrationName: 'Desconocida',
+      expectedMigrationName:
+        expectedMigrations && expectedMigrations.length
+          ? expectedMigrations[expectedMigrations.length - 1]
+          : 'Desconocida',
+      schemaMatches: false,
+      keyVerified: false,
+      encryptedSampleCount: 0,
+      adminEmails: [],
+      counts: [],
+      errors: [message],
+      warnings: [],
+    };
+  }
+
+  async getSystemStats(): Promise<Array<{ label: string; value: number }>> {    const [users, workspaces, projects, environments, variables, versions, auditLogs, integrations] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.workspace.count(),
       this.prisma.project.count(),
@@ -150,19 +200,29 @@ export class BackupsService implements OnModuleInit {
     ];
   }
 
-  async createExportSnapshot(): Promise<ExportSnapshot> {
+  async createExportSnapshot(passphrase: string): Promise<ExportSnapshot> {
+    assertBackupPassphrase(passphrase);
     await this.cleanupDirectory(backupExportDirectory(), BACKUP_EXPORT_TTL_MS);
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    let fileName = `envuelto-backup-${timestamp}.db`;
+    let fileName = `envuelto-backup-${timestamp}${BACKUP_FILE_EXTENSION}`;
     let filePath = join(backupExportDirectory(), fileName);
     if (await this.fileExists(filePath)) {
-      fileName = `envuelto-backup-${timestamp}-${randomBytes(4).toString('hex')}.db`;
+      fileName = `envuelto-backup-${timestamp}-${randomBytes(4).toString('hex')}${BACKUP_FILE_EXTENSION}`;
       filePath = join(backupExportDirectory(), fileName);
     }
 
-    await this.createSnapshotAt(filePath);
-    const info = await stat(filePath);
-    return { path: filePath, fileName, sizeBytes: info.size };
+    const plainPath = join(
+      backupExportDirectory(),
+      `envuelto-backup-${timestamp}-${randomBytes(8).toString('hex')}.plain.tmp`,
+    );
+    try {
+      await this.createSnapshotAt(plainPath);
+      await encryptBackupFile(plainPath, filePath, passphrase);
+      const info = await stat(filePath);
+      return { path: filePath, fileName, sizeBytes: info.size, encrypted: true };
+    } finally {
+      await rm(plainPath, { force: true }).catch(() => undefined);
+    }
   }
 
   async removeFile(filePath: string): Promise<void> {
@@ -173,7 +233,7 @@ export class BackupsService implements OnModuleInit {
     await this.cleanupStaleFiles().catch(() => undefined);
     const id = randomBytes(16).toString('hex');
     const directory = backupStagingDirectory();
-    const finalPath = join(directory, `${id}.db`);
+    const finalPath = join(directory, `${id}.upload`);
     try {
       try {
         await rename(file.path, finalPath);
@@ -202,70 +262,184 @@ export class BackupsService implements OnModuleInit {
     }
   }
 
-  async inspectStaged(id: string, userId: string, actorEmail?: string): Promise<BackupInspection> {
+  async inspectStaged(
+    id: string,
+    userId: string,
+    actorEmail?: string,
+    passphrase?: string,
+  ): Promise<BackupInspection> {
     const staged = await this.getStaged(id, userId);
-    const inspection = await this.inspectFile(staged.filePath, staged.meta.fileName, staged.meta.size, actorEmail);
+    this.assertUploadSize(staged);
+    const uploadInfo = await stat(staged.filePath);
+
+    const inspection = await this.withPlaintextBackup(staged, passphrase, (plainPath, encrypted) =>
+      this.inspectFile(plainPath, staged.meta.fileName, staged.meta.size, actorEmail, {
+        encrypted,
+        displaySize: staged.meta.size,
+        displayModifiedAt: uploadInfo.mtime.toISOString(),
+      }),
+    );
+
+    staged.meta.encrypted = inspection.encrypted;
     staged.meta.inspection = inspection;
     staged.meta.size = inspection.sizeBytes;
     await this.writeMeta(staged.meta);
     return inspection;
   }
 
-  async getStagedInspection(id: string, userId: string, actorEmail?: string): Promise<BackupInspection> {
+  async getStagedInspection(
+    id: string,
+    userId: string,
+    actorEmail?: string,
+    passphrase?: string,
+  ): Promise<BackupInspection> {
     const staged = await this.getStaged(id, userId);
     if (staged.meta.inspection) return staged.meta.inspection;
-    return this.inspectStaged(id, userId, actorEmail);
+    return this.inspectStaged(id, userId, actorEmail, passphrase);
   }
 
-  async applyStaged(id: string, actor: Express.User): Promise<{ preImportPath: string }> {
-    const staged = await this.getStaged(id, actor.id);
-    const inspection = await this.inspectFile(staged.filePath, staged.meta.fileName, staged.meta.size, actor.email);
-    if (inspection.errors.length) {
-      throw new BadRequestException(inspection.errors.join(' '));
-    }
-    if (!tryBeginBackupRestore()) {
-      throw new ConflictException('Ya hay una restauración de respaldo en curso.');
-    }
+  async isStagedEncrypted(id: string, userId: string): Promise<boolean> {
+    const staged = await this.getStaged(id, userId);
+    return isEncryptedBackupFile(staged.filePath);
+  }
 
-    try {
-      const dbPath = databaseFilePath();
-      let safetyPath = preImportBackupPath(dbPath);
-      if (await this.fileExists(safetyPath)) {
-        safetyPath = `${safetyPath}-${randomBytes(4).toString('hex')}`;
+  async applyStaged(
+    id: string,
+    actor: Express.User,
+    passphrase?: string,
+  ): Promise<{ preImportPath: string }> {
+    const staged = await this.getStaged(id, actor.id);
+    this.assertUploadSize(staged);
+    const uploadInfo = await stat(staged.filePath);
+
+    return this.withPlaintextBackup(staged, passphrase, async (plainPath, encrypted) => {
+      const inspection = await this.inspectFile(
+        plainPath,
+        staged.meta.fileName,
+        staged.meta.size,
+        actor.email,
+        {
+          encrypted,
+          displaySize: staged.meta.size,
+          displayModifiedAt: uploadInfo.mtime.toISOString(),
+        },
+      );
+
+      staged.meta.encrypted = inspection.encrypted;
+      staged.meta.inspection = inspection;
+      await this.writeMeta(staged.meta);
+
+      if (inspection.errors.length) {
+        throw new BadRequestException(inspection.errors.join(' '));
+      }
+      if (!tryBeginBackupRestore()) {
+        throw new ConflictException('Ya hay una restauración de respaldo en curso.');
       }
 
-      await this.createSnapshotAt(safetyPath);
-      await this.copyBackupIntoCurrentDatabase(staged.filePath);
-      await this.recordImportAudit(actor, staged.meta, safetyPath);
-      await this.appendRestoreLog(actor, staged.meta, safetyPath);
-      await this.discardStaged(id);
-      return { preImportPath: safetyPath };
-    } catch (error: unknown) {
-      this.logger.error(
-        `Falló la importación del respaldo ${staged.meta.fileName}: ${error instanceof Error ? error.stack ?? error.message : String(error)}`,
-      );
-      throw error;
-    } finally {
-      endBackupRestore();
-    }
+      try {
+        const dbPath = databaseFilePath();
+        let safetyPath = preImportBackupPath(dbPath);
+        if (
+          (await this.fileExists(safetyPath)) ||
+          (await this.fileExists(`${safetyPath}${BACKUP_FILE_EXTENSION}`))
+        ) {
+          safetyPath = `${safetyPath}-${randomBytes(4).toString('hex')}`;
+        }
+
+        const plainSafetyPath = passphrase ? `${safetyPath}.plain.tmp` : safetyPath;
+        try {
+          await this.createSnapshotAt(plainSafetyPath);
+          if (passphrase) {
+            const encryptedSafetyPath = `${safetyPath}${BACKUP_FILE_EXTENSION}`;
+            await encryptBackupFile(plainSafetyPath, encryptedSafetyPath, passphrase);
+            safetyPath = encryptedSafetyPath;
+          }
+        } finally {
+          if (passphrase) await rm(plainSafetyPath, { force: true }).catch(() => undefined);
+        }
+
+        await this.copyBackupIntoCurrentDatabase(plainPath);
+        await this.recordImportAudit(actor, staged.meta, safetyPath, Boolean(passphrase));
+        await this.appendRestoreLog(actor, staged.meta, safetyPath, Boolean(passphrase));
+        await this.discardStaged(id);
+        return { preImportPath: safetyPath };
+      } catch (error: unknown) {
+        this.logger.error(
+          `Falló la importación del respaldo ${staged.meta.fileName}: ${error instanceof Error ? error.stack ?? error.message : String(error)}`,
+        );
+        throw error;
+      } finally {
+        endBackupRestore();
+      }
+    });
   }
 
   async discardStaged(id: string): Promise<void> {
     if (!/^[a-f0-9]{32}$/.test(id)) return;
     const directory = backupStagingDirectory();
-    await Promise.all([
-      rm(join(directory, `${id}.db`), { force: true }),
-      rm(join(directory, `${id}.db-wal`), { force: true }),
-      rm(join(directory, `${id}.db-shm`), { force: true }),
-      rm(join(directory, `${id}.db-journal`), { force: true }),
-      rm(join(directory, `${id}.json`), { force: true }),
-    ]).catch(() => undefined);
+    let entries: string[];
+    try {
+      entries = await readdir(directory);
+    } catch {
+      return;
+    }
+    await Promise.all(
+      entries
+        .filter((name) => name === `${id}.json` || name.startsWith(`${id}.`))
+        .map((name) => rm(join(directory, name), { force: true }).catch(() => undefined)),
+    );
+  }
+
+  private assertUploadSize(staged: StagedBackup): void {
+    if (staged.meta.size > backupMaxSizeBytes()) {
+      throw new BadRequestException(
+        `El respaldo supera el tamaño máximo permitido de ${backupMaxSizeMb()} MB.`,
+      );
+    }
+  }
+
+  /**
+   * Entrega una ruta SQLite legible al callback y la elimina al terminar.
+   * Los respaldos cifrados se descifran a un temporal con permisos 600; nunca
+   * se deja el contenido en claro en el directorio de carga.
+   */
+  private async withPlaintextBackup<T>(
+    staged: StagedBackup,
+    passphrase: string | undefined,
+    callback: (plainPath: string, encrypted: boolean) => Promise<T>,
+  ): Promise<T> {
+    const encrypted = await isEncryptedBackupFile(staged.filePath);
+    if (!encrypted) return callback(staged.filePath, false);
+
+    if (!passphrase) {
+      throw new BadRequestException('El respaldo está cifrado. Indica la contraseña del respaldo.');
+    }
+
+    const tempPath = join(
+      backupStagingDirectory(),
+      `${staged.meta.id}.${randomBytes(8).toString('hex')}.plain.tmp`,
+    );
+    let decrypted = false;
+    try {
+      await decryptBackupFile(staged.filePath, tempPath, passphrase);
+      decrypted = true;
+      return await callback(tempPath, true);
+    } catch (error: unknown) {
+      if (!decrypted && !(error instanceof BadRequestException)) {
+        throw new BadRequestException(
+          error instanceof Error ? error.message : 'No se pudo descifrar el respaldo.',
+        );
+      }
+      throw error;
+    } finally {
+      await rm(tempPath, { force: true }).catch(() => undefined);
+    }
   }
 
   private async copyBackupIntoCurrentDatabase(sourcePath: string): Promise<void> {
     const schema = await this.readSchema(this.prisma);
     if (!schema.tables.length) throw new Error('No se encontraron tablas de la aplicación en la base actual.');
-    const sourceClient = new PrismaClient({ datasourceUrl: sqliteUrl(sourcePath) });
+    const sourceClient = createPrismaClient(sqliteUrl(sourcePath));
     let sourceSchema: SchemaSnapshot;
     try {
       sourceSchema = await this.readSchema(sourceClient);
@@ -320,13 +494,20 @@ export class BackupsService implements OnModuleInit {
     fileName: string,
     reportedSize: number,
     actorEmail?: string,
+    options: {
+      encrypted?: boolean;
+      displaySize?: number;
+      displayModifiedAt?: string;
+    } = {},
   ): Promise<BackupInspection> {
+    const displaySize = options.displaySize ?? reportedSize;
     const expectedMigrations = this.expectedMigrationNames();
     const inspection: BackupInspection = {
       fileName,
-      sizeBytes: reportedSize,
-      sizeLabel: formatBytes(reportedSize),
-      modifiedAt: new Date().toISOString(),
+      sizeBytes: displaySize,
+      sizeLabel: formatBytes(displaySize),
+      modifiedAt: options.displayModifiedAt ?? new Date().toISOString(),
+      encrypted: options.encrypted ?? false,
       migrationName: 'Desconocida',
       expectedMigrationName:
         expectedMigrations && expectedMigrations.length
@@ -348,15 +529,17 @@ export class BackupsService implements OnModuleInit {
       inspection.errors.push('No se pudo leer el archivo de respaldo.');
       return inspection;
     }
-    inspection.sizeBytes = fileInfo.size;
-    inspection.sizeLabel = formatBytes(fileInfo.size);
-    inspection.modifiedAt = fileInfo.mtime.toISOString();
+    if (options.displaySize === undefined) {
+      inspection.sizeBytes = fileInfo.size;
+      inspection.sizeLabel = formatBytes(fileInfo.size);
+    }
+    inspection.modifiedAt = options.displayModifiedAt ?? fileInfo.mtime.toISOString();
 
     if (fileInfo.size <= 0) {
       inspection.errors.push('El archivo de respaldo está vacío.');
       return inspection;
     }
-    if (fileInfo.size > backupMaxSizeBytes()) {
+    if (Math.max(fileInfo.size, displaySize) > backupMaxSizeBytes()) {
       inspection.errors.push(`El respaldo supera el tamaño máximo permitido de ${backupMaxSizeMb()} MB.`);
       return inspection;
     }
@@ -385,7 +568,7 @@ export class BackupsService implements OnModuleInit {
       inspection.errors.push('No hay migraciones de referencia disponibles para validar el respaldo.');
     }
 
-    const client = new PrismaClient({ datasourceUrl: sqliteUrl(filePath) });
+    const client = createPrismaClient(sqliteUrl(filePath));
     try {
       const integrity = await client.$queryRawUnsafe<Array<Record<string, unknown>>>('PRAGMA integrity_check');
       const integrityValue = integrity[0] ? Object.values(integrity[0])[0] : undefined;
@@ -475,13 +658,19 @@ export class BackupsService implements OnModuleInit {
       await client.$disconnect().catch(() => undefined);
     }
 
+    if (!inspection.encrypted && !inspection.errors.length) {
+      inspection.warnings.push(
+        'Este respaldo no está cifrado: cualquiera con acceso al archivo puede leer los secretos. Crea un respaldo nuevo desde esta versión para cifrarlo.',
+      );
+    }
+
     return inspection;
   }
 
   private async countTables(client: PrismaClient, tables: string[]): Promise<BackupCount[]> {
     const counts: Record<string, number> = {};
     for (const table of tables) {
-      if (table === 'Session') continue;
+      if (table === 'Session' || table === 'MfaChallenge' || table === 'SsoLoginState') continue;
       try {
         const rows = await client.$queryRawUnsafe<Array<{ count: number | bigint }>>(
           `SELECT COUNT(*) AS "count" FROM ${sqlIdentifier(table)}`,
@@ -578,7 +767,10 @@ export class BackupsService implements OnModuleInit {
     for (const table of tables) visit(table);
 
     return {
-      insertOrder: order.filter((table) => table !== 'Session'),
+      insertOrder: order.filter(
+        (table) =>
+          table !== 'Session' && table !== 'MfaChallenge' && table !== 'SsoLoginState',
+      ),
       deleteOrder: [...order].reverse(),
     };
   }
@@ -629,6 +821,7 @@ export class BackupsService implements OnModuleInit {
     actor: Express.User,
     meta: StagedBackupMeta,
     safetyPath: string,
+    safetyEncrypted: boolean,
   ): Promise<void> {
     try {
       const actorStillExists = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { id: true } });
@@ -641,7 +834,9 @@ export class BackupsService implements OnModuleInit {
         metadata: {
           fileName: meta.fileName,
           sizeBytes: meta.size,
+          encrypted: meta.encrypted ?? false,
           safetyBackup: basename(safetyPath),
+          safetyEncrypted,
         },
       });
     } catch (error: unknown) {
@@ -653,6 +848,7 @@ export class BackupsService implements OnModuleInit {
     actor: Express.User,
     meta: StagedBackupMeta,
     safetyPath: string,
+    safetyEncrypted: boolean,
   ): Promise<void> {
     try {
       const logPath = join(dirname(databaseFilePath()), 'restore.log');
@@ -661,7 +857,9 @@ export class BackupsService implements OnModuleInit {
         actor: actor.email,
         fileName: meta.fileName,
         sizeBytes: meta.size,
+        encrypted: meta.encrypted ?? false,
         safetyBackup: basename(safetyPath),
+        safetyEncrypted,
       });
       await appendFile(logPath, `${line}\n`, { mode: 0o600 });
       await chmod(logPath, 0o600).catch(() => undefined);
@@ -684,7 +882,11 @@ export class BackupsService implements OnModuleInit {
     if (meta.id !== id || meta.createdByUserId !== userId) {
       throw new NotFoundException('El respaldo cargado no existe o expiró.');
     }
-    const filePath = join(backupStagingDirectory(), `${id}.db`);
+    let filePath = join(backupStagingDirectory(), `${id}.upload`);
+    if (!(await this.fileExists(filePath))) {
+      const legacyPath = join(backupStagingDirectory(), `${id}.db`);
+      if (await this.fileExists(legacyPath)) filePath = legacyPath;
+    }
     let info;
     try {
       info = await stat(filePath);

@@ -1,10 +1,11 @@
-import { PrismaClient } from '@prisma/client';
-import { CryptoService } from '../src/security/crypto.service';
+import { PrismaClient } from '../src/prisma/client';
+import { createCryptoFromEnv } from '../scripts/crypto-env';
+import { createPrismaClient } from '../src/prisma/create-client';
 
-const prisma = new PrismaClient();
-const crypto = new CryptoService({ getOrThrow: () => process.env.MASTER_ENCRYPTION_KEY ?? '' } as never);
+const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
+  const crypto = await createCryptoFromEnv();
   const variables = await prisma.environmentVariable.findMany({ include: { environment: true } });
   for (const variable of variables) {
     const definition = await prisma.environmentVariableDefinition.upsert({

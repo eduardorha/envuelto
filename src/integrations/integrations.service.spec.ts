@@ -1,108 +1,113 @@
 import { BadGatewayException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { IntegrationType } from '../prisma/client';
 import { CryptoService } from '../security/crypto.service';
 import { IntegrationsService } from './integrations.service';
-import { IntegrationType } from './integration.types';
+
+const KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+function crypto(): CryptoService {
+  return new CryptoService({ getOrThrow: () => KEY } as unknown as ConfigService);
+}
+
+function service(prisma: unknown) {
+  return new IntegrationsService(
+    prisma as never,
+    crypto(),
+    { record: jest.fn().mockResolvedValue(undefined) } as never,
+    { get: () => 'development' } as unknown as ConfigService,
+  );
+}
 
 describe('IntegrationsService', () => {
-  it('maps non-HTTP S3 delivery failures to a bad gateway response', async () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
+  it('creates multiple instances of the same type and encrypts credentials', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'integration-1' });
+    const instance = service({ integrationConfig: { create } });
+    const config = {
+      host: 'smtp.example.com',
+      port: 587,
+      secure: false,
+      user: 'user',
+      password: 'super-secret',
+      from: 'env@example.com',
+    };
+
+    await instance.create(IntegrationType.SMTP, 'SMTP A', config);
+    await instance.create(IntegrationType.SMTP, 'SMTP B', config);
+
+    expect(create).toHaveBeenCalledTimes(2);
+    const encrypted = create.mock.calls[0][0].data.encryptedConfig as string;
+    expect(encrypted).not.toContain('super-secret');
+    expect(JSON.parse(crypto().decrypt(encrypted))).toMatchObject({ host: 'smtp.example.com' });
+  });
+
+  it('validates notification webhooks', async () => {
+    const instance = service({ integrationConfig: { create: jest.fn() } });
+
+    await expect(
+      instance.create(IntegrationType.WEBHOOK, 'Hook', { url: 'not-a-url', events: ['change_request.created'] }),
+    ).rejects.toThrow('URL del webhook');
+  });
+
+  it('creates targets with the correct scope key', async () => {
+    const upsert = jest.fn().mockResolvedValue({ id: 'target-1' });
+    const instance = service({
+      integrationConfig: { findUnique: jest.fn().mockResolvedValue({ id: 'integration-1', type: 'S3', name: 'S3', isActive: true, encryptedConfig: crypto().encrypt('{}') }) },
+      project: { findUnique: jest.fn().mockResolvedValue({ id: 'project-1' }) },
+      integrationTarget: { upsert },
+    });
+
+    await instance.createTarget('integration-1', {
+      scopeType: 'PROJECT',
+      projectId: 'project-1',
+      config: { prefix: 'envuelto/project' },
+    });
+
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { integrationId_scopeKey: { integrationId: 'integration-1', scopeKey: 'project:project-1' } },
+        create: expect.objectContaining({ projectId: 'project-1', scopeKey: 'project:project-1' }),
+      }),
+    );
+  });
+
+  it('maps S3 delivery failures to a bad gateway response and records the failed delivery', async () => {
+    const setCrypto = crypto();
+    const integration = {
+      id: 'integration-1',
+      type: IntegrationType.S3,
+      name: 'S3 local',
+      isActive: true,
+      encryptedConfig: setCrypto.encrypt(JSON.stringify({ region: 'us-east-1', bucket: 'envuelto-env' })),
+    };
     const update = jest.fn().mockResolvedValue({});
     const prisma = {
+      integrationConfig: { findUnique: jest.fn().mockResolvedValue(integration) },
       environment: { findFirst: jest.fn().mockResolvedValue({ name: 'STAGING', project: {} }) },
       environmentVersion: { findFirst: jest.fn().mockResolvedValue(null) },
       deliveryRecord: { create: jest.fn().mockResolvedValue({ id: 'delivery-1' }), update },
-    } as never;
-    const service = new IntegrationsService(prisma, crypto, {} as never, {} as never);
-    const internals = service as unknown as {
-      deliverS3: jest.Mock;
-      getConfig: jest.Mock;
+      integrationTarget: { findFirst: jest.fn().mockResolvedValue(null) },
     };
-    internals.getConfig = jest.fn().mockResolvedValue({ region: 'us-east-1', bucket: 'envuelto-env' });
-    internals.deliverS3 = jest.fn().mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:9000'));
+    const instance = service(prisma);
+    (instance as unknown as { deliverS3: jest.Mock }).deliverS3 = jest
+      .fn()
+      .mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:9000'));
 
-    const result = service.deliver(IntegrationType.S3, 'project-1', 'environment-1', 'user-1', 'KEY=value\n', 'app.staging.env');
+    await expect(
+      instance.deliver('integration-1', 'project-1', 'environment-1', 'user-1', 'KEY=value\n', 'app.staging.env'),
+    ).rejects.toBeInstanceOf(BadGatewayException);
 
-    await expect(result).rejects.toBeInstanceOf(BadGatewayException);
-    await expect(result).rejects.toMatchObject({ status: 502 });
     expect(update).toHaveBeenCalledWith({
       where: { id: 'delivery-1' },
       data: { status: 'FAILED', errorMessage: 'S3 connection failed: connect ECONNREFUSED 127.0.0.1:9000' },
     });
   });
 
-  it('explains MinIO authorization failures instead of exposing UnknownError', () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const service = new IntegrationsService({} as never, crypto, {} as never, {} as never);
-    const message = (service as unknown as { deliveryErrorMessage: (type: IntegrationType, error: unknown) => string })
-      .deliveryErrorMessage(IntegrationType.S3, { name: 'Unknown', message: 'UnknownError', $metadata: { httpStatusCode: 403 } });
-
-    expect(message).toBe('S3 rejected the request (HTTP 403). Verify the access key, secret key and bucket policy.');
-  });
-  it('encrypts integration credentials before persistence', async () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const upsert = jest.fn().mockResolvedValue({ id: 'config-1' });
-    const prisma = { integrationConfig: { upsert } } as never;
-    const service = new IntegrationsService(prisma, crypto, {} as never, {} as never);
-
-    await service.save(IntegrationType.SMTP, 'Test SMTP', {
-      host: 'smtp.example.com', port: 587, secure: false, user: 'user', password: 'super-secret', from: 'env@example.com',
-    });
-
-    const encrypted = upsert.mock.calls[0][0].create.encryptedConfig as string;
-    expect(encrypted).not.toContain('super-secret');
-    expect(JSON.parse(crypto.decrypt(encrypted))).toMatchObject({ host: 'smtp.example.com', password: 'super-secret' });
-  });
-
-  it('enables path-style addressing for S3-compatible endpoints', async () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const service = new IntegrationsService({} as never, crypto, {} as never, {} as never);
-    const client = (service as unknown as { createS3Client: (config: unknown) => { config: { forcePathStyle: boolean } } }).createS3Client({
-      region: 'us-east-1',
-      bucket: 'envuelto-env',
-      endpoint: 'http://localhost:9000',
-      accessKeyId: 'minioadmin',
-      secretAccessKey: 'minioadmin',
-    });
-
-    expect(client.config.forcePathStyle).toBe(true);
-  });
-
-  it('disables server-side encryption by default for custom S3 endpoints', () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const service = new IntegrationsService({} as never, crypto, {} as never, {} as never);
-    const resolve = (service as unknown as { resolveServerSideEncryption: (config: unknown) => string | undefined }).resolveServerSideEncryption.bind(service);
-
-    expect(resolve({ region: 'us-east-1', bucket: 'envuelto-env', endpoint: 'http://localhost:9000' })).toBeUndefined();
-    expect(resolve({ region: 'us-east-1', bucket: 'private-env-files' })).toBe('AES256');
-    expect(resolve({ region: 'us-east-1', bucket: 'envuelto-env', endpoint: 'http://localhost:9000', serverSideEncryption: 'AES256' })).toBe('AES256');
-  });
-
-  it('rejects incomplete SMTP credentials', async () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const upsert = jest.fn();
-    const prisma = { integrationConfig: { upsert } } as never;
-    const service = new IntegrationsService(prisma, crypto, {} as never, {} as never);
-
-    await expect(service.save(IntegrationType.SMTP, 'Incomplete SMTP', {
-      host: 'smtp.example.com', port: 587, secure: false, from: 'env@example.com',
-    })).rejects.toThrow('SMTP requires host, valid port, secure, user, password and from');
-    expect(upsert).not.toHaveBeenCalled();
-  });
-
   it('sanitizes SMTP authentication errors', () => {
-    const key = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-    const crypto = new CryptoService({ getOrThrow: () => key } as unknown as ConfigService);
-    const service = new IntegrationsService({} as never, crypto, {} as never, {} as never);
-
-    const message = (service as unknown as { deliveryErrorMessage: (type: IntegrationType, error: unknown) => string })
-      .deliveryErrorMessage(IntegrationType.SMTP, { responseCode: 530, message: 'secret detail' });
+    const instance = service({});
+    const message = (
+      instance as unknown as { smtpErrorMessage: (error: unknown) => string }
+    ).smtpErrorMessage({ responseCode: 530, message: 'secret detail' });
 
     expect(message).toContain('response 530');
     expect(message).not.toContain('secret detail');

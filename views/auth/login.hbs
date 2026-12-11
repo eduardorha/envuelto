@@ -28,16 +28,16 @@
     {{#if error}}
       <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
     {{/if}}
-    <form method="post" action="/login">
-      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <label>Correo
-        <input type="email" name="email" value="{{email}}" required autocomplete="username" placeholder="tu@empresa.com" autofocus>
-      </label>
-      <label>Contraseña
-        <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
-      </label>
-      <button type="submit">{{> icon name="login"}}Ingresar</button>
-    </form>
-    <p class="login-foot">¿Problemas para acceder? Contacta al administrador de la plataforma.</p>
+    {{#if sso.enabled}}
+      <a class="button" href="/auth/oidc/start">Continuar con {{sso.providerName}}</a>
+      {{#if sso.allowLocalLogin}}
+        <p class="muted">o inicia sesión con tu contraseña</p>
+        {{> login-form}}
+      {{else}}
+        <p class="hint">El acceso local está deshabilitado. Usa el proveedor de identidad.</p>
+      {{/if}}
+    {{else}}
+      {{> login-form}}
+    {{/if}}
   </section>
 </div>

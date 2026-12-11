@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectRole } from '@prisma/client';
+import { ProjectRole } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { DEFAULT_ENVIRONMENTS } from '../environments/environment-defaults';
 import { PrismaService } from '../prisma/prisma.service';

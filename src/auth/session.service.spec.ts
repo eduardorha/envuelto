@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../prisma/client';
 import { SessionService } from './session.service';
 
 describe('SessionService flash messages', () => {

@@ -1,4 +1,4 @@
-import { IntegrationType } from '@prisma/client';
+import { IntegrationType } from '../prisma/client';
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Render, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
@@ -10,6 +10,7 @@ import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
 import { RequireProjectPermission } from '../projects/project-permissions.decorator';
+import { CsrfMultipartInterceptor } from '../security/csrf-multipart.interceptor';
 import { DeliveryEmailDto } from '../integrations/dto/integration.dto';
 import { IntegrationsService } from '../integrations/integrations.service';
 import { EnvironmentPolicyService } from '../change-requests/environment-policy.service';
@@ -51,7 +52,7 @@ export class EnvFilesController {
 
   @Post('variables/import')
   @RequireProjectPermission(ProjectPermissions.SUBMIT_CHANGES)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 1024 * 1024 } }), CsrfMultipartInterceptor)
   async upload(
     @Param('projectId') projectId: string,
     @Param('environmentId') environmentId: string,

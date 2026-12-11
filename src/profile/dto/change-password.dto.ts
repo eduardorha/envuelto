@@ -1,4 +1,4 @@
-import { IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class ChangePasswordDto {
   @IsString()
@@ -12,4 +12,9 @@ export class ChangePasswordDto {
   @IsString()
   @MaxLength(128)
   confirmPassword!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  mfaCode?: string;
 }

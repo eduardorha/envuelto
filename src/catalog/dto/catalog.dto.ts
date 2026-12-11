@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { CatalogRequiredMode, CatalogRuleType } from '@prisma/client';
+import { CatalogRequiredMode, CatalogRuleType } from '../../prisma/client';
 import { IsArray, IsBoolean, IsEnum, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const ENVIRONMENT_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

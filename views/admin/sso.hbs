@@ -1,0 +1,131 @@
+<div class="page-header">
+  <div>
+    <h1>SSO / OIDC</h1>
+    <p class="subtitle">Configura el inicio de sesión con un proveedor de identidad OpenID Connect.</p>
+  </div>
+</div>
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+<div class="notice">
+  {{> icon name="shield"}}
+  <span>
+    Se usa Authorization Code + PKCE, <code>state</code> ligado al navegador y <code>nonce</code>.
+    El correo debe estar verificado por el proveedor. El login local se mantiene como fallback
+    mientras <strong>Permitir login local</strong> esté activo.
+  </span>
+</div>
+
+<section class="panel mt-1" aria-labelledby="sso-config-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="sso-config-title">{{> icon name="key"}}Proveedor de identidad</h2>
+      <p>Redirect URI del callback: <code>{{suggestedRedirectUri}}</code></p>
+    </div>
+    {{#if config.enabled}}
+      <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activo</span>
+    {{else}}
+      <span class="badge badge-missing">Inactivo</span>
+    {{/if}}
+  </div>
+
+  <form method="post" action="/admin/sso">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+
+    <div class="form-grid">
+      <label class="checkbox-inline">
+        <input type="checkbox" name="enabled" {{#if config.enabled}}checked{{/if}}>
+        Activar SSO
+      </label>
+      <label>Nombre visible del proveedor
+        <input name="providerName" value="{{config.providerName}}" maxlength="40" required placeholder="Ej. Google, Keycloak, Entra ID">
+      </label>
+      <label>Issuer
+        <input name="issuer" value="{{config.issuer}}" maxlength="2048" placeholder="https://idp.example.com/realms/envuelto">
+        <span class="hint">URL base del emisor; se descubre <code>/.well-known/openid-configuration</code>.</span>
+      </label>
+      <label>Client ID
+        <input name="clientId" value="{{config.clientId}}" maxlength="512" placeholder="envuelto">
+      </label>
+      <label>Client Secret
+        <input type="password" name="clientSecret" maxlength="1024" autocomplete="new-password" placeholder="{{#if config.clientSecretConfigured}}Dejar en blanco para conservar{{else}}Opcional para clientes públicos{{/if}}">
+        {{#if config.clientSecretConfigured}}
+          <span class="hint">Hay un secreto guardado. Se muestra solo si lo reemplazas.</span>
+        {{/if}}
+      </label>
+      <label>Autenticación en el token endpoint
+        <select name="tokenEndpointAuthMethod">
+          <option value="client_secret_basic" {{#if (eq config.tokenEndpointAuthMethod "client_secret_basic")}}selected{{/if}}>client_secret_basic</option>
+          <option value="client_secret_post" {{#if (eq config.tokenEndpointAuthMethod "client_secret_post")}}selected{{/if}}>client_secret_post</option>
+          <option value="none" {{#if (eq config.tokenEndpointAuthMethod "none")}}selected{{/if}}>none (cliente público con PKCE)</option>
+        </select>
+        <span class="hint">Con un client secret configurado se usa el método elegido; sin secret se usa <code>none</code>.</span>
+      </label>
+      {{#if config.clientSecretConfigured}}
+        <label class="checkbox-inline">
+          <input type="checkbox" name="clearClientSecret">
+          Borrar el client secret guardado
+        </label>
+      {{/if}}
+      <label>Redirect URI
+        <input name="redirectUri" value="{{config.redirectUri}}" maxlength="2048" placeholder="{{suggestedRedirectUri}}">
+        <span class="hint">Déjalo vacío para usar el valor sugerido. En producción configura <code>APP_BASE_URL</code> o este campo.</span>
+      </label>
+      <label>Scopes
+        <input name="scopes" value="{{config.scopes}}" maxlength="512" required>
+        <span class="hint">Debe incluir <code>openid</code>. Se añade automáticamente si falta.</span>
+      </label>
+    </div>
+
+    <div class="form-grid mt-1">
+      <label class="checkbox-inline">
+        <input type="checkbox" name="allowLocalLogin" {{#if config.allowLocalLogin}}checked{{/if}}>
+        Permitir login local
+      </label>
+      <label class="checkbox-inline">
+        <input type="checkbox" name="autoProvision" {{#if config.autoProvision}}checked{{/if}}>
+        Crear usuarios automáticamente
+      </label>
+      <label class="checkbox-inline">
+        <input type="checkbox" name="syncAdminRole" {{#if config.syncAdminRole}}checked{{/if}}>
+        Promover a admin si el grupo coincide
+      </label>
+      <label>Rol por defecto para usuarios nuevos
+        <select name="defaultRole">
+          {{#each roles}}
+            <option value="{{this}}" {{#if (eq this @root.config.defaultRole)}}selected{{/if}}>{{this}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label>Claim de grupos
+        <input name="adminGroupClaim" value="{{config.adminGroupClaim}}" maxlength="200" placeholder="groups">
+        <span class="hint">Opcional. Si el claim contiene el valor indicado, el usuario se promueve a ADMIN.</span>
+      </label>
+      <label>Valor del grupo admin
+        <input name="adminGroupValue" value="{{config.adminGroupValue}}" maxlength="200" placeholder="envuelto-admins">
+      </label>
+    </div>
+
+    <div class="notice mt-1">
+      {{> icon name="info"}}
+      <span>
+        Si desactivas el login local, asegúrate de que el proveedor funciona antes de guardar:
+        podrías quedarte sin acceso. El auto-provisionamiento crea usuarios solo con correo verificado.
+      </span>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}Guardar configuración</button>
+    </div>
+  </form>
+
+  <form method="post" action="/admin/sso/test" class="mt-1">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <div class="form-actions">
+      <button class="secondary" type="submit">{{> icon name="activity"}}Probar descubrimiento</button>
+      <span class="hint">Prueba el Issuer guardado, no los cambios sin guardar.</span>
+    </div>
+  </form>
+</section>

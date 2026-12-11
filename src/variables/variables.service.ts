@@ -1,4 +1,4 @@
-import { ChangeItemAction, ChangeOperationType, ChangeType } from '@prisma/client';
+import { ChangeItemAction, ChangeOperationType, ChangeType } from '../prisma/client';
 import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';

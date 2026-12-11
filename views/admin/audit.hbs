@@ -1,0 +1,110 @@
+<div class="page-header">
+  <div>
+    <h1>Auditoría de acceso</h1>
+    <p class="subtitle">Logins correctos y fallidos, cierres de sesión, IP, user-agent y request ID.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button" href="/admin/audit/export.csv{{#if baseQuery}}?{{baseQuery}}{{/if}}">
+      {{> icon name="download"}}Exportar CSV
+    </a>
+  </div>
+</div>
+
+<div class="notice">
+  {{> icon name="shield"}}
+  <span>
+    {{#if retentionDays}}
+      Los eventos se conservan {{retentionDays}} días y después se eliminan automáticamente.
+    {{else}}
+      La retención automática está desactivada (<code>AUTH_EVENT_RETENTION_DAYS=0</code>).
+    {{/if}}
+    Nunca se almacenan contraseñas ni tokens. El CSV se limita a 10.000 filas y las celdas se neutralizan contra fórmulas.
+  </span>
+</div>
+
+<div class="panel toolbar mt-1">
+  <form method="get" action="/admin/audit">
+    <div class="filter-grid">
+      <label>Evento
+        <select name="type">
+          <option value="">Todos</option>
+          {{#each types}}
+            <option value="{{value}}" {{#if (eq value @root.filters.type)}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label>Correo
+        <input name="email" value="{{filters.email}}" maxlength="320" placeholder="admin@example.com">
+      </label>
+      <label>IP
+        <input name="ipAddress" value="{{filters.ipAddress}}" maxlength="64" placeholder="203.0.113.10">
+      </label>
+      <label>Desde
+        <input type="date" name="from" value="{{filters.from}}">
+      </label>
+      <label>Hasta
+        <input type="date" name="to" value="{{filters.to}}">
+      </label>
+    </div>
+    <div class="form-actions mt-1">
+      <button type="submit">{{> icon name="filter"}}Filtrar</button>
+      <a class="button secondary" href="/admin/audit">Limpiar</a>
+    </div>
+  </form>
+</div>
+
+{{#if result.items.length}}
+  <div class="table-wrap mt-1">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Evento</th>
+          <th>Correo</th>
+          <th>IP</th>
+          <th>User-agent</th>
+          <th>Request ID</th>
+          <th>Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{#each result.items}}
+          <tr>
+            <td class="cell-key">{{datetime createdAt}}</td>
+            <td><span class="{{badgeClass}}">{{typeLabel}}</span></td>
+            <td>{{#if email}}{{email}}{{else}}<span class="muted">—</span>{{/if}}</td>
+            <td><code>{{#if ipAddress}}{{ipAddress}}{{else}}—{{/if}}</code></td>
+            <td class="muted">{{#if userAgent}}{{userAgent}}{{else}}—{{/if}}</td>
+            <td><code>{{#if requestId}}{{requestId}}{{else}}—{{/if}}</code></td>
+            <td>{{#if reason}}{{reason}}{{else}}<span class="muted">—</span>{{/if}}</td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination">
+    <p class="results-count">
+      {{result.total}} eventos · página {{result.page}} de {{result.totalPages}}
+    </p>
+    <div class="pages">
+      {{#if (gt result.page 1)}}
+        <a class="button secondary btn-sm" href="/admin/audit?page={{dec result.page}}{{#if baseQuery}}&{{baseQuery}}{{/if}}">
+          {{> icon name="arrow-left" class="icon-sm"}}Anterior
+        </a>
+      {{/if}}
+      <span class="results-count">Página {{result.page}} / {{result.totalPages}}</span>
+      {{#if (lt result.page result.totalPages)}}
+        <a class="button secondary btn-sm" href="/admin/audit?page={{inc result.page}}{{#if baseQuery}}&{{baseQuery}}{{/if}}">
+          Siguiente{{> icon name="arrow-right" class="icon-sm"}}
+        </a>
+      {{/if}}
+    </div>
+  </div>
+{{else}}
+  <div class="panel empty-state mt-1">
+    <span class="empty-icon">{{> icon name="history"}}</span>
+    <h3>Sin eventos</h3>
+    <p>No hay eventos de autenticación que coincidan con los filtros.</p>
+  </div>
+{{/if}}

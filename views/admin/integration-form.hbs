@@ -1,0 +1,70 @@
+<ul class="breadcrumb">
+  <li><a href="/admin/integrations">Integraciones</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{#if editing}}Editar{{else}}Nueva{{/if}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{#if editing}}Editar integración{{else}}Nueva integración{{/if}}</h1>
+    <p class="subtitle">Las credenciales se cifran antes de guardarse en la base de datos.</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/admin/integrations">{{> icon name="arrow-left"}}Volver</a>
+  </div>
+</div>
+
+<div class="panel" style="max-width:760px">
+  <form method="post" action="{{#if editing}}/admin/integrations/{{integration.id}}{{else}}/admin/integrations{{/if}}">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    {{#if editing}}
+      <input type="hidden" name="type" value="{{integration.type}}">
+      <label>Tipo
+        <input value="{{integration.type}}" readonly>
+      </label>
+    {{else}}
+      <label>Tipo
+        <select name="type" id="integration-type" required>
+          {{#each types}}
+            <option value="{{value}}" data-example="{{exampleJson}}" {{#if (eq value "WEBHOOK")}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    {{/if}}
+
+    <label>Nombre
+      <input name="name" required minlength="2" maxlength="100" value="{{#if editing}}{{integration.name}}{{/if}}" placeholder="Producción · Slack">
+    </label>
+
+    <label>Descripción
+      <input name="description" maxlength="500" value="{{#if editing}}{{integration.description}}{{/if}}" placeholder="Uso previsto de esta integración">
+    </label>
+
+    <label>Configuración JSON
+      <textarea id="integration-config" name="configJson" rows="14" required spellcheck="false" placeholder='{"url":"https://..."}'>{{configJson}}</textarea>
+      <span class="hint">La configuración depende del tipo. Consulta los ejemplos inferiores.</span>
+    </label>
+
+    <div class="form-actions">
+      <button type="submit">{{> icon name="check"}}{{#if editing}}Guardar cambios{{else}}Crear integración{{/if}}</button>
+      <a class="button secondary" href="/admin/integrations">Cancelar</a>
+    </div>
+  </form>
+</div>
+
+<section class="panel mt-1" style="max-width:760px">
+  <div class="panel-header">
+    <div>
+      <h2>Ejemplos de configuración</h2>
+      <p>Los secretos y credenciales se cifran; no se muestran de nuevo después de guardarlos.</p>
+    </div>
+  </div>
+  {{#each types}}
+    <details class="mt-1">
+      <summary><strong>{{label}}</strong> · {{description}}</summary>
+      <pre class="mt-1"><code>{{exampleJson}}</code></pre>
+    </details>
+  {{/each}}
+</section>
+
+<script src="/integrations.js" defer></script>

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
-import { ChangeRequestStatus } from '@prisma/client';
+import { ChangeRequestStatus } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';

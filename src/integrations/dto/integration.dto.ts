@@ -1,5 +1,5 @@
 import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { IntegrationType } from '@prisma/client';
+import { IntegrationType } from '../../prisma/client';
 
 export class SaveIntegrationDto {
   @IsEnum(IntegrationType)
@@ -14,6 +14,11 @@ export class SaveIntegrationDto {
   @MinLength(2)
   @MaxLength(10000)
   configJson!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
 }
 
 export class DeliveryEmailDto {

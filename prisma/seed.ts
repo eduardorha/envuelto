@@ -1,12 +1,19 @@
-import { PrismaClient, UserRole } from '@prisma/client';
+import { PrismaClient, UserRole } from '../src/prisma/client';
 import argon2 from 'argon2';
 import { DEFAULT_ENVIRONMENTS } from '../src/environments/environment-defaults';
+import { EXAMPLE_SEED_ADMIN_PASSWORD } from '../src/config/configuration';
+import { createPrismaClient } from '../src/prisma/create-client';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
   const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@example.com').trim().toLowerCase();
-  const password = (process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!').trim();
+  const password = (process.env.SEED_ADMIN_PASSWORD ?? EXAMPLE_SEED_ADMIN_PASSWORD).trim();
+
+  if (process.env.NODE_ENV === 'production' && password === EXAMPLE_SEED_ADMIN_PASSWORD) {
+    throw new Error('SEED_ADMIN_PASSWORD must be changed before running the seed in production');
+  }
+
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
 
   const admin = await prisma.user.upsert({
