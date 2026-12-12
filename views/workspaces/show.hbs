@@ -32,7 +32,7 @@
 
   <div class="pills">
     {{#each workspace.environmentTemplates}}
-      <span class="badge">{{label}} · <code>{{name}}</code></span>
+      <span class="badge">{{label}} · <code>{{name}}</code>{{#if isDefault}} · {{t "environments.defaultBadge"}}{{/if}}</span>
     {{else}}
       <span class="muted">{{t "environments.workspaceEmpty"}}</span>
     {{/each}}
@@ -59,6 +59,8 @@
         <button type="submit">{{> icon name="plus"}}{{t "environments.create"}}</button>
       </div>
     </form>
+  {{else}}
+    <p class="hint">{{t "environments.workspaceAdminOnly"}}</p>
   {{/if}}
 </section>
 

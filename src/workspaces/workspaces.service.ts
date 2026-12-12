@@ -55,7 +55,13 @@ export class WorkspacesService {
       },
     });
     if (!workspace) throw new NotFoundException('Workspace not found');
-    return workspace;
+    return {
+      ...workspace,
+      environmentTemplates: workspace.environmentTemplates.map((environment) => ({
+        ...environment,
+        isDefault: DEFAULT_ENVIRONMENTS.some((item) => item.name === environment.name),
+      })),
+    };
   }
 
   async create(dto: CreateWorkspaceDto, actor: Express.User) {
