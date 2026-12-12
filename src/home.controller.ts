@@ -8,7 +8,7 @@ export class HomeController {
 
   @Get()
   index(@Req() request: Request, @Res() response: Response): void {
-    response.redirect(request.user ? '/workspaces' : '/login');
+    response.redirect(request.user ? '/dashboard' : '/login');
   }
 
   @Get('health')
