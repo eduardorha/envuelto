@@ -1,6 +1,20 @@
 import { chmodSync, mkdirSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { BACKUP_HARD_MAX_SIZE_MB, DEFAULT_BACKUP_MAX_SIZE_MB } from './backup.constants';
+
+/**
+ * Resuelve `segments` dentro de `directory` y verifica que el resultado no
+ * escape del directorio base. Evita path traversal al construir rutas a partir
+ * de identificadores o nombres recibidos por HTTP.
+ */
+export function resolveWithin(directory: string, ...segments: string[]): string {
+  const base = resolve(directory);
+  const target = resolve(base, ...segments);
+  if (target !== base && !target.startsWith(base + sep)) {
+    throw new Error('La ruta calculada escapa del directorio permitido.');
+  }
+  return target;
+}
 
 /**
  * Ruta absoluta de la base SQLite configurada por DATABASE_URL.

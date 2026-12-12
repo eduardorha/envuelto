@@ -32,6 +32,7 @@ import {
   databaseFilePath,
   ensurePrivateDirectory,
   preImportBackupPath,
+  resolveWithin,
   safeOriginalName,
   sqlIdentifier,
   sqlLiteral,
@@ -234,15 +235,18 @@ export class BackupsService implements OnModuleInit {
     const id = randomBytes(16).toString('hex');
     const directory = backupStagingDirectory();
     const finalPath = join(directory, `${id}.upload`);
+    // Multer entrega una ruta temporal; la reconstruimos dentro del directorio
+    // de subidas para que ninguna ruta controlada por el cliente llegue a fs.
+    const sourcePath = resolveWithin(backupUploadDirectory(), basename(file.path));
     try {
       try {
-        await rename(file.path, finalPath);
+        await rename(sourcePath, finalPath);
       } catch (error: unknown) {
         if ((error as NodeJS.ErrnoException).code === 'EXDEV') {
-          await copyFile(file.path, finalPath);
-          await rm(file.path, { force: true });
+          await copyFile(sourcePath, finalPath);
+          await rm(sourcePath, { force: true });
         } else {
-          await rm(file.path, { force: true }).catch(() => undefined);
+          await rm(sourcePath, { force: true }).catch(() => undefined);
           throw error;
         }
       }
@@ -872,9 +876,10 @@ export class BackupsService implements OnModuleInit {
     if (!/^[a-f0-9]{32}$/.test(id)) {
       throw new NotFoundException('El respaldo cargado no existe o expiró.');
     }
+    const stagingDir = backupStagingDirectory();
     let meta: StagedBackupMeta;
     try {
-      const raw = await readFile(join(backupStagingDirectory(), `${id}.json`), 'utf8');
+      const raw = await readFile(resolveWithin(stagingDir, `${id}.json`), 'utf8');
       meta = JSON.parse(raw) as StagedBackupMeta;
     } catch {
       throw new NotFoundException('El respaldo cargado no existe o expiró.');
@@ -882,9 +887,9 @@ export class BackupsService implements OnModuleInit {
     if (meta.id !== id || meta.createdByUserId !== userId) {
       throw new NotFoundException('El respaldo cargado no existe o expiró.');
     }
-    let filePath = join(backupStagingDirectory(), `${id}.upload`);
+    let filePath = resolveWithin(stagingDir, `${id}.upload`);
     if (!(await this.fileExists(filePath))) {
-      const legacyPath = join(backupStagingDirectory(), `${id}.db`);
+      const legacyPath = resolveWithin(stagingDir, `${id}.db`);
       if (await this.fileExists(legacyPath)) filePath = legacyPath;
     }
     let info;
@@ -905,7 +910,7 @@ export class BackupsService implements OnModuleInit {
   }
 
   private async writeMeta(meta: StagedBackupMeta): Promise<void> {
-    const metaPath = join(backupStagingDirectory(), `${meta.id}.json`);
+    const metaPath = resolveWithin(backupStagingDirectory(), `${meta.id}.json`);
     await writeFile(metaPath, JSON.stringify(meta), { mode: 0o600 });
     await chmod(metaPath, 0o600).catch(() => undefined);
   }

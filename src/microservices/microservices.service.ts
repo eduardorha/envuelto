@@ -134,17 +134,35 @@ export class MicroservicesService {
 
   private normalize(name: string, requestedSlug: string | undefined, baseUrl: string) {
     const trimmedName = name.trim();
-    const slug = (requestedSlug ?? trimmedName)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+    const slug = this.slugify(requestedSlug ?? trimmedName);
     const url = new URL(baseUrl.trim());
     if (!['http:', 'https:'].includes(url.protocol)) throw new ConflictException('Only http and https URLs are allowed');
     if (url.username || url.password) throw new ConflictException('Base URL cannot contain credentials');
     if (url.port) throw new ConflictException('Store the port in the port field, not in baseUrl');
     if (url.search || url.hash) throw new ConflictException('Base URL cannot contain query parameters or fragments');
     return { name: trimmedName, slug, baseUrl: url.toString().replace(/\/$/, '') };
+  }
+
+  /**
+   * Normaliza un slug con un recorrido lineal (sin regex) para evitar
+   * retroceso polinómico sobre datos controlados por el usuario.
+   */
+  private slugify(value: string): string {
+    const input = value.trim().toLowerCase().slice(0, 200);
+    let slug = '';
+    let pendingDash = false;
+    for (let i = 0; i < input.length; i += 1) {
+      const code = input.charCodeAt(i);
+      const isAlnum = (code >= 48 && code <= 57) || (code >= 97 && code <= 122);
+      if (isAlnum) {
+        if (pendingDash && slug.length > 0) slug += '-';
+        pendingDash = false;
+        slug += input[i];
+      } else {
+        pendingDash = true;
+      }
+    }
+    return slug;
   }
 
   private parseEnvironment(value?: string): string | undefined {
