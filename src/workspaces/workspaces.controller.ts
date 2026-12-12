@@ -2,7 +2,9 @@ import { Body, Controller, Get, Param, Post, Render, Req, Res, UseGuards } from 
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, EditorGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { SessionService } from '../auth/session.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
+import { CreateEnvironmentDto } from '../environments/dto/environment.dto';
 import { CreateWorkspaceDto, UpdateWorkspaceDto } from './dto/workspace.dto';
 import { FavoritesService } from '../favorites/favorites.service';
 import { WorkspacesService } from './workspaces.service';
@@ -13,6 +15,7 @@ export class WorkspacesController {
   constructor(
     private readonly workspaces: WorkspacesService,
     private readonly favorites: FavoritesService,
+    private readonly sessions: SessionService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -58,10 +61,12 @@ export class WorkspacesController {
       ...project,
       isFavorited: favoriteProjectIds.has(project.id),
     }));
+    const flash = request.sessionId ? await this.sessions.consumeFlash(request.sessionId) : undefined;
     return {
       title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.showTitle'),
       user: request.user,
       isAdmin: request.user!.role === UserRole.ADMIN,
+      flash,
       workspace,
       stats: {
         projectCount: workspace.projects.length,
@@ -72,6 +77,26 @@ export class WorkspacesController {
         ),
       },
     };
+  }
+
+  @Post(':workspaceId/environments')
+  @Roles(UserRole.ADMIN)
+  async createEnvironment(
+    @Param('workspaceId') workspaceId: string,
+    @Body() dto: CreateEnvironmentDto,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.workspaces.createEnvironment(workspaceId, dto, request.user!);
+    if (request.sessionId) {
+      await this.sessions.setFlash(
+        request.sessionId,
+        this.i18n.translate(normalizeLanguage(request.lang), 'flash.workspaceEnvironmentCreated', {
+          name: result.template.label,
+        }),
+      );
+    }
+    response.redirect(`/workspaces/${workspaceId}`);
   }
 
   @Get(':workspaceId/edit')

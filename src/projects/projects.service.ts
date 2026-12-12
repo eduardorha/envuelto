@@ -42,7 +42,7 @@ export class ProjectsService {
   }
 
   async create(dto: CreateProjectDto, ownerId: string) {
-    await this.assertWorkspace(dto.workspaceId);
+    const environments = await this.workspaceEnvironments(dto.workspaceId);
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.create({
@@ -53,7 +53,7 @@ export class ProjectsService {
             description: dto.description?.trim() || null,
             members: { create: { userId: ownerId, role: ProjectRole.PROJECT_ADMIN } },
             environments: {
-              create: DEFAULT_ENVIRONMENTS.map((environment) => ({ ...environment })),
+              create: environments.map(({ name, label, position }) => ({ name, label, position })),
             },
           },
           include: {
@@ -72,7 +72,7 @@ export class ProjectsService {
   async update(projectId: string, dto: UpdateProjectDto, actor: Express.User) {
     const current = await this.prisma.project.findUnique({ where: { id: projectId } });
     if (!current) throw new NotFoundException('Project not found');
-    await this.assertWorkspace(dto.workspaceId);
+    const workspaceEnvironments = await this.workspaceEnvironments(dto.workspaceId);
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const project = await transaction.project.update({
@@ -85,6 +85,21 @@ export class ProjectsService {
           },
           include: { workspace: true },
         });
+
+        if (current.workspaceId !== dto.workspaceId) {
+          const existing = await transaction.environment.findMany({
+            where: { projectId },
+            select: { name: true },
+          });
+          const existingNames = new Set(existing.map((environment) => environment.name));
+          const missing = workspaceEnvironments.filter((environment) => !existingNames.has(environment.name));
+          if (missing.length) {
+            await transaction.environment.createMany({
+              data: missing.map(({ name, label, position }) => ({ projectId, name, label, position })),
+            });
+          }
+        }
+
         await this.audit.record(transaction, {
           actorUserId: actor.id,
           projectId,
@@ -143,12 +158,20 @@ export class ProjectsService {
     return { workspaceId: project.workspaceId };
   }
 
-  private async assertWorkspace(workspaceId: string): Promise<void> {
+  private async workspaceEnvironments(workspaceId: string): Promise<Array<{ name: string; label: string; position: number }>> {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
-      select: { id: true },
+      select: {
+        id: true,
+        environmentTemplates: {
+          select: { name: true, label: true, position: true },
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        },
+      },
     });
     if (!workspace) throw new NotFoundException('Workspace not found');
+    if (workspace.environmentTemplates.length) return workspace.environmentTemplates;
+    return DEFAULT_ENVIRONMENTS.map(({ name, label, position }) => ({ name, label, position }));
   }
 
   async listMembers(projectId: string) {

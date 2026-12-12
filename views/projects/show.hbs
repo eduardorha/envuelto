@@ -85,7 +85,7 @@
     <span class="empty-icon">{{> icon name="layers"}}</span>
     <h3>{{t "projects.noEnvironmentsTitle"}}</h3>
     <p>{{t "projects.noEnvironmentsSubtitle"}}</p>
-    {{#if canManageEnvironments}}
+    {{#if (eq user.role "ADMIN")}}
       <div class="actions"><a class="button" href="/projects/{{projectId}}/environments/new">{{> icon name="plus"}}{{t "environments.create"}}</a></div>
     {{/if}}
   </div>

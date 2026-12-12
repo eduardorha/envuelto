@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { ROLES_KEY } from '../auth/auth.guards';
 import { UserRole } from '../prisma/client';
+import { EnvironmentsController } from '../environments/environments.controller';
 import { ProjectsController } from './projects.controller';
 import { WorkspacesController } from '../workspaces/workspaces.controller';
 
@@ -41,6 +42,21 @@ describe('editor creation permissions', () => {
       UserRole.ADMIN,
     ]);
     expect(Reflect.getMetadata(ROLES_KEY, WorkspacesController.prototype.update)).toEqual([
+      UserRole.ADMIN,
+    ]);
+  });
+
+  it('allows only ADMIN to create workspace environments', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, WorkspacesController.prototype.createEnvironment)).toEqual([
+      UserRole.ADMIN,
+    ]);
+  });
+
+  it('allows only ADMIN to create project environments', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, EnvironmentsController.prototype.createPage)).toEqual([
+      UserRole.ADMIN,
+    ]);
+    expect(Reflect.getMetadata(ROLES_KEY, EnvironmentsController.prototype.create)).toEqual([
       UserRole.ADMIN,
     ]);
   });

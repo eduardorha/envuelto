@@ -27,7 +27,7 @@
           <span class="env-tab-count">{{_count.variables}}</span>
         </a>
       {{/each}}
-      {{#if @root.canManageEnvironments}}
+      {{#if (eq @root.user.role "ADMIN")}}
         <a class="env-tab env-tab-add" href="/projects/{{@root.projectId}}/environments/new">
           {{> icon name="plus" class="icon-sm"}}<span>{{t "common.new"}}</span>
         </a>

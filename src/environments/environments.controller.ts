@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { AuthGuard } from '../auth/auth.guards';
+import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { UserRole } from '../prisma/client';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
@@ -10,7 +11,7 @@ import { CreateEnvironmentDto, UpdateEnvironmentDto } from './dto/environment.dt
 import { EnvironmentsService } from './environments.service';
 
 @Controller('projects/:projectId/environments')
-@UseGuards(AuthGuard, ProjectAccessGuard, ProjectPermissionGuard)
+@UseGuards(AuthGuard, ProjectAccessGuard, ProjectPermissionGuard, RolesGuard)
 export class EnvironmentsController {
   constructor(
     private readonly environments: EnvironmentsService,
@@ -18,6 +19,7 @@ export class EnvironmentsController {
   ) {}
 
   @Get('new')
+  @Roles(UserRole.ADMIN)
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   @Render('environments/form')
   async createPage(@Param('projectId') projectId: string, @Req() request: Request) {
@@ -32,6 +34,7 @@ export class EnvironmentsController {
   }
 
   @Post()
+  @Roles(UserRole.ADMIN)
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   async create(
     @Param('projectId') projectId: string,

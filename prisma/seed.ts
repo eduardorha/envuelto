@@ -32,6 +32,14 @@ async function main(): Promise<void> {
     },
   });
 
+  for (const environment of DEFAULT_ENVIRONMENTS) {
+    await prisma.workspaceEnvironment.upsert({
+      where: { workspaceId_name: { workspaceId: workspace.id, name: environment.name } },
+      update: { label: environment.label, position: environment.position },
+      create: { workspaceId: workspace.id, ...environment },
+    });
+  }
+
   const project = await prisma.project.upsert({
     where: { slug: 'demo-project' },
     update: { workspaceId: workspace.id },

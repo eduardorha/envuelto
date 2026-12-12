@@ -18,6 +18,50 @@
   </div>
 </div>
 
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+<section class="panel mt-1">
+  <div class="panel-header">
+    <div>
+      <h2>{{t "environments.workspaceTitle"}}</h2>
+      <p>{{t "environments.workspaceSubtitle"}}</p>
+    </div>
+  </div>
+
+  <div class="pills">
+    {{#each workspace.environmentTemplates}}
+      <span class="badge">{{label}} · <code>{{name}}</code></span>
+    {{else}}
+      <span class="muted">{{t "environments.workspaceEmpty"}}</span>
+    {{/each}}
+  </div>
+
+  {{#if isAdmin}}
+    <form method="post" action="/workspaces/{{workspace.id}}/environments" class="mt-1">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <div class="form-grid">
+        <label>{{t "environments.name"}}
+          <input name="name" required maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="pre-production">
+          <span class="hint">{{t "environments.nameHint"}}</span>
+        </label>
+        <label>{{t "environments.label"}}
+          <input name="label" maxlength="80" placeholder="Pre-production">
+          <span class="hint">{{t "environments.labelHint"}}</span>
+        </label>
+        <label>{{t "environments.position"}}
+          <input name="position" type="number" min="0" max="999" placeholder="3">
+          <span class="hint">{{t "environments.positionHint"}}</span>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">{{> icon name="plus"}}{{t "environments.create"}}</button>
+      </div>
+    </form>
+  {{/if}}
+</section>
+
 <div class="section-heading">
   <h2>{{t "projects.title"}}</h2>
   <span class="badge">{{workspace.projects.length}} {{t "common.projectsLower"}}</span>

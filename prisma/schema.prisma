@@ -271,8 +271,23 @@ model Workspace {
   updatedAt   DateTime  @updatedAt
   projects    Project[]
   favorites   Favorite[]
+  environmentTemplates WorkspaceEnvironment[]
 
   @@index([name])
+}
+
+model WorkspaceEnvironment {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  label       String
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
 }
 
 model Favorite {

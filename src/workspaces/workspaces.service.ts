@@ -1,5 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { UserRole } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { DEFAULT_ENVIRONMENTS, humanizeEnvironmentName, normalizeEnvironmentName } from '../environments/environment-defaults';
+import type { CreateEnvironmentDto } from '../environments/dto/environment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWorkspaceDto, UpdateWorkspaceDto } from './dto/workspace.dto';
 
@@ -39,6 +42,7 @@ export class WorkspacesService {
     const workspace = await this.prisma.workspace.findFirst({
       where: { id: workspaceId },
       include: {
+        environmentTemplates: { orderBy: [{ position: 'asc' }, { name: 'asc' }] },
         projects: {
           include: {
             environments: {
@@ -62,6 +66,9 @@ export class WorkspacesService {
             name: dto.name.trim(),
             slug: dto.slug.trim().toLowerCase(),
             description: dto.description?.trim() || null,
+            environmentTemplates: {
+              create: DEFAULT_ENVIRONMENTS.map(({ name, label, position }) => ({ name, label, position })),
+            },
           },
         });
         await this.audit.record(transaction, {
@@ -75,6 +82,70 @@ export class WorkspacesService {
       });
     } catch (error: unknown) {
       if (this.isUniqueError(error)) throw new ConflictException('Workspace slug already exists');
+      throw error;
+    }
+  }
+
+  async createEnvironment(workspaceId: string, dto: CreateEnvironmentDto, actor: Express.User) {
+    if (actor.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Only administrators can create workspace environments');
+    }
+
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } });
+    if (!workspace) throw new NotFoundException('Workspace not found');
+
+    const name = normalizeEnvironmentName(dto.name);
+    if (!name) throw new BadRequestException('Environment name is required');
+    const label = dto.label?.trim() || humanizeEnvironmentName(name);
+    const max = await this.prisma.workspaceEnvironment.aggregate({
+      where: { workspaceId },
+      _max: { position: true },
+    });
+    const position = dto.position ?? (max._max.position ?? -1) + 1;
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const template = await transaction.workspaceEnvironment.create({
+          data: { workspaceId, name, label, position },
+        });
+
+        const projects = await transaction.project.findMany({
+          where: { workspaceId },
+          select: { id: true },
+        });
+        let createdCount = 0;
+        for (const project of projects) {
+          const existing = await transaction.environment.findUnique({
+            where: { projectId_name: { projectId: project.id, name } },
+            select: { id: true },
+          });
+          if (existing) continue;
+          await transaction.environment.create({
+            data: { projectId: project.id, name, label, position },
+          });
+          createdCount += 1;
+        }
+
+        await this.audit.record(transaction, {
+          actorUserId: actor.id,
+          action: 'WORKSPACE_ENVIRONMENT_CREATED',
+          resourceType: 'WorkspaceEnvironment',
+          resourceId: template.id,
+          metadata: {
+            workspaceId,
+            name,
+            label,
+            projectCount: projects.length,
+            createdCount,
+          },
+        });
+
+        return { template, projectCount: projects.length, createdCount };
+      });
+    } catch (error: unknown) {
+      if (this.isUniqueError(error)) {
+        throw new ConflictException('Environment already exists in this workspace');
+      }
       throw error;
     }
   }
