@@ -12,7 +12,8 @@
     try {
       const response = await fetch(url, {
         method: 'POST',
-        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       });
       const result = await response.json();
 
