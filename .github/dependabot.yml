@@ -21,6 +21,23 @@ updates:
       aws-sdk:
         patterns:
           - "@aws-sdk/*"
+    # Majors incompatibles con el runtime/tooling actual. Revisar manualmente
+    # cuando se planifique la migración a Node 24.9+ / ESM.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
+      - dependency-name: "@nestjs/*"
+        versions: [">=12.0.0"]
+      - dependency-name: "express-handlebars"
+        versions: [">=10.0.0"]
+      - dependency-name: "openid-client"
+        versions: [">=6.0.0"]
+      - dependency-name: "@types/node"
+        versions: [">=26.0.0"]
+      - dependency-name: "prisma"
+        versions: [">=8.0.0"]
+      - dependency-name: "@prisma/*"
+        versions: [">=8.0.0"]
 
   - package-ecosystem: github-actions
     directory: /
