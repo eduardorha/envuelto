@@ -25,13 +25,16 @@ ENV NODE_ENV=production
 COPY --from=build /app/package*.json ./
 RUN npm ci --omit=dev
 
+COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/views ./views
 COPY --from=build /app/public ./public
+COPY --from=build /app/docs/locale ./docs/locale
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/LICENSE ./LICENSE
 
-RUN mkdir -p /app/data && chown -R appuser:appuser /app/data /app/views /app/public /app/prisma /app/dist
+RUN mkdir -p /app/data && chown appuser:appuser /app/data
 
 USER appuser
 
