@@ -1,6 +1,11 @@
 (function () {
   'use strict';
 
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? meta.getAttribute('content') : '';
+  }
+
   async function toggleFavorite(button) {
     const type = button.getAttribute('data-type');
     const id = button.getAttribute('data-id');
@@ -13,7 +18,11 @@
       const response = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': getCsrfToken(),
+        },
       });
       const result = await response.json();
 
