@@ -23,6 +23,7 @@ import { ProfileModule } from './profile/profile.module';
 import { SsoModule } from './sso/sso.module';
 import { KeysModule } from './keys/keys.module';
 import { HomeController } from './home.controller';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { HomeController } from './home.controller';
     ProfileModule,
     SsoModule,
     KeysModule,
+    DashboardModule,
   ],
   controllers: [HomeController],
 })
