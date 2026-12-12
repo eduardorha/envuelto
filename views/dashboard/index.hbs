@@ -1,23 +1,24 @@
 <div class="page-header">
   <div>
     <h1>Dashboard</h1>
-    <p class="subtitle">Acceso rápido a tus proyectos y actividad reciente del sistema.</p>
+    <p class="subtitle">Acceso rápido a tus proyectos y espacios de trabajo favoritos.</p>
   </div>
   <div class="page-actions">
     <a class="button" href="/projects">{{> icon name="folder"}}Ver todos los proyectos</a>
+    <a class="button secondary" href="/workspaces">{{> icon name="layers"}}Ver todos los espacios</a>
   </div>
 </div>
 
-{{#if recentProjects.length}}
+{{#if favoriteProjects.length}}
   <div class="panel mt-1">
     <div class="panel-header">
       <div>
-        <h2>Proyectos recientes</h2>
-        <p class="subtitle">Proyectos a los que tienes acceso, ordenados por última actualización.</p>
+        <h2>Proyectos favoritos</h2>
+        <p class="subtitle">Acceso directo a tus proyectos más importantes.</p>
       </div>
     </div>
     <div class="project-grid" id="dashboard-project-grid">
-      {{#each recentProjects}}
+      {{#each favoriteProjects}}
         <article class="project-card">
           <header class="project-card-head">
             <h2><a href="/projects/{{id}}">{{name}}</a></h2>
@@ -46,12 +47,43 @@
   </div>
 {{else}}
   <div class="panel empty-state mt-1">
-    <span class="empty-icon">{{> icon name="folder"}}</span>
-    <h3>Aún no tienes proyectos</h3>
-    <p>No hay proyectos asignados a tu usuario todavía.</p>
-    {{#if (eq user.role "ADMIN")}}
-      <div class="actions"><a class="button" href="/projects/new">{{> icon name="plus"}}Crear el primero</a></div>
-    {{/if}}
+    <span class="empty-icon">{{> icon name="star"}}</span>
+    <h3>Sin proyectos favoritos</h3>
+    <p>Marca un proyecto como favorito desde el listado de proyectos para acceder rápidamente aquí.</p>
+    <div class="actions"><a class="button" href="/projects">{{> icon name="folder"}}Ir a proyectos</a></div>
+  </div>
+{{/if}}
+
+{{#if favoriteWorkspaces.length}}
+  <div class="panel mt-1">
+    <div class="panel-header">
+      <div>
+        <h2>Espacios de trabajo favoritos</h2>
+        <p class="subtitle">Acceso directo a tus espacios de trabajo más importantes.</p>
+      </div>
+    </div>
+    <div class="project-grid" id="dashboard-workspace-grid">
+      {{#each favoriteWorkspaces}}
+        <article class="project-card">
+          <header class="project-card-head">
+            <h2><a href="/workspaces/{{id}}">{{name}}</a></h2>
+            <code class="slug">{{slug}}</code>
+          </header>
+          <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+          <footer class="project-card-foot">
+            <span>{{> icon name="layers" class="icon-sm"}} {{projects.length}} proyectos</span>
+            <a class="button secondary btn-sm" href="/workspaces/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+          </footer>
+        </article>
+      {{/each}}
+    </div>
+  </div>
+{{else}}
+  <div class="panel empty-state mt-1 empty-state-wide">
+    <span class="empty-icon">{{> icon name="layers"}}</span>
+    <h3>Sin espacios de trabajo favoritos</h3>
+    <p>Marca un espacio de trabajo como favorito desde el listado de espacios para acceder rápidamente aquí.</p>
+    <div class="actions"><a class="button" href="/workspaces">{{> icon name="layers"}}Ir a espacios</a></div>
   </div>
 {{/if}}
 

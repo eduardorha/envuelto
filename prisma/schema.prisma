@@ -169,6 +169,7 @@ model User {
   integrationRuns     IntegrationRun[]    @relation("IntegrationRunRequestedBy")
   authEvents          AuthEvent[]
   externalIdentities  ExternalIdentity[]
+  favorites           Favorite[]
 
   @@index([role, isActive])
 }
@@ -262,8 +263,30 @@ model Workspace {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   projects    Project[]
+  favorites   Favorite[]
 
   @@index([name])
+}
+
+model Favorite {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        FavoriteType
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, type, projectId])
+  @@unique([userId, type, workspaceId])
+  @@index([userId, type])
+}
+
+enum FavoriteType {
+  PROJECT
+  WORKSPACE
 }
 
 model Project {
@@ -285,6 +308,7 @@ model Project {
   changeRequests             ChangeRequest[]
   catalogRules               CatalogRule[]
   integrationTargets         IntegrationTarget[]
+  favorites                  Favorite[]
 
   @@index([workspaceId])
   @@index([name])

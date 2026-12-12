@@ -24,6 +24,7 @@ import { SsoModule } from './sso/sso.module';
 import { KeysModule } from './keys/keys.module';
 import { HomeController } from './home.controller';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { FavoritesModule } from './favorites/favorites.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     SsoModule,
     KeysModule,
     DashboardModule,
+    FavoritesModule,
   ],
   controllers: [HomeController],
 })

@@ -3,20 +3,31 @@ import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { CreateWorkspaceDto, UpdateWorkspaceDto } from './dto/workspace.dto';
+import { FavoritesService } from '../favorites/favorites.service';
 import { WorkspacesService } from './workspaces.service';
 
 @Controller('workspaces')
 @UseGuards(AuthGuard, RolesGuard)
 export class WorkspacesController {
-  constructor(private readonly workspaces: WorkspacesService) {}
+  constructor(
+    private readonly workspaces: WorkspacesService,
+    private readonly favorites: FavoritesService,
+  ) {}
 
   @Get()
   @Render('workspaces/index')
   async index(@Req() request: Request) {
+    const userId = request.user!.id;
+    const workspaces = await this.workspaces.listForUser(request.user!);
+    const favoriteWorkspaces = await this.favorites.getUserFavorites(userId);
+    const favoriteWorkspaceIds = new Set(favoriteWorkspaces.workspaces.map((w) => w.id));
     return {
       title: 'Espacios de trabajo',
       user: request.user,
-      workspaces: await this.workspaces.listForUser(request.user!),
+      workspaces: workspaces.map((workspace) => ({
+        ...workspace,
+        isFavorited: favoriteWorkspaceIds.has(workspace.id),
+      })),
     };
   }
 

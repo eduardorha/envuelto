@@ -1,0 +1,41 @@
+(function () {
+  'use strict';
+
+  async function toggleFavorite(button) {
+    const type = button.getAttribute('data-type');
+    const id = button.getAttribute('data-id');
+    if (!type || !id) return;
+
+    const isActive = button.classList.contains('is-active');
+    const url = `/favorites/${type === 'project' ? 'projects' : 'workspaces'}/${id}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+      });
+      const result = await response.json();
+
+      if (response.ok && typeof result.favorited === 'boolean') {
+        if (result.favorited) {
+          button.classList.add('is-active');
+          button.setAttribute('aria-label', 'Quitar de favoritos');
+        } else {
+          button.classList.remove('is-active');
+          button.setAttribute('aria-label', 'Marcar como favorito');
+        }
+      }
+    } catch (error) {
+      // silencioso: el usuario puede intentar de nuevo
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.addEventListener('click', function (event) {
+      var button = event.target.closest ? event.target.closest('.favorite-btn') : null;
+      if (!button) return;
+      event.preventDefault();
+      toggleFavorite(button);
+    });
+  });
+})();

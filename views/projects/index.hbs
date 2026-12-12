@@ -29,6 +29,7 @@
         <header class="project-card-head">
           <h2><a href="/projects/{{id}}">{{name}}</a></h2>
           <code class="slug">{{slug}}</code>
+          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}Quitar de favoritos{{else}}Marcar como favorito{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
         </header>
         {{#if workspace}}
           <p class="project-desc mb-05">
@@ -57,6 +58,7 @@
     <p>Ningún proyecto coincide con la búsqueda.</p>
   </div>
   <script src="/projects.js" defer></script>
+  <script src="/favorites.js" defer></script>
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="box"}}</span>

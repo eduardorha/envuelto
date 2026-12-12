@@ -13,15 +13,16 @@ export class DashboardController {
   async index(@Req() request: Request) {
     const userId = request.user!.id;
 
-    const [recentProjects, recentAuditLogs] = await Promise.all([
-      this.dashboard.getRecentProjects(userId, 5),
+    const [favorites, recentAuditLogs] = await Promise.all([
+      this.dashboard.getUserFavorites(userId),
       this.dashboard.getRecentAuditLogs(10),
     ]);
 
     return {
       title: 'Dashboard · ENVuelto',
       user: request.user,
-      recentProjects,
+      favoriteProjects: favorites.projects,
+      favoriteWorkspaces: favorites.workspaces,
       recentAuditLogs,
     };
   }

@@ -3,6 +3,7 @@ import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { WorkspacesService } from '../workspaces/workspaces.service';
+import { FavoritesService } from '../favorites/favorites.service';
 import { ProjectAccessGuard } from './project-access.guard';
 import { ProjectPermissionGuard } from './project-permission.guard';
 import { ProjectPermissions } from './project-permissions';
@@ -18,18 +19,23 @@ export class ProjectsController {
     private readonly projects: ProjectsService,
     private readonly access: ProjectAccessService,
     private readonly workspaces: WorkspacesService,
+    private readonly favorites: FavoritesService,
   ) {}
 
   @Get()
   @Render('projects/index')
   async index(@Req() request: Request) {
+    const userId = request.user!.id;
     const projects = await this.projects.listForUser(request.user!);
+    const favoriteProjects = await this.favorites.getUserFavorites(userId);
+    const favoriteProjectIds = new Set(favoriteProjects.projects.map((p) => p.id));
     return {
       title: 'Proyectos',
       user: request.user,
       projects: projects.map((project) => ({
         ...project,
         variableCount: project.environments.reduce((total, environment) => total + environment._count.variables, 0),
+        isFavorited: favoriteProjectIds.has(project.id),
       })),
     };
   }

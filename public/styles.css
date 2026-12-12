@@ -701,6 +701,34 @@ button.btn-sm,
 }
 .icon-btn.danger:hover { background: var(--danger-soft); }
 
+.favorite-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.favorite-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--muted);
+}
+.favorite-btn.is-active {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+.favorite-btn.is-active:hover {
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+}
+
 .link-button {
   display: inline-flex;
   align-items: center;
