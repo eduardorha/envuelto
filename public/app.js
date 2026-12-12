@@ -234,6 +234,9 @@
       : /^\/variables/.test(path) ? 'catalog'
         : /^\/reports/.test(path) ? 'reports'
           : /^\/admin\/backups/.test(path) ? 'backups'
+            : /^\/admin\/sso/.test(path) ? 'sso'
+            : /^\/admin\/keys/.test(path) ? 'keys'
+            : /^\/admin\/audit/.test(path) ? 'audit'
             : /^\/admin/.test(path) ? 'integrations'
               : '';
 
