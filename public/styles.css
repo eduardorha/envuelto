@@ -1405,6 +1405,7 @@ tbody td code { font-size: 0.8rem; }
 .text-soft { color: var(--text-soft); }
 .nowrap { white-space: nowrap; }
 .text-right { text-align: right; }
+.is-hidden { display: none !important; }
 .mt-1 { margin-top: 1rem; }
 .mt-2 { margin-top: 1.5rem; }
 .mt-08 { margin-top: 0.85rem; }

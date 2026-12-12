@@ -19,7 +19,7 @@
     });
 
     if (count) count.textContent = visible + (visible === 1 ? ' proyecto' : ' proyectos');
-    if (empty) empty.hidden = visible !== 0;
+    if (empty) empty.classList.toggle('is-hidden', visible !== 0);
   }
 
   input.addEventListener('input', apply);
