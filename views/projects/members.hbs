@@ -1,38 +1,44 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li><a href="/projects/{{projectId}}">{{t "projects.single"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Miembros</li>
+  <li aria-current="page">{{t "projects.members"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Miembros del proyecto</h1>
-    <p class="subtitle">Asigna acceso y define el rol de cada persona dentro de este proyecto.</p>
+    <h1>{{t "projects.membersTitle"}}</h1>
+    <p class="subtitle">{{t "projects.membersSubtitle"}}</p>
   </div>
 </div>
 
 <div class="panel mb-1">
   <div class="panel-header">
     <div>
-      <h2>Asignar usuario</h2>
-      <p>El usuario debe existir previamente en la plataforma.</p>
+      <h2>{{t "projects.assignUser"}}</h2>
+      <p>{{t "projects.assignUserSubtitle"}}</p>
     </div>
   </div>
   <form method="post" action="/projects/{{projectId}}/members" class="toolbar-search ai-end">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <label class="grow">Correo del usuario
+    <label class="grow">{{t "admin.userEmail"}}
       <input type="email" name="email" required placeholder="developer@example.com">
     </label>
-    <button type="submit">{{> icon name="users"}}Asignar como VIEWER</button>
+    <button type="submit">{{> icon name="users"}}{{t "projects.assignAsViewer"}}</button>
   </form>
 </div>
 
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>Correo</th><th>Rol global</th><th>Estado</th><th>Rol en el proyecto</th><th class="cell-actions">Acciones</th></tr>
+      <tr>
+        <th>{{t "auth.email"}}</th>
+        <th>{{t "projects.globalRole"}}</th>
+        <th>{{t "profile.status"}}</th>
+        <th>{{t "projects.projectRole"}}</th>
+        <th class="cell-actions">{{t "common.actions"}}</th>
+      </tr>
     </thead>
     <tbody>
       {{#each members}}
@@ -43,23 +49,23 @@
               <span>{{user.email}}</span>
             </div>
           </td>
-          <td><span class="badge">{{user.role}}</span></td>
-          <td>{{#if user.isActive}}<span class="badge badge-ok">{{> icon name="check"}}Activo</span>{{else}}<span class="badge badge-missing">Inactivo</span>{{/if}}</td>
+          <td><span class="badge">{{role user.role}}</span></td>
+          <td>{{#if user.isActive}}<span class="badge badge-ok">{{> icon name="check"}}{{t "profile.active"}}</span>{{else}}<span class="badge badge-missing">{{t "profile.inactive"}}</span>{{/if}}</td>
           <td>
             <form method="post" action="/projects/{{../projectId}}/members/{{user.id}}" class="inline-form">
               <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
               <select name="role" style="width:auto;min-width:12rem">
                 {{#each roleOptions}}
-                  <option value="{{value}}" {{#if selected}}selected{{/if}}>{{value}}</option>
+                  <option value="{{value}}" {{#if selected}}selected{{/if}}>{{role value}}</option>
                 {{/each}}
               </select>
-              <button type="submit" class="btn-sm">Guardar</button>
+              <button type="submit" class="btn-sm">{{t "profile.save"}}</button>
             </form>
           </td>
           <td class="cell-actions">
-            <form method="post" action="/projects/{{../projectId}}/members/{{user.id}}/remove" data-confirm="¿Retirar a {{user.email}} del proyecto?">
+            <form method="post" action="/projects/{{../projectId}}/members/{{user.id}}/remove" data-confirm="{{t "projects.removeMemberConfirm" email=user.email}}">
               <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-              <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}Retirar</button>
+              <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}{{t "common.remove"}}</button>
             </form>
           </td>
         </tr>
@@ -71,7 +77,7 @@
 <div class="notice mt-1">
   {{> icon name="info"}}
   <div>
-    <strong>Roles del proyecto</strong>
-    <p>VIEWER (lectura) · EDITOR (lectura y escritura de variables) · OPERATOR (+ transferencias y exportaciones) · APPROVER (aprobaciones y auditoría) · PROJECT_ADMIN (todos los permisos del proyecto).</p>
+    <strong>{{t "projects.projectRolesHeading"}}</strong>
+    <p>{{t "projects.projectRolesLegend"}}</p>
   </div>
 </div>

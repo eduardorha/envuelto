@@ -1,0 +1,35 @@
+<ul class="breadcrumb">
+  <li><a href="/profile">{{t "navigation.profile"}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{t "profile.languageTitle"}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{t "profile.languageTitle"}}</h1>
+    <p class="subtitle">{{t "profile.languageSubtitle"}}</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
+  </div>
+</div>
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+<section class="panel">
+  <form method="post" action="/profile/language">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+    <label>{{t "profile.language"}}
+      <select name="language">
+        <option value="en" {{#if (eq currentLanguage "en")}}selected{{/if}}>English</option>
+        <option value="es" {{#if (eq currentLanguage "es")}}selected{{/if}}>Español</option>
+      </select>
+    </label>
+    <div class="form-actions mt-1">
+      <button type="submit">{{t "profile.save"}}</button>
+      <a class="button secondary" href="/profile">{{t "profile.cancel"}}</a>
+    </div>
+  </form>
+</section>

@@ -1,17 +1,17 @@
 <div class="page-header">
   <div>
-    <h1>Configurar MFA</h1>
-    <p class="subtitle">Escanea el código QR y confirma con un código de tu aplicación autenticadora.</p>
+    <h1>{{t "profile.mfaSetup"}}</h1>
+    <p class="subtitle">{{t "profile.mfaSetupSubtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}Volver al perfil</a>
+    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}{{t "profile.backToProfile"}}</a>
   </div>
 </div>
 
 <div class="panel mw-760">
   <div class="notice">
     {{> icon name="shield"}}
-    <span>El secreto se guarda cifrado. No compartas el QR ni la clave manual con nadie.</span>
+    <span>{{t "profile.mfaSetupSecurityNote"}}</span>
   </div>
 
   {{#if error}}
@@ -20,25 +20,25 @@
 
   <div class="profile-grid mt-1">
     <div class="text-center">
-      <img src="{{qrDataUrl}}" alt="Código QR para configurar MFA en la aplicación autenticadora" width="240" height="240">
+      <img src="{{qrDataUrl}}" alt="{{t "profile.mfaQrAlt"}}" width="240" height="240">
     </div>
     <div>
-      <p>Si no puedes escanear el QR, introduce esta clave manualmente:</p>
+      <p>{{t "profile.mfaManualKeyPrompt"}}</p>
       <p><code>{{secret}}</code></p>
-      <p class="hint">Aplicación: ENVuelto · Cuenta: {{user.email}} · TOTP de 30 segundos, 6 dígitos.</p>
-      <p class="hint">Abre tu aplicación autenticadora, añade una cuenta y selecciona «Introducir clave de configuración».</p>
+      <p class="hint">{{t "profile.mfaAppMeta" email=user.email}}</p>
+      <p class="hint">{{t "profile.mfaAppInstructions"}}</p>
     </div>
   </div>
 
   <form class="mt-1" method="post" action="/profile/mfa/enable">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <label>Código de verificación
+    <label>{{t "auth.mfa.code"}}
       <input name="code" required minlength="6" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" autofocus>
-      <span class="hint">Introduce el código actual de 6 dígitos para activar MFA.</span>
+      <span class="hint">{{t "profile.mfaEnter6Digits"}}</span>
     </label>
     <div class="form-actions">
-      <button type="submit">{{> icon name="check-circle"}}Activar MFA</button>
-      <a class="button secondary" href="/profile">Cancelar</a>
+      <button type="submit">{{> icon name="check-circle"}}{{t "profile.mfaActivateButton"}}</button>
+      <a class="button secondary" href="/profile">{{t "profile.cancel"}}</a>
     </div>
   </form>
 </div>

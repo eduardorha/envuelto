@@ -1,64 +1,64 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Reportes</li>
+  <li aria-current="page">{{t "reports.title"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Variables con valores repetidos</h1>
-    <p class="subtitle">Muestra variables con nombres distintos y el mismo valor dentro de proyectos diferentes. Los valores y fingerprints nunca se muestran.</p>
+    <h1>{{t "reports.duplicateVariables"}}</h1>
+    <p class="subtitle">{{t "reports.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/reports/duplicate-variables.csv?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}{{#if search}}&search={{urlencode search}}{{/if}}">{{> icon name="download"}}Descargar CSV</a>
+    <a class="button secondary" href="/reports/duplicate-variables.csv?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}{{#if search}}&search={{urlencode search}}{{/if}}">{{> icon name="download"}}{{t "reports.downloadCsv"}}</a>
   </div>
 </div>
 
 <div class="panel mb-1">
   <form method="get" action="/reports/duplicate-variables">
     <div class="form-grid">
-      <label>Espacio de trabajo
+      <label>{{t "projects.workspace"}}
         <select name="workspace">
-          <option value="" {{#unless workspace}}selected{{/unless}}>Todos los espacios</option>
+          <option value="" {{#unless workspace}}selected{{/unless}}>{{t "reports.allWorkspaces"}}</option>
           {{#each workspaces}}
             <option value="{{id}}" {{#if (eq id ../workspace)}}selected{{/if}}>{{name}}</option>
           {{/each}}
         </select>
       </label>
-      <label>Environment
+      <label>{{t "bulk.environmentLabel"}}
         <select name="environment" required>
           {{#each environments}}
             <option value="{{this}}" {{#if (eq this ../environment)}}selected{{/if}}>{{this}}</option>
           {{/each}}
         </select>
       </label>
-      <label>Buscar por proyecto, slug o variable
-        <input type="search" name="search" value="{{search}}" maxlength="100" placeholder="Ej. DATABASE_URL">
+      <label>{{t "reports.searchFieldLabel"}}
+        <input type="search" name="search" value="{{search}}" maxlength="100" placeholder="DATABASE_URL">
       </label>
     </div>
     <div class="form-actions">
-      <button type="submit">{{> icon name="search"}}Buscar</button>
-      <a class="button secondary" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}">Limpiar búsqueda</a>
+      <button type="submit">{{> icon name="search"}}{{t "reports.search"}}</button>
+      <a class="button secondary" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}">{{t "reports.clearSearch"}}</a>
     </div>
   </form>
 </div>
 
-<p class="results-count">Environment: <strong>{{environment}}</strong> · Espacio: <strong>{{workspaceName}}</strong> · {{totalGroups}} grupos encontrados.</p>
+<p class="results-count">{{t "reports.summaryLine" environment=environment workspace=workspaceName totalGroups=totalGroups}}</p>
 
 {{#if groups.length}}
   <div class="report-group">
     {{#each groups}}
       <section class="panel">
         <div class="panel-header">
-          <h2>Grupo {{groupNumber}}</h2>
+          <h2>{{t "reports.groupTitle" number=groupNumber}}</h2>
           <div class="pills">
-            <span class="badge">{{projectCount}} proyectos</span>
-            <span class="badge">{{variableCount}} variables</span>
+            <span class="badge">{{projectCount}} {{t "common.projectsLower"}}</span>
+            <span class="badge">{{variableCount}} {{t "common.variablesLower"}}</span>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Proyecto</th><th>Slug</th><th>Environment</th><th>Variable</th></tr></thead>
+            <thead><tr><th>{{t "audit.project"}}</th><th>{{t "common.slug"}}</th><th>{{t "bulk.environmentLabel"}}</th><th>{{t "variables.variableSingle"}}</th></tr></thead>
             <tbody>
               {{#each entries}}
                 <tr>
@@ -76,14 +76,14 @@
   </div>
 
   <div class="pagination jc-center">
-    {{#if hasPrevious}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{previousPage}}">{{> icon name="arrow-left" class="icon-sm"}}Anterior</a>{{/if}}
-    <span class="results-count">Página {{page}} de {{totalPages}}</span>
-    {{#if hasNext}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{nextPage}}">Siguiente{{> icon name="arrow-right" class="icon-sm"}}</a>{{/if}}
+    {{#if hasPrevious}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{previousPage}}">{{> icon name="arrow-left" class="icon-sm"}}{{t "common.previous"}}</a>{{/if}}
+    <span class="results-count">{{t "common.pageOf" page=page totalPages=totalPages}}</span>
+    {{#if hasNext}}<a class="button secondary btn-sm" href="/reports/duplicate-variables?environment={{environment}}{{#if workspace}}&workspace={{workspace}}{{/if}}&search={{urlencode search}}&page={{nextPage}}">{{t "common.next"}}{{> icon name="arrow-right" class="icon-sm"}}</a>{{/if}}
   </div>
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="check-circle"}}</span>
-    <h3>Sin duplicados</h3>
-    <p>No se encontraron variables con nombres distintos y valores iguales para este filtro.</p>
+    <h3>{{t "reports.noDuplicatesTitle"}}</h3>
+    <p>{{t "reports.noDuplicatesSubtitle"}}</p>
   </div>
 {{/if}}

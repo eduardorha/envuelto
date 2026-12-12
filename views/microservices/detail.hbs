@@ -1,7 +1,7 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{microservice.projectId}}/microservices">Microservicios</a></li>
+  <li><a href="/projects/{{microservice.projectId}}/microservices">{{t "microservices.title"}}</a></li>
   <li class="sep">/</li>
   <li aria-current="page">{{microservice.name}}</li>
 </ul>
@@ -13,23 +13,23 @@
   </div>
   <div class="page-actions">
     <span class="badge">{{microservice.environment.label}}</span>
-    {{#if microservice.isActive}}<span class="badge badge-ok">{{> icon name="activity"}}Activo</span>{{else}}<span class="badge badge-unchanged">Inactivo</span>{{/if}}
+    {{#if microservice.isActive}}<span class="badge badge-ok">{{> icon name="activity"}}{{t "profile.active"}}</span>{{else}}<span class="badge badge-unchanged">{{t "profile.inactive"}}</span>{{/if}}
   </div>
 </div>
 
 <div class="panel mw-820">
   <dl class="meta-list">
-    <dt>URL base</dt><dd><a href="{{microservice.baseUrl}}" target="_blank" rel="noopener noreferrer">{{microservice.baseUrl}} {{> icon name="external" class="icon-sm"}}</a></dd>
-    <dt>Puerto</dt><dd><code>{{microservice.port}}</code></dd>
-    <dt>Estado</dt><dd>{{#if microservice.isActive}}Activo{{else}}Inactivo{{/if}}</dd>
-    <dt>Actualizado</dt><dd>{{datetime microservice.updatedAt}}</dd>
+    <dt>{{t "microservices.baseUrl"}}</dt><dd><a href="{{microservice.baseUrl}}" target="_blank" rel="noopener noreferrer">{{microservice.baseUrl}} {{> icon name="external" class="icon-sm"}}</a></dd>
+    <dt>{{t "microservices.port"}}</dt><dd><code>{{microservice.port}}</code></dd>
+    <dt>{{t "profile.status"}}</dt><dd>{{#if microservice.isActive}}{{t "profile.active"}}{{else}}{{t "profile.inactive"}}{{/if}}</dd>
+    <dt>{{t "variables.updatedColumn"}}</dt><dd>{{datetime microservice.updatedAt}}</dd>
   </dl>
   <div class="actions mt-1">
-    <a class="button" href="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/edit">{{> icon name="edit"}}Editar</a>
+    <a class="button" href="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/edit">{{> icon name="edit"}}{{t "common.edit"}}</a>
     {{#if microservice.isActive}}
-      <form class="inline-form" method="post" action="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/delete" data-confirm="¿Desactivar {{microservice.name}}?">
+      <form class="inline-form" method="post" action="/projects/{{microservice.projectId}}/microservices/{{microservice.id}}/delete" data-confirm="{{t "microservices.deactivateConfirm" name=microservice.name}}">
         <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-        <button class="danger-soft" type="submit">{{> icon name="circle-x"}}Desactivar</button>
+        <button class="danger-soft" type="submit">{{> icon name="circle-x"}}{{t "common.deactivate"}}</button>
       </form>
     {{/if}}
   </div>

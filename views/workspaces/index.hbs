@@ -1,13 +1,13 @@
 <div class="page-header">
   <div>
-    <h1>Espacios de trabajo</h1>
-    <p class="subtitle">Agrupa tus proyectos por contexto: personal, trabajo, clientes o cualquier otra organización.</p>
+    <h1>{{t "workspaces.title"}}</h1>
+    <p class="subtitle">{{t "workspaces.indexSubtitle"}}</p>
   </div>
   <div class="page-actions">
     {{#if (eq user.role "ADMIN")}}
-      <a class="button" href="/workspaces/new">{{> icon name="plus"}}Nuevo espacio</a>
+      <a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.create"}}</a>
     {{/if}}
-    <a class="button secondary" href="/projects">{{> icon name="folder"}}Todos los proyectos</a>
+    <a class="button secondary" href="/projects">{{> icon name="folder"}}{{t "workspaces.allProjects"}}</a>
   </div>
 </div>
 
@@ -18,21 +18,21 @@
         <header class="project-card-head">
           <h2><a href="/workspaces/{{id}}">{{name}}</a></h2>
           <code class="slug">{{slug}}</code>
-          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="workspace" data-id="{{id}}" aria-label="{{#if isFavorited}}Quitar de favoritos{{else}}Marcar como favorito{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
+          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="workspace" data-id="{{id}}" aria-label="{{#if isFavorited}}{{t "favorites.remove"}}{{else}}{{t "favorites.add"}}{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
         </header>
-        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">{{t "common.noDescription"}}</span>{{/if}}</p>
         <div class="env-chips">
           {{#if projects.length}}
             {{#each projects}}
               <span class="env-chip">{{> icon name="folder" class="icon-sm"}}{{name}}</span>
             {{/each}}
           {{else}}
-            <span class="muted">Sin proyectos todavía</span>
+            <span class="muted">{{t "workspaces.noProjectsYet"}}</span>
           {{/if}}
         </div>
         <footer class="project-card-foot">
-          <span>{{> icon name="layers" class="icon-sm"}} {{projectCount}} proyectos · {{variableCount}} variables</span>
-          <a class="button secondary btn-sm" href="/workspaces/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+          <span>{{> icon name="layers" class="icon-sm"}} {{projectCount}} {{t "common.projectsLower"}} · {{variableCount}} {{t "common.variablesLower"}}</span>
+          <a class="button secondary btn-sm" href="/workspaces/{{id}}">{{t "common.open"}} {{> icon name="arrow-right" class="icon-sm"}}</a>
         </footer>
       </article>
     {{/each}}
@@ -41,10 +41,10 @@
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="layers"}}</span>
-    <h3>Aún no hay espacios de trabajo</h3>
-    <p>Crea un espacio como “Personal” y dentro agrupa proyectos como ENVuelto, POSole o Sica.</p>
+    <h3>{{t "workspaces.emptyTitle"}}</h3>
+    <p>{{t "workspaces.emptySubtitle"}}</p>
     {{#if (eq user.role "ADMIN")}}
-      <div class="actions"><a class="button" href="/workspaces/new">{{> icon name="plus"}}Crear el primero</a></div>
+      <div class="actions"><a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.createFirst"}}</a></div>
     {{/if}}
   </div>
 {{/if}}

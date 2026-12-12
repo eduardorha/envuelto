@@ -1,23 +1,23 @@
 <div class="auth-layout">
   <section class="auth-hero">
-    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} Verificación en dos pasos</span>
-    <h1>Un paso más para proteger tus ambientes.</h1>
-    <p>Introduce el código de tu aplicación autenticadora o uno de tus códigos de recuperación.</p>
+    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} {{t "profile.mfaTitle"}}</span>
+    <h1>{{t "auth.mfaHeroTitle"}}</h1>
+    <p>{{t "auth.mfaHeroSubtitle"}}</p>
     <div class="auth-features">
       <div class="auth-feature">
         <span class="feature-icon">{{> icon name="key" class="icon-sm"}}</span>
-        <span>Compatible con Google Authenticator, 1Password, Authy y similares.</span>
+        <span>{{t "auth.mfaFeatureApps"}}</span>
       </div>
       <div class="auth-feature">
         <span class="feature-icon">{{> icon name="shield" class="icon-sm"}}</span>
-        <span>Los códigos de recuperación se usan una sola vez.</span>
+        <span>{{t "auth.mfaFeatureRecovery"}}</span>
       </div>
     </div>
   </section>
 
   <section class="login card" aria-labelledby="mfa-title">
-    <h1 id="mfa-title">Verificación en dos pasos</h1>
-    <p class="muted">Cuenta: <strong>{{email}}</strong></p>
+    <h1 id="mfa-title">{{t "profile.mfaTitle"}}</h1>
+    <p class="muted">{{t "auth.mfaAccount"}} <strong>{{email}}</strong></p>
 
     {{#if error}}
       <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
@@ -25,15 +25,15 @@
 
     <form method="post" action="/login/mfa">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <label>Código de verificación
-        <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 o código de recuperación" autofocus>
-        <span class="hint">Puedes usar un código TOTP de 6 dígitos o un código de recuperación.</span>
+      <label>{{t "auth.mfa.code"}}
+        <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="{{t "profile.mfaCodeOrRecoveryPlaceholder"}}" autofocus>
+        <span class="hint">{{t "auth.mfaCodeHint"}}</span>
       </label>
       {{#if attemptsLeft}}
-        <p class="hint">Intentos restantes: {{attemptsLeft}}</p>
+        <p class="hint">{{t "auth.mfa.attempts"}}: {{attemptsLeft}}</p>
       {{/if}}
-      <button type="submit">{{> icon name="login"}}Verificar</button>
+      <button type="submit">{{> icon name="login"}}{{t "auth.mfaVerify"}}</button>
     </form>
-    <p class="login-foot"><a href="/login">Volver a iniciar sesión</a></p>
+    <p class="login-foot"><a href="/login">{{t "auth.backToLogin"}}</a></p>
   </section>
 </div>

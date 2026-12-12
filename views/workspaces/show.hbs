@@ -1,5 +1,5 @@
 <ul class="breadcrumb">
-  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li><a href="/workspaces">{{t "workspaces.title"}}</a></li>
   <li class="sep">/</li>
   <li aria-current="page">{{workspace.slug}}</li>
 </ul>
@@ -7,20 +7,20 @@
 <div class="page-header">
   <div>
     <h1>{{workspace.name}}</h1>
-    <p class="subtitle">{{#if workspace.description}}{{workspace.description}}{{else}}Sin descripción.{{/if}}</p>
+    <p class="subtitle">{{#if workspace.description}}{{workspace.description}}{{else}}{{t "common.noDescription"}}{{/if}}</p>
   </div>
   <div class="page-actions">
     {{#if isAdmin}}
-      <a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}Nuevo proyecto</a>
-      <a class="button secondary" href="/workspaces/{{workspace.id}}/edit">{{> icon name="edit"}}Editar espacio</a>
+      <a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a>
+      <a class="button secondary" href="/workspaces/{{workspace.id}}/edit">{{> icon name="edit"}}{{t "workspaces.edit"}}</a>
     {{/if}}
-    <a class="button secondary" href="/workspaces">{{> icon name="arrow-left"}}Volver</a>
+    <a class="button secondary" href="/workspaces">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
   </div>
 </div>
 
 <div class="section-heading">
-  <h2>Proyectos</h2>
-  <span class="badge">{{workspace.projects.length}} proyectos</span>
+  <h2>{{t "projects.title"}}</h2>
+  <span class="badge">{{workspace.projects.length}} {{t "common.projectsLower"}}</span>
 </div>
 
 {{#if workspace.projects.length}}
@@ -30,19 +30,19 @@
         <header class="project-card-head">
           <h2><a href="/projects/{{id}}">{{name}}</a></h2>
           <code class="slug">{{slug}}</code>
-          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}Quitar de favoritos{{else}}Marcar como favorito{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
+          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}{{t "favorites.remove"}}{{else}}{{t "favorites.add"}}{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
         </header>
-        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">{{t "common.noDescription"}}</span>{{/if}}</p>
         <div class="env-chips">
           {{#each environments}}
-            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} variables">
+            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} {{t "common.variablesLower"}}">
               <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
             </span>
           {{/each}}
         </div>
         <footer class="project-card-foot">
-          <span>{{> icon name="database" class="icon-sm"}} {{environments.length}} ambientes</span>
-          <a class="button secondary btn-sm" href="/projects/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+          <span>{{> icon name="database" class="icon-sm"}} {{environments.length}} {{t "common.environmentsLower"}}</span>
+          <a class="button secondary btn-sm" href="/projects/{{id}}">{{t "common.open"}} {{> icon name="arrow-right" class="icon-sm"}}</a>
         </footer>
       </article>
     {{/each}}
@@ -50,10 +50,10 @@
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="folder"}}</span>
-    <h3>Este espacio aún no tiene proyectos</h3>
-    <p>Crea un proyecto y sus ambientes develop, staging y production se generarán automáticamente.</p>
+    <h3>{{t "workspaces.noProjectsYet"}}</h3>
+    <p>{{t "workspaces.noProjectsHint"}}</p>
     {{#if isAdmin}}
-      <div class="actions"><a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}Crear proyecto</a></div>
+      <div class="actions"><a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a></div>
     {{/if}}
   </div>
 {{/if}}
@@ -63,19 +63,13 @@
     <div class="danger-zone-head">
       <span class="danger-zone-icon">{{> icon name="alert"}}</span>
       <div>
-        <h2>Eliminar espacio de trabajo</h2>
-        <p>
-          Se eliminarán permanentemente <strong>{{stats.projectCount}} {{#if (eq stats.projectCount 1)}}proyecto{{else}}proyectos{{/if}}</strong>,
-          <strong>{{stats.environmentCount}} {{#if (eq stats.environmentCount 1)}}ambiente{{else}}ambientes{{/if}}</strong> y
-          <strong>{{stats.variableCount}} {{#if (eq stats.variableCount 1)}}variable{{else}}variables{{/if}}</strong>,
-          junto con su historial, microservicios, etiquetas, miembros y solicitudes de cambio.
-          Esta acción no se puede deshacer.
-        </p>
+        <h2>{{t "workspaces.delete"}}</h2>
+        <p>{{t "workspaces.deleteCascadeWarning" projects=stats.projectCount environments=stats.environmentCount variables=stats.variableCount}}</p>
       </div>
     </div>
-    <form method="post" action="/workspaces/{{workspace.id}}/delete" data-confirm="¿Eliminar el espacio {{workspace.name}} y TODOS sus proyectos? Se perderán {{stats.projectCount}} proyectos, {{stats.environmentCount}} ambientes y {{stats.variableCount}} variables, junto con su historial. Esta acción no se puede deshacer.">
+    <form method="post" action="/workspaces/{{workspace.id}}/delete" data-confirm="{{t "workspaces.deleteConfirmStrict" name=workspace.name projects=stats.projectCount environments=stats.environmentCount variables=stats.variableCount}}">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <button class="danger" type="submit">{{> icon name="trash"}}Eliminar espacio definitivamente</button>
+      <button class="danger" type="submit">{{> icon name="trash"}}{{t "workspaces.deletePermanent"}}</button>
     </form>
   </section>
 {{/if}}

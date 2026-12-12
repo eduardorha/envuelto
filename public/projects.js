@@ -7,6 +7,11 @@
   var count = document.getElementById('project-count');
   var empty = document.getElementById('project-empty');
 
+  function translate(name, fallback) {
+    var value = document.documentElement.getAttribute('data-i18n-' + name);
+    return value || fallback;
+  }
+
   function apply() {
     var needle = input.value.trim().toLowerCase();
     var visible = 0;
@@ -18,7 +23,7 @@
       if (match) visible += 1;
     });
 
-    if (count) count.textContent = visible + (visible === 1 ? ' proyecto' : ' proyectos');
+    if (count) count.textContent = visible + ' ' + (visible === 1 ? translate('project-one', 'project') : translate('project-many', 'projects'));
     if (empty) empty.classList.toggle('is-hidden', visible !== 0);
   }
 

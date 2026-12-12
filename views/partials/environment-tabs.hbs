@@ -1,9 +1,9 @@
 {{#if environments.length}}
-  <nav class="env-tabs" aria-label="Ambientes del proyecto">
+  <nav class="env-tabs" aria-label="{{t "environments.tabsLabel"}}">
     <div class="env-tabs-track">
       {{#if (eq @root.section "microservices")}}
         <a class="env-tab{{#unless @root.activeEnvironmentId}} is-active{{/unless}}" href="/projects/{{@root.projectId}}/microservices">
-          <span class="env-tab-label">Todos</span>
+          <span class="env-tab-label">{{t "common.all"}}</span>
         </a>
       {{/if}}
       {{#each environments}}
@@ -29,7 +29,7 @@
       {{/each}}
       {{#if @root.canManageEnvironments}}
         <a class="env-tab env-tab-add" href="/projects/{{@root.projectId}}/environments/new">
-          {{> icon name="plus" class="icon-sm"}}<span>Nuevo</span>
+          {{> icon name="plus" class="icon-sm"}}<span>{{t "common.new"}}</span>
         </a>
       {{/if}}
     </div>

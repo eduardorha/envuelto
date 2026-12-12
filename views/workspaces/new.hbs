@@ -1,13 +1,13 @@
 <ul class="breadcrumb">
-  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li><a href="/workspaces">{{t "workspaces.title"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Nuevo espacio</li>
+  <li aria-current="page">{{t "workspaces.newBreadcrumb"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Nuevo espacio de trabajo</h1>
-    <p class="subtitle">Un espacio agrupa proyectos. Por ejemplo: “Personal” con ENVuelto, POSole y Sica.</p>
+    <h1>{{t "workspaces.create"}}</h1>
+    <p class="subtitle">{{t "workspaces.newSubtitle"}}</p>
   </div>
 </div>
 
@@ -15,20 +15,20 @@
   <form method="post" action="/workspaces">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
-      <label>Nombre
+      <label>{{t "common.name"}}
         <input name="name" required maxlength="100" placeholder="Personal" data-slug-source>
       </label>
-      <label>Slug
+      <label>{{t "common.slug"}}
         <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="personal" data-slug-target>
-        <span class="hint">Se genera desde el nombre. Solo minúsculas, números y guiones.</span>
+        <span class="hint">{{t "common.slugHint"}}</span>
       </label>
     </div>
-    <label>Descripción
-      <textarea name="description" maxlength="500" rows="4" placeholder="Qué agrupa este espacio y quién lo usa…"></textarea>
+    <label>{{t "common.description"}}
+      <textarea name="description" maxlength="500" rows="4" placeholder="{{t "workspaces.descriptionPlaceholder"}}"></textarea>
     </label>
     <div class="form-actions">
-      <button type="submit">{{> icon name="plus"}}Crear espacio</button>
-      <a class="button secondary" href="/workspaces">Cancelar</a>
+      <button type="submit">{{> icon name="plus"}}{{t "workspaces.create"}}</button>
+      <a class="button secondary" href="/workspaces">{{t "profile.cancel"}}</a>
     </div>
   </form>
 </div>

@@ -1,18 +1,18 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
   <li><a href="/projects/{{project.id}}">{{project.name}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Microservicios</li>
+  <li aria-current="page">{{t "microservices.title"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Microservicios</h1>
-    <p class="subtitle">{{project.name}} · URLs y puertos operativos por ambiente.</p>
+    <h1>{{t "microservices.title"}}</h1>
+    <p class="subtitle">{{project.name}} · {{t "microservices.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button" href="/projects/{{project.id}}/microservices/new">{{> icon name="plus"}}Nuevo microservicio</a>
+    <a class="button" href="/projects/{{project.id}}/microservices/new">{{> icon name="plus"}}{{t "microservices.create"}}</a>
   </div>
 </div>
 
@@ -21,7 +21,7 @@
 {{#if microservices.length}}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Nombre</th><th>Ambiente</th><th>URL base</th><th>Puerto</th><th>Estado</th><th class="cell-actions">Acciones</th></tr></thead>
+      <thead><tr><th>{{t "common.name"}}</th><th>{{t "bulk.environmentLabel"}}</th><th>{{t "microservices.baseUrl"}}</th><th>{{t "microservices.port"}}</th><th>{{t "profile.status"}}</th><th class="cell-actions">{{t "common.actions"}}</th></tr></thead>
       <tbody>
         {{#each microservices}}
           <tr>
@@ -29,9 +29,9 @@
             <td><span class="badge">{{environment.label}}</span></td>
             <td>{{baseUrl}}</td>
             <td><code>{{port}}</code></td>
-            <td>{{#if isActive}}<span class="badge badge-ok">Activo</span>{{else}}<span class="badge badge-unchanged">Inactivo</span>{{/if}}</td>
+            <td>{{#if isActive}}<span class="badge badge-ok">{{t "profile.active"}}</span>{{else}}<span class="badge badge-unchanged">{{t "profile.inactive"}}</span>{{/if}}</td>
             <td class="cell-actions">
-              <a class="button secondary btn-sm" href="/projects/{{../project.id}}/microservices/{{id}}">{{> icon name="eye" class="icon-sm"}}Detalle</a>
+              <a class="button secondary btn-sm" href="/projects/{{../project.id}}/microservices/{{id}}">{{> icon name="eye" class="icon-sm"}}{{t "bulk.detail"}}</a>
             </td>
           </tr>
         {{/each}}
@@ -41,10 +41,10 @@
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="box"}}</span>
-    <h3>Sin microservicios</h3>
-    <p>{{#if selectedEnvironment}}No hay microservicios en este ambiente.{{else}}No hay microservicios todavía.{{/if}}</p>
+    <h3>{{t "microservices.emptyTitle"}}</h3>
+    <p>{{#if selectedEnvironment}}{{t "microservices.emptyForEnv"}}{{else}}{{t "microservices.emptyAll"}}{{/if}}</p>
     <div class="actions">
-      <a class="button" href="/projects/{{project.id}}/microservices/new">{{> icon name="plus"}}Nuevo microservicio</a>
+      <a class="button" href="/projects/{{project.id}}/microservices/new">{{> icon name="plus"}}{{t "microservices.create"}}</a>
     </div>
   </div>
 {{/if}}

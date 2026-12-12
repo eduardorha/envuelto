@@ -1,19 +1,16 @@
 <div class="page-header">
   <div>
-    <h1>Integraciones</h1>
-    <p class="subtitle">Configura destinos de entrega y canales de notificación. Puedes tener varias instancias del mismo tipo.</p>
+    <h1>{{t "integrations.title"}}</h1>
+    <p class="subtitle">{{t "integrations.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}Nueva integración</a>
+    <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}{{t "integrations.create"}}</a>
   </div>
 </div>
 
 <div class="notice">
   {{> icon name="info"}}
-  <span>
-    S3, Google Drive y SMTP entregan archivos <code>.env</code>.
-    Webhook, Slack y Teams envían notificaciones de eventos como solicitudes de cambio y versiones.
-  </span>
+  <span>{{t "integrations.infoNotice"}}</span>
 </div>
 
 {{#if integrations.length}}
@@ -26,9 +23,9 @@
             <p class="muted">{{name}}</p>
           </div>
           {{#if isActive}}
-            <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activa</span>
+            <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}{{t "profile.active"}}</span>
           {{else}}
-            <span class="badge badge-missing">Inactiva</span>
+            <span class="badge badge-missing">{{t "profile.inactive"}}</span>
           {{/if}}
         </div>
 
@@ -37,26 +34,26 @@
         {{/if}}
 
         <dl class="meta-list">
-          <dt>Tipo</dt>
+          <dt>{{t "versions.typeCol"}}</dt>
           <dd><code>{{type}}</code></dd>
-          <dt>Destinos</dt>
+          <dt>{{t "integrations.targets"}}</dt>
           <dd>{{_count.targets}}</dd>
-          <dt>Creada</dt>
+          <dt>{{t "variables.createdAt"}}</dt>
           <dd>{{datetime createdAt}}</dd>
         </dl>
 
         <div class="actions">
-          <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar</a>
+          <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}{{t "common.edit"}}</a>
           {{#if supportsTargets}}
-            <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/targets">{{> icon name="layers" class="icon-sm"}}Destinos</a>
+            <a class="button secondary btn-sm" href="/admin/integrations/{{id}}/targets">{{> icon name="layers" class="icon-sm"}}{{t "integrations.targets"}}</a>
           {{/if}}
           <form class="inline-form" method="post" action="/admin/integrations/{{id}}/test">
             <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-            <button class="secondary btn-sm" type="submit">{{> icon name="activity" class="icon-sm"}}Probar</button>
+            <button class="secondary btn-sm" type="submit">{{> icon name="activity" class="icon-sm"}}{{t "integrations.test"}}</button>
           </form>
-          <form class="inline-form" method="post" action="/admin/integrations/{{id}}/delete" data-confirm="¿Eliminar la integración {{name}}? Sus destinos e historial de ejecuciones también se eliminarán.">
+          <form class="inline-form" method="post" action="/admin/integrations/{{id}}/delete" data-confirm="{{t "integrations.deleteConfirm" name=name}}">
             <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-            <button class="danger-soft btn-sm" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+            <button class="danger-soft btn-sm" type="submit">{{> icon name="trash" class="icon-sm"}}{{t "common.delete"}}</button>
           </form>
         </div>
       </article>
@@ -65,10 +62,10 @@
 {{else}}
   <div class="panel empty-state mt-1">
     <span class="empty-icon">{{> icon name="plug"}}</span>
-    <h3>Sin integraciones</h3>
-    <p>Crea tu primera integración para entregar archivos .env o enviar notificaciones.</p>
+    <h3>{{t "integrations.emptyTitle"}}</h3>
+    <p>{{t "integrations.emptySubtitle"}}</p>
     <div class="actions">
-      <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}Nueva integración</a>
+      <a class="button" href="/admin/integrations/new">{{> icon name="plus"}}{{t "integrations.create"}}</a>
     </div>
   </div>
 {{/if}}

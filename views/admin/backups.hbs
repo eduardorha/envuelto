@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
-    <h1>Respaldos</h1>
-    <p class="subtitle">Descarga una copia cifrada del sistema o restaura una copia anterior reemplazando todos los datos actuales.</p>
+    <h1>{{t "backups.title"}}</h1>
+    <p class="subtitle">{{t "backups.pageSubtitle"}}</p>
   </div>
 </div>
 
@@ -11,17 +11,14 @@
 
 <div class="notice">
   {{> icon name="shield"}}
-  <span>
-    El respaldo contiene todos los espacios, proyectos, usuarios, variables cifradas, historial, auditoría e integraciones.
-    Se cifra con una contraseña independiente y conserva la <code>MASTER_ENCRYPTION_KEY</code>: sin ambas no se pueden recuperar los secretos.
-  </span>
+  <span>{{t "backups.masterKeyNotice"}}</span>
 </div>
 
 <section class="panel mt-1" aria-labelledby="backup-download-title">
   <div class="panel-header">
     <div>
-      <h2 id="backup-download-title">{{> icon name="database"}} Descargar respaldo cifrado</h2>
-      <p>Genera una copia consistente de la base SQLite y la cifra con AES-256-GCM antes de descargarla.</p>
+      <h2 id="backup-download-title">{{> icon name="database"}} {{t "backups.downloadHeading"}}</h2>
+      <p>{{t "backups.downloadSubtitle"}}</p>
     </div>
   </div>
 
@@ -37,26 +34,26 @@
   <form class="mt-1" method="post" action="/admin/backups/download">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
-      <label>Contraseña actual
-        <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="Tu contraseña de ENVuelto">
-        <span class="hint">Se verifica antes de exportar. No se guarda.</span>
+      <label>{{t "profile.currentPassword"}}
+        <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
+        <span class="hint">{{t "backups.currentPasswordHint"}}</span>
       </label>
       {{#if user.mfaEnabled}}
-        <label>Código MFA
+        <label>{{t "profile.mfaCode"}}
           <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
-          <span class="hint">Requerido porque MFA está activo.</span>
+          <span class="hint">{{t "backups.mfaRequiredHint"}}</span>
         </label>
       {{/if}}
-      <label>Contraseña del respaldo
-        <input type="password" name="passphrase" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Mínimo 12 caracteres">
-        <span class="hint">Cifra el archivo. Guárdala por separado: no se puede recuperar.</span>
+      <label>{{t "backups.password"}}
+        <input type="password" name="passphrase" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="{{t "backups.min12"}}">
+        <span class="hint">{{t "backups.passphraseHint"}}</span>
       </label>
-      <label>Repetir contraseña del respaldo
-        <input type="password" name="passphraseConfirm" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="Repite la contraseña">
+      <label>{{t "backups.passwordConfirm"}}
+        <input type="password" name="passphraseConfirm" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="{{t "backups.repeatPassword"}}">
       </label>
     </div>
     <div class="form-actions">
-      <button type="submit">{{> icon name="download"}}Descargar respaldo cifrado</button>
+      <button type="submit">{{> icon name="download"}}{{t "backups.downloadHeading"}}</button>
     </div>
   </form>
 </section>
@@ -64,33 +61,30 @@
 <section class="panel mt-1" aria-labelledby="backup-import-title">
   <div class="panel-header">
     <div>
-      <h2 id="backup-import-title">{{> icon name="restore"}} Importar respaldo</h2>
-      <p>Primero se analiza el archivo. Nada se modifica hasta que confirmes la importación.</p>
+      <h2 id="backup-import-title">{{> icon name="restore"}} {{t "backups.importHeading"}}</h2>
+      <p>{{t "backups.importSubtitle"}}</p>
     </div>
   </div>
 
   <div class="warning">
     {{> icon name="alert"}}
-    <span>
-      La importación reemplaza <strong>todo</strong> el sistema, incluidos usuarios, contraseñas e integraciones.
-      Todos los usuarios actuales serán desconectados. Usa un archivo generado por esta misma versión de ENVuelto.
-    </span>
+    <span>{{t "backups.importWarning"}}</span>
   </div>
 
   <form class="mt-1" method="post" enctype="multipart/form-data" action="/admin/backups/inspect">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
-      <label>Archivo de respaldo
+      <label>{{t "backups.selectBackup"}}
         <input type="file" name="file" accept=".envuelto-backup,.db,application/vnd.envuelto.backup,application/vnd.sqlite3,application/octet-stream" required>
-        <span class="hint">Tamaño máximo: {{maxSizeMb}} MB. Se validará la integridad, el esquema, los administradores y la clave de cifrado.</span>
+        <span class="hint">{{t "backups.fileMaxSizeHint" size=maxSizeMb}}</span>
       </label>
-      <label>Contraseña del respaldo
-        <input type="password" name="passphrase" maxlength="256" autocomplete="off" placeholder="Solo si el respaldo está cifrado">
-        <span class="hint">Necesaria para los respaldos <code>.envuelto-backup</code>. Los <code>.db</code> antiguos no están cifrados.</span>
+      <label>{{t "backups.password"}}
+        <input type="password" name="passphrase" maxlength="256" autocomplete="off" placeholder="{{t "backups.passphraseOptionalPlaceholder"}}">
+        <span class="hint">{{t "backups.passphraseExtensionHint"}}</span>
       </label>
     </div>
     <div class="form-actions">
-      <button type="submit">{{> icon name="upload"}}Analizar respaldo</button>
+      <button type="submit">{{> icon name="upload"}}{{t "backups.analyzeButton"}}</button>
     </div>
   </form>
 </section>

@@ -1,0 +1,46 @@
+<div class="auth-layout">
+  <section class="auth-hero">
+    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} {{t "auth.secureAccess"}}</span>
+    <h1>{{t "invitation.heroTitle"}}</h1>
+    <p>{{t "invitation.heroSubtitle"}}</p>
+  </section>
+
+  <section class="login card" aria-labelledby="invitation-title">
+    <h1 id="invitation-title">{{t "invitation.title"}}</h1>
+
+    {{#if invalidToken}}
+      <div class="error" role="alert">{{> icon name="alert"}}<span>{{t "invitation.invalidOrExpired"}}</span></div>
+      <div class="form-actions mt-1">
+        <a class="button secondary" href="/login">{{t "auth.loginButton"}}</a>
+      </div>
+    {{else}}
+      <p class="muted">{{t "invitation.subtitle" email=invitation.email}}</p>
+
+      {{#if error}}
+        <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+      {{/if}}
+
+      <form method="post" action="/signup-invitation">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <input type="hidden" name="token" value="{{token}}">
+
+        <label>{{t "auth.email"}}
+          <input type="email" value="{{invitation.email}}" disabled>
+        </label>
+
+        <label>{{t "profile.newPassword"}}
+          <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="{{t "profile.minimum8"}}">
+        </label>
+
+        <label>{{t "profile.confirmPassword"}}
+          <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="{{t "profile.confirmPasswordPlaceholder"}}">
+        </label>
+
+        <div class="form-actions">
+          <button type="submit">{{t "invitation.activateButton"}}</button>
+          <a class="button secondary" href="/login">{{t "profile.cancel"}}</a>
+        </div>
+      </form>
+    {{/if}}
+  </section>
+</div>

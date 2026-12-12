@@ -1,0 +1,129 @@
+<ul class="breadcrumb">
+  <li><a href="/admin/users">{{t "admin.users"}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{targetUser.email}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{targetUser.email}}</h1>
+    <p class="subtitle">
+      {{#if targetUser.firstName}}{{targetUser.firstName}} {{targetUser.lastName}} · {{/if}}
+      {{role targetUser.role}}
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/admin/users">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
+  </div>
+</div>
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+<div class="profile-grid">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>{{t "profile.account"}}</h2>
+        <p>{{t "admin.userDetailsSubtitle"}}</p>
+      </div>
+      {{#if targetUser.isActive}}
+        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}{{t "profile.active"}}</span>
+      {{else}}
+        <span class="badge badge-missing">{{t "profile.inactive"}}</span>
+      {{/if}}
+    </div>
+
+    <dl class="meta-list">
+      <dt>{{t "admin.userEmail"}}</dt>
+      <dd>{{targetUser.email}}</dd>
+      <dt>{{t "admin.userRole"}}</dt>
+      <dd><span class="badge">{{role targetUser.role}}</span></dd>
+      <dt>{{t "profile.language"}}</dt>
+      <dd>{{targetUser.languagePreference}}</dd>
+      <dt>{{t "admin.userMfa"}}</dt>
+      <dd>{{#if targetUser.mfaEnabled}}{{t "common.enabled"}}{{else}}{{t "common.disabled"}}{{/if}}</dd>
+      <dt>{{t "profile.created"}}</dt>
+      <dd>{{datetime targetUser.createdAt}}</dd>
+      {{#if targetUser.invitationPending}}
+        <dt>{{t "admin.invitationStatus"}}</dt>
+        <dd><span class="badge">{{t "admin.invitationPending"}}</span></dd>
+      {{/if}}
+    </dl>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>{{t "admin.userPermissionsAndStatus"}}</h2>
+        <p>{{t "admin.userActionsSubtitle"}}</p>
+      </div>
+    </div>
+
+    <form method="post" action="/admin/users/{{targetUser.id}}/role">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>{{t "admin.userRole"}}
+        <select name="role">
+          {{#each roles}}
+            <option value="{{this}}" {{#if (eq this @root.targetUser.role)}}selected{{/if}}>{{role this}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <div class="form-actions">
+        <button type="submit">{{t "admin.updateRole"}}</button>
+      </div>
+    </form>
+
+    <hr class="mt-1 mb-1">
+
+    <div class="actions">
+      <form method="post" action="/admin/users/{{targetUser.id}}/resend-invitation">
+        <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+        <button class="secondary" type="submit">{{> icon name="mail"}}{{t "admin.generateInvitationLink"}}</button>
+      </form>
+
+      {{#unless isSelf}}
+        <form method="post" action="/admin/users/{{targetUser.id}}/toggle-active">
+          <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+          <button class="{{#if targetUser.isActive}}danger-soft{{else}}secondary{{/if}}" type="submit">
+            {{#if targetUser.isActive}}{{t "admin.deactivateUser"}}{{else}}{{t "admin.activateUser"}}{{/if}}
+          </button>
+        </form>
+      {{/unless}}
+    </div>
+  </section>
+</div>
+
+<section class="panel mt-1">
+  <div class="panel-header">
+    <div>
+      <h2>{{t "projects.title"}}</h2>
+      <p>{{t "admin.userProjectsSubtitle"}}</p>
+    </div>
+  </div>
+  {{#if targetUser.projectMemberships.length}}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{t "projects.title"}}</th>
+            <th>{{t "projects.slug"}}</th>
+            <th>{{t "admin.userRole"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each targetUser.projectMemberships}}
+            <tr>
+              <td><a href="/projects/{{project.id}}">{{project.name}}</a></td>
+              <td><code>{{project.slug}}</code></td>
+              <td><span class="badge">{{role this.role}}</span></td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="muted">{{t "admin.noProjectMemberships"}}</p>
+  {{/if}}
+</section>

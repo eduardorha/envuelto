@@ -1,48 +1,48 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{t "variables.title"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Previsualización</li>
+  <li aria-current="page">{{t "bulk.previewBreadcrumb"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Previsualización de operación masiva</h1>
-    <p class="subtitle">Operación: <strong>{{preview.operation}}</strong> · Ambiente: {{preview.environment.label}}{{#if preview.target}} {{> icon name="arrow-right" class="icon-sm"}} {{preview.target.label}}{{/if}}</p>
+    <h1>{{t "bulk.previewTitle"}}</h1>
+    <p class="subtitle">{{t "bulk.operationLabel"}}: <strong>{{preview.operation}}</strong> · {{t "bulk.environmentLabel"}}: {{preview.environment.label}}{{#if preview.target}} {{> icon name="arrow-right" class="icon-sm"}} {{preview.target.label}}{{/if}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}Volver a variables</a>
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}{{t "bulk.backToVariables"}}</a>
   </div>
 </div>
 
 <div class="panel">
   <div class="pills">
-    <span class="badge">{{preview.summary.selected}} seleccionadas</span>
-    <span class="badge badge-new">{{preview.summary.applicable}} se aplicarán</span>
-    <span class="badge badge-unchanged">{{preview.summary.skipped}} omitidas</span>
-    {{#if preview.summary.conflicts}}<span class="badge badge-missing">{{preview.summary.conflicts}} conflictos</span>{{/if}}
-    {{#if preview.summary.catalogOverrides}}<span class="badge badge-precedence">{{preview.summary.catalogOverrides}} con valor de catálogo</span>{{/if}}
-    {{#if preview.summary.warnings}}<span class="badge badge-new">{{preview.summary.warnings}} advertencia(s)</span>{{/if}}
+    <span class="badge">{{preview.summary.selected}} {{t "bulk.selected"}}</span>
+    <span class="badge badge-new">{{preview.summary.applicable}} {{t "bulk.willApply"}}</span>
+    <span class="badge badge-unchanged">{{preview.summary.skipped}} {{t "bulk.skipped"}}</span>
+    {{#if preview.summary.conflicts}}<span class="badge badge-missing">{{preview.summary.conflicts}} {{t "bulk.conflicts"}}</span>{{/if}}
+    {{#if preview.summary.catalogOverrides}}<span class="badge badge-precedence">{{preview.summary.catalogOverrides}} {{t "bulk.catalogOverrides"}}</span>{{/if}}
+    {{#if preview.summary.warnings}}<span class="badge badge-new">{{preview.summary.warnings}} {{t "bulk.warningsCount"}}</span>{{/if}}
   </div>
-  <p class="muted mt-065">Los valores nunca se muestran. Las advertencias no bloquean la operación.</p>
+  <p class="muted mt-065">{{t "bulk.noValuesShown"}}</p>
 </div>
 
 <div class="panel flush mt-1">
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Clave</th><th>Acción</th><th>Estado</th><th>Detalle</th><th>Advertencias</th></tr></thead>
+      <thead><tr><th>{{t "variables.key"}}</th><th>{{t "audit.action"}}</th><th>{{t "profile.status"}}</th><th>{{t "bulk.detail"}}</th><th>{{t "bulk.warnings"}}</th></tr></thead>
       <tbody>
         {{#each preview.rows}}
           <tr class="{{#if warnings.length}}row-warning{{/if}}">
             <td class="cell-key"><code>{{key}}</code></td>
             <td>{{action}}</td>
             <td>
-              {{#if (eq status "APPLY")}}<span class="badge badge-new">APLICAR</span>
-              {{else if (eq status "CONFLICT")}}<span class="badge badge-missing">CONFLICTO</span>
-              {{else}}<span class="badge badge-unchanged">OMITIR</span>{{/if}}
+              {{#if (eq status "APPLY")}}<span class="badge badge-new">{{t "bulk.statusApply"}}</span>
+              {{else if (eq status "CONFLICT")}}<span class="badge badge-missing">{{t "bulk.statusConflict"}}</span>
+              {{else}}<span class="badge badge-unchanged">{{t "bulk.statusSkip"}}</span>{{/if}}
             </td>
-            <td>{{detail}}</td>
+            <td>{{#if detailKey}}{{t detailKey tag=detailParams.tag}}{{else}}{{detail}}{{/if}}</td>
             <td>{{#each warnings}}<div class="muted"><code>{{code}}</code> {{message}}</div>{{/each}}</td>
           </tr>
         {{/each}}
@@ -61,16 +61,16 @@
     {{#if preview.input.confirmation}}<input type="hidden" name="confirmation" value="{{preview.input.confirmation}}">{{/if}}
     {{#if preview.input.targetEnvironment}}<input type="hidden" name="targetEnvironment" value="{{preview.input.targetEnvironment}}">{{/if}}
     <div class="actions mt-1">
-      <button type="submit">{{> icon name="check"}}Aplicar operación ({{preview.summary.applicable}} cambios)</button>
-      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Cancelar</a>
+      <button type="submit">{{> icon name="check"}}{{t "bulk.applyButton" count=preview.summary.applicable}}</button>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{t "profile.cancel"}}</a>
     </div>
   </form>
 {{else}}
   <div class="warning mt-1">
     {{> icon name="alert"}}
-    <span>No hay cambios aplicables. Corrige la selección o los parámetros.</span>
+    <span>{{t "bulk.noApplicable"}}</span>
   </div>
   <div class="actions mt-1">
-    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}Volver</a>
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
   </div>
 {{/if}}

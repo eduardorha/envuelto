@@ -1,15 +1,15 @@
 <ul class="breadcrumb">
-  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li><a href="/workspaces">{{t "workspaces.title"}}</a></li>
   <li class="sep">/</li>
   <li><a href="/workspaces/{{workspace.id}}">{{workspace.slug}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Editar</li>
+  <li aria-current="page">{{t "common.edit"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Editar espacio de trabajo</h1>
-    <p class="subtitle">Cambia el nombre, el slug o la descripción del espacio.</p>
+    <h1>{{t "workspaces.edit"}}</h1>
+    <p class="subtitle">{{t "workspaces.editSubtitle"}}</p>
   </div>
 </div>
 
@@ -17,19 +17,19 @@
   <form method="post" action="/workspaces/{{workspace.id}}">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
-      <label>Nombre
+      <label>{{t "common.name"}}
         <input name="name" required maxlength="100" value="{{workspace.name}}">
       </label>
-      <label>Slug
+      <label>{{t "common.slug"}}
         <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{workspace.slug}}">
       </label>
     </div>
-    <label>Descripción
+    <label>{{t "common.description"}}
       <textarea name="description" maxlength="500" rows="4">{{workspace.description}}</textarea>
     </label>
     <div class="form-actions">
-      <button type="submit">{{> icon name="check"}}Guardar cambios</button>
-      <a class="button secondary" href="/workspaces/{{workspace.id}}">Cancelar</a>
+      <button type="submit">{{> icon name="check"}}{{t "common.saveChanges"}}</button>
+      <a class="button secondary" href="/workspaces/{{workspace.id}}">{{t "profile.cancel"}}</a>
     </div>
   </form>
 </div>

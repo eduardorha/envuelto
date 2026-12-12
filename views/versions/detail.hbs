@@ -1,22 +1,22 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li><a href="/projects/{{projectId}}">{{t "projects.single"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{t "variables.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/versions">Historial</a></li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/versions">{{t "versions.nav"}}</a></li>
   <li class="sep">/</li>
   <li aria-current="page">v{{version.versionNumber}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Versión v{{version.versionNumber}}</h1>
-    <p class="subtitle">{{version.items.length}} claves en el snapshot.</p>
+    <h1>{{t "versions.versionCol"}} v{{version.versionNumber}}</h1>
+    <p class="subtitle">{{t "versions.snapshotCount" count=version.items.length}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/versions">{{> icon name="arrow-left"}}Volver al historial</a>
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/versions">{{> icon name="arrow-left"}}{{t "versions.backToHistory"}}</a>
   </div>
 </div>
 
@@ -25,24 +25,24 @@
 <div class="grid-2">
   <div class="panel">
     <div class="panel-header">
-      <h2>Metadatos</h2>
+      <h2>{{t "versions.metadata"}}</h2>
       <span class="badge">{{version.changeType}}</span>
     </div>
     <dl class="meta-list">
-      <dt>Creada por</dt><dd>{{version.createdBy.email}}</dd>
-      <dt>Fecha</dt><dd>{{datetime version.createdAt}}</dd>
-      {{#if version.comment}}<dt>Comentario</dt><dd>{{version.comment}}</dd>{{/if}}
+      <dt>{{t "versions.createdBy"}}</dt><dd>{{version.createdBy.email}}</dd>
+      <dt>{{t "audit.date"}}</dt><dd>{{datetime version.createdAt}}</dd>
+      {{#if version.comment}}<dt>{{t "versions.comment"}}</dt><dd>{{version.comment}}</dd>{{/if}}
     </dl>
     <hr class="divider">
-    <form method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/versions/{{version.id}}/restore" data-confirm="¿Restaurar la versión v{{version.versionNumber}}? Se creará una nueva versión con el estado actual.">
+    <form method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/versions/{{version.id}}/restore" data-confirm="{{t "versions.restoreConfirm" version=version.versionNumber}}">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <button type="submit" class="secondary">{{> icon name="restore"}}Restaurar esta versión</button>
+      <button type="submit" class="secondary">{{> icon name="restore"}}{{t "versions.restoreButton"}}</button>
     </form>
   </div>
 
   <div class="panel">
     <div class="panel-header">
-      <h2>Claves del snapshot</h2>
+      <h2>{{t "versions.snapshotKeys"}}</h2>
       <span class="badge">{{version.items.length}}</span>
     </div>
     <ul class="version-list">

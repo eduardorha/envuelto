@@ -1,17 +1,17 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
   <li><a href="/projects/{{projectId}}">{{submission.environment.project.name}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables · {{submission.environment.label}}</a></li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{t "variables.title"}} · {{submission.environment.label}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">{{title}}</li>
+  <li aria-current="page">{{t "envFile.previewTitle"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>{{title}}</h1>
-    <p class="subtitle">Archivo <strong>{{submission.originalFilename}}</strong> · {{submission.environment.project.name}} · ambiente <strong>{{submission.environment.label}}</strong></p>
+    <h1>{{t "envFile.previewTitle"}}</h1>
+    <p class="subtitle">{{t "envFile.fileWord"}} <strong>{{submission.originalFilename}}</strong> · {{submission.environment.project.name}} · {{t "variables.envSubtitle"}} <strong>{{submission.environment.label}}</strong></p>
   </div>
   <div class="page-actions">
     <span class="badge {{#if (eq submission.status "PENDING")}}badge-new{{else}}badge-ok{{/if}}">{{submission.status}}</span>
@@ -19,22 +19,22 @@
 </div>
 
 <div class="panel">
-  <p class="muted">Los valores no se muestran. Solo se informa la categoría de cada clave. Las claves con valor canónico configurado se aplican con el valor del catálogo (<code>CATALOG_PRECEDENCE</code>). Las variables existentes ausentes del archivo se pueden eliminar marcando la casilla y escribiendo <code>ELIMINAR</code>.</p>
+  <p class="muted">{{t "envFile.previewIntro"}}</p>
   <div class="pills">
-    <span class="badge badge-new">{{summary.newVariables}} nuevas</span>
-    <span class="badge badge-updated">{{summary.updated}} actualizadas</span>
-    <span class="badge badge-unchanged">{{summary.unchanged}} sin cambios</span>
-    <span class="badge badge-precedence">{{summary.catalogPrecedence}} catálogo prevalece</span>
-    <span class="badge badge-missing">{{summary.missingFromFile}} ausentes del archivo</span>
-    {{#if summary.warnings}}<span class="badge badge-new">{{summary.warnings}} advertencia(s) del catálogo</span>{{/if}}
+    <span class="badge badge-new">{{summary.newVariables}} {{t "envFile.newCount"}}</span>
+    <span class="badge badge-updated">{{summary.updated}} {{t "envFile.updatedCount"}}</span>
+    <span class="badge badge-unchanged">{{summary.unchanged}} {{t "envFile.unchangedCount"}}</span>
+    <span class="badge badge-precedence">{{summary.catalogPrecedence}} {{t "envFile.catalogPrecedence"}}</span>
+    <span class="badge badge-missing">{{summary.missingFromFile}} {{t "envFile.missingFromFile"}}</span>
+    {{#if summary.warnings}}<span class="badge badge-new">{{summary.warnings}} {{t "envFile.catalogWarnings"}}</span>{{/if}}
   </div>
   {{#if missingRequired.length}}
     <div class="warning mt-085">
       {{> icon name="alert"}}
       <div>
-        <strong>Variables obligatorias ausentes en el archivo:</strong>
+        <strong>{{t "envFile.missingRequiredTitle"}}</strong>
         <div class="pills mt-03">{{#each missingRequired}}<code>{{this}}</code>{{/each}}</div>
-        <p>Puedes continuar igualmente; la operación quedará registrada en auditoría.</p>
+        <p>{{t "envFile.missingRequiredHint"}}</p>
       </div>
     </div>
   {{/if}}
@@ -44,18 +44,18 @@
   <input type="hidden" name="csrfToken" value="{{csrfToken}}">
   <div class="table-wrap mt-1">
     <table>
-      <thead><tr><th>Aplicar</th><th>Línea</th><th>Clave</th><th>Categoría</th><th>Advertencias</th></tr></thead>
+      <thead><tr><th>{{t "envFile.applyCol"}}</th><th>{{t "envFile.lineCol"}}</th><th>{{t "variables.key"}}</th><th>{{t "envFile.categoryCol"}}</th><th>{{t "bulk.warnings"}}</th></tr></thead>
       <tbody>
         {{#each entries}}
           <tr class="{{#if warnings.length}}row-warning{{/if}}">
             <td>
               <div class="checkbox-row">
-                {{#if defaultSelected}}<input type="checkbox" name="selectedKeys" value="{{key}}" checked data-tip="Aplicar este cambio" aria-label="Aplicar {{key}}">{{/if}}
-                {{#if deletable}}<input type="checkbox" name="deleteKeys" value="{{key}}" data-tip="Eliminar esta variable" aria-label="Eliminar {{key}}">{{/if}}
+                {{#if defaultSelected}}<input type="checkbox" name="selectedKeys" value="{{key}}" checked data-tip="{{t "envFile.applyChangeTip"}}" aria-label="{{t "envFile.applyKeyAria" key=key}}">{{/if}}
+                {{#if deletable}}<input type="checkbox" name="deleteKeys" value="{{key}}" data-tip="{{t "envFile.deleteVarTip"}}" aria-label="{{t "envFile.deleteKeyAria" key=key}}">{{/if}}
               </div>
             </td>
             <td class="muted">{{#if lineNumber}}{{lineNumber}}{{else}}—{{/if}}</td>
-            <td class="cell-key"><code>{{key}}</code>{{#if isNew}} <span class="badge badge-new">Nueva</span>{{/if}}</td>
+            <td class="cell-key"><code>{{key}}</code>{{#if isNew}} <span class="badge badge-new">{{t "envFile.newBadge"}}</span>{{/if}}</td>
             <td>
               {{#if (eq category "NEW")}}<span class="badge badge-new">NEW</span>
               {{else if (eq category "UPDATED")}}<span class="badge badge-updated">UPDATED</span>
@@ -74,17 +74,17 @@
     {{#if submission.changeRequestId}}
       <div class="warning mt-1">
         {{> icon name="clock"}}
-        <span>Esta importación ya generó una solicitud de aprobación. Revísala en <a href="/projects/{{projectId}}/change-requests/{{submission.changeRequestId}}">solicitudes de cambio</a>.</span>
+        <span>{{t "envFile.alreadyCreatedRequestPrefix"}} <a href="/projects/{{projectId}}/change-requests/{{submission.changeRequestId}}">{{t "envFile.alreadyCreatedRequestLink"}}</a>.</span>
       </div>
     {{else}}
       <div class="panel mt-1">
-        <label>Confirmación de borrado
-          <input name="deleteConfirmation" maxlength="50" placeholder="Escribe ELIMINAR solo si marcaste casillas de borrado">
-          <span class="hint">Obligatorio si seleccionas variables ausentes del archivo para eliminar.</span>
+        <label>{{t "envFile.deleteConfirmationLabel"}}
+          <input name="deleteConfirmation" maxlength="50" placeholder="{{t "envFile.deleteConfirmationPlaceholder"}}">
+          <span class="hint">{{t "envFile.deleteConfirmationHint"}}</span>
         </label>
       </div>
       <div class="actions mt-1">
-        <button type="submit">{{#if requireApproval}}{{> icon name="send"}}Solicitar aprobación{{else}}{{> icon name="check"}}Aplicar cambios seleccionados y crear versión{{/if}}</button>
+        <button type="submit">{{#if requireApproval}}{{> icon name="send"}}{{t "envFile.requestApproval"}}{{else}}{{> icon name="check"}}{{t "envFile.applyChanges"}}{{/if}}</button>
       </div>
     {{/if}}
   {{/if}}
@@ -92,9 +92,9 @@
 
 {{#if (eq submission.status "PENDING")}}
   {{#unless submission.changeRequestId}}
-    <form class="inline-form mt-1" method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/env-imports/{{submission.id}}/reject" data-confirm="¿Descartar esta importación?">
+    <form class="inline-form mt-1" method="post" action="/projects/{{projectId}}/environments/{{environmentId}}/env-imports/{{submission.id}}/reject" data-confirm="{{t "envFile.discardConfirm"}}">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <button class="danger-soft" type="submit">{{> icon name="trash"}}Descartar importación</button>
+      <button class="danger-soft" type="submit">{{> icon name="trash"}}{{t "envFile.discardButton"}}</button>
     </form>
   {{/unless}}
 {{/if}}

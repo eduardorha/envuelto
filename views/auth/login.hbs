@@ -1,40 +1,43 @@
 <div class="auth-layout">
   <section class="auth-hero">
-    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} Acceso seguro</span>
-    <h1>Los ambientes de tu equipo, bajo control.</h1>
-    <p>Centraliza variables cifradas, valores canónicos por ambiente y un historial completo de cada cambio.</p>
+    <span class="eyebrow">{{> icon name="shield" class="icon-sm"}} {{t "auth.secureAccess"}}</span>
+    <h1>{{t "auth.heroTitle"}}</h1>
+    <p>{{t "auth.heroSubtitle"}}</p>
     <div class="auth-features">
       <div class="auth-feature">
         <span class="feature-icon">{{> icon name="lock" class="icon-sm"}}</span>
-        <span>Valores cifrados y nunca visibles en los listados.</span>
+        <span>{{t "auth.featureEncrypted"}}</span>
       </div>
       <div class="auth-feature">
         <span class="feature-icon">{{> icon name="history" class="icon-sm"}}</span>
-        <span>Versiones restaurables y auditoría de cada operación.</span>
+        <span>{{t "auth.featureVersions"}}</span>
       </div>
       <div class="auth-feature">
         <span class="feature-icon">{{> icon name="users" class="icon-sm"}}</span>
-        <span>Permisos por proyecto y flujos de aprobación.</span>
+        <span>{{t "auth.featurePermissions"}}</span>
       </div>
     </div>
   </section>
 
   <section class="login card" aria-labelledby="login-title">
-    <h1 id="login-title">Iniciar sesión</h1>
-    <p class="muted">Accede al administrador de ambientes.</p>
+    <h1 id="login-title">{{t "auth.loginPage"}}</h1>
+    <p class="muted">{{t "auth.loginSubtitle"}}</p>
     {{#if restored}}
-      <div class="success" role="status">{{> icon name="check-circle"}}<span>Respaldo importado correctamente. Inicia sesión con un usuario incluido en el respaldo.</span></div>
+      <div class="success" role="status">{{> icon name="check-circle"}}<span>{{t "auth.restoredNotice"}}</span></div>
+    {{/if}}
+    {{#if invited}}
+      <div class="success" role="status">{{> icon name="check-circle"}}<span>{{t "invitation.acceptedLoginNotice"}}</span></div>
     {{/if}}
     {{#if error}}
       <div class="error" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
     {{/if}}
     {{#if sso.enabled}}
-      <a class="button" href="/auth/oidc/start">Continuar con {{sso.providerName}}</a>
+      <a class="button" href="/auth/oidc/start">{{t "auth.continueWithSso" provider=sso.providerName}}</a>
       {{#if sso.allowLocalLogin}}
-        <p class="muted">o inicia sesión con tu contraseña</p>
+        <p class="muted">{{t "auth.orLocalLogin"}}</p>
         {{> login-form}}
       {{else}}
-        <p class="hint">El acceso local está deshabilitado. Usa el proveedor de identidad.</p>
+        <p class="hint">{{t "auth.localLoginDisabled"}}</p>
       {{/if}}
     {{else}}
       {{> login-form}}

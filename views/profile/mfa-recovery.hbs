@@ -1,26 +1,23 @@
 <div class="page-header">
   <div>
-    <h1>Códigos de recuperación</h1>
+    <h1>{{t "profile.mfaRecoveryCodes"}}</h1>
     <p class="subtitle">
       {{#if (eq action "enabled")}}
-        MFA se activó correctamente.
+        {{t "profile.mfaEnabledSuccess"}}
       {{else}}
-        Los códigos de recuperación se regeneraron correctamente.
+        {{t "profile.mfaRecoveryRegeneratedSuccess"}}
       {{/if}}
     </p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}Volver al perfil</a>
+    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}{{t "profile.backToProfile"}}</a>
   </div>
 </div>
 
 <div class="panel mw-760">
   <div class="warning">
     {{> icon name="alert"}}
-    <span>
-      Guarda estos códigos en un lugar seguro y fuera de este equipo. Cada código se puede usar
-      <strong>una sola vez</strong> si pierdes el acceso a tu aplicación autenticadora. No se volverán a mostrar.
-    </span>
+    <span>{{t "profile.mfaRecoverySaveWarning"}}</span>
   </div>
 
   <div class="stat-grid mt-1">
@@ -32,6 +29,6 @@
   </div>
 
   <div class="form-actions mt-1">
-    <a class="button" href="/profile">{{> icon name="check"}}He guardado los códigos</a>
+    <a class="button" href="/profile">{{> icon name="check"}}{{t "profile.mfaRecoverySavedButton"}}</a>
   </div>
 </div>

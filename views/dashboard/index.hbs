@@ -1,11 +1,11 @@
 <div class="page-header">
   <div>
-    <h1>Dashboard</h1>
-    <p class="subtitle">Acceso rápido a tus proyectos y espacios de trabajo favoritos.</p>
+    <h1>{{t "dashboard.title"}}</h1>
+    <p class="subtitle">{{t "dashboard.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button" href="/projects">{{> icon name="folder"}}Ver todos los proyectos</a>
-    <a class="button secondary" href="/workspaces">{{> icon name="layers"}}Ver todos los espacios</a>
+    <a class="button" href="/projects">{{> icon name="folder"}}{{t "dashboard.viewAllProjects"}}</a>
+    <a class="button secondary" href="/workspaces">{{> icon name="layers"}}{{t "dashboard.viewAllWorkspaces"}}</a>
   </div>
 </div>
 
@@ -13,8 +13,8 @@
   <div class="panel mt-1">
     <div class="panel-header">
       <div>
-        <h2>Proyectos favoritos</h2>
-        <p class="subtitle">Acceso directo a tus proyectos más importantes.</p>
+        <h2>{{t "dashboard.favoriteProjects"}}</h2>
+        <p class="subtitle">{{t "dashboard.favoriteProjectsSubtitle"}}</p>
       </div>
     </div>
     <div class="project-grid" id="dashboard-project-grid">
@@ -29,17 +29,17 @@
               <a class="badge" href="/workspaces/{{workspace.id}}">{{> icon name="layers" class="icon-sm"}} {{workspace.name}}</a>
             </p>
           {{/if}}
-          <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+          <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">{{t "common.noDescription"}}</span>{{/if}}</p>
           <div class="env-chips">
             {{#each environments}}
-              <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} variables">
+              <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} {{t "common.variablesLower"}}">
                 <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
               </span>
             {{/each}}
           </div>
           <footer class="project-card-foot">
-            <span>{{> icon name="database" class="icon-sm"}} {{variableCount}} variables · {{datetime updatedAt}}</span>
-            <a class="button secondary btn-sm" href="/projects/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+            <span>{{> icon name="database" class="icon-sm"}} {{variableCount}} {{t "common.variablesLower"}} · {{datetime updatedAt}}</span>
+            <a class="button secondary btn-sm" href="/projects/{{id}}">{{t "common.open"}} {{> icon name="arrow-right" class="icon-sm"}}</a>
           </footer>
         </article>
       {{/each}}
@@ -48,9 +48,9 @@
 {{else}}
   <div class="panel empty-state mt-1">
     <span class="empty-icon">{{> icon name="star"}}</span>
-    <h3>Sin proyectos favoritos</h3>
-    <p>Marca un proyecto como favorito desde el listado de proyectos para acceder rápidamente aquí.</p>
-    <div class="actions"><a class="button" href="/projects">{{> icon name="folder"}}Ir a proyectos</a></div>
+    <h3>{{t "dashboard.noFavoriteProjects"}}</h3>
+    <p>{{t "dashboard.noFavoriteProjectsHint"}}</p>
+    <div class="actions"><a class="button" href="/projects">{{> icon name="folder"}}{{t "dashboard.goToProjects"}}</a></div>
   </div>
 {{/if}}
 
@@ -58,8 +58,8 @@
   <div class="panel mt-1">
     <div class="panel-header">
       <div>
-        <h2>Espacios de trabajo favoritos</h2>
-        <p class="subtitle">Acceso directo a tus espacios de trabajo más importantes.</p>
+        <h2>{{t "dashboard.favoriteWorkspaces"}}</h2>
+        <p class="subtitle">{{t "dashboard.favoriteWorkspacesSubtitle"}}</p>
       </div>
     </div>
     <div class="project-grid" id="dashboard-workspace-grid">
@@ -69,10 +69,10 @@
             <h2><a href="/workspaces/{{id}}">{{name}}</a></h2>
             <code class="slug">{{slug}}</code>
           </header>
-          <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+          <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">{{t "common.noDescription"}}</span>{{/if}}</p>
           <footer class="project-card-foot">
-            <span>{{> icon name="layers" class="icon-sm"}} {{projects.length}} proyectos</span>
-            <a class="button secondary btn-sm" href="/workspaces/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+            <span>{{> icon name="layers" class="icon-sm"}} {{projects.length}} {{t "common.projectsLower"}}</span>
+            <a class="button secondary btn-sm" href="/workspaces/{{id}}">{{t "common.open"}} {{> icon name="arrow-right" class="icon-sm"}}</a>
           </footer>
         </article>
       {{/each}}
@@ -81,19 +81,21 @@
 {{else}}
   <div class="panel empty-state mt-1 empty-state-wide">
     <span class="empty-icon">{{> icon name="layers"}}</span>
-    <h3>Sin espacios de trabajo favoritos</h3>
-    <p>Marca un espacio de trabajo como favorito desde el listado de espacios para acceder rápidamente aquí.</p>
-    <div class="actions"><a class="button" href="/workspaces">{{> icon name="layers"}}Ir a espacios</a></div>
+    <h3>{{t "dashboard.noFavoriteWorkspaces"}}</h3>
+    <p>{{t "dashboard.noFavoriteWorkspacesHint"}}</p>
+    <div class="actions"><a class="button" href="/workspaces">{{> icon name="layers"}}{{t "dashboard.goToWorkspaces"}}</a></div>
   </div>
 {{/if}}
 
 <div class="panel mt-1">
   <div class="panel-header">
     <div>
-      <h2>Actividad reciente</h2>
-      <p class="subtitle">Los 10 registros más recientes de auditoría del sistema.</p>
+      <h2>{{t "dashboard.recentActivity"}}</h2>
+      <p class="subtitle">{{t "dashboard.recentActivitySubtitle"}}</p>
     </div>
-    <a class="button secondary btn-sm" href="/admin/audit">{{> icon name="history"}}Ver auditoría completa</a>
+    {{#if (eq user.role "ADMIN")}}
+      <a class="button secondary btn-sm" href="/admin/audit">{{> icon name="history"}}{{t "dashboard.viewFullAudit"}}</a>
+    {{/if}}
   </div>
 
   {{#if recentAuditLogs.length}}
@@ -101,12 +103,12 @@
       <table>
         <thead>
           <tr>
-            <th>Fecha</th>
-            <th>Usuario</th>
-            <th>Acción</th>
-            <th>Recurso</th>
-            <th>Proyecto</th>
-            <th>Resultado</th>
+            <th>{{t "audit.date"}}</th>
+            <th>{{t "audit.user"}}</th>
+            <th>{{t "audit.action"}}</th>
+            <th>{{t "audit.resource"}}</th>
+            <th>{{t "audit.project"}}</th>
+            <th>{{t "audit.result"}}</th>
           </tr>
         </thead>
         <tbody>
@@ -126,8 +128,8 @@
   {{else}}
     <div class="empty-state mt-1 empty-state-wide">
       <span class="empty-icon">{{> icon name="history"}}</span>
-      <h3>Sin actividad reciente</h3>
-      <p>No hay registros de auditoría todavía.</p>
+      <h3>{{t "dashboard.noRecentActivity"}}</h3>
+      <p>{{t "dashboard.noAuditLogsYet"}}</p>
     </div>
   {{/if}}
 </div>

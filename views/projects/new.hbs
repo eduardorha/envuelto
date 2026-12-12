@@ -1,45 +1,45 @@
 <ul class="breadcrumb">
-  <li><a href="/workspaces">Espacios de trabajo</a></li>
+  <li><a href="/workspaces">{{t "workspaces.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Nuevo proyecto</li>
+  <li aria-current="page">{{t "projects.create"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Nuevo proyecto</h1>
-    <p class="subtitle">Crea un proyecto dentro de un espacio de trabajo. Nacerá con los ambientes develop, staging y production; después podrás añadir más.</p>
+    <h1>{{t "projects.create"}}</h1>
+    <p class="subtitle">{{t "projects.newSubtitle"}}</p>
   </div>
 </div>
 
 <div class="panel mw-720">
   <form method="post" action="/projects">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <label>Espacio de trabajo
+    <label>{{t "projects.workspace"}}
       <select name="workspaceId" required>
-        <option value="">Selecciona un espacio</option>
+        <option value="">{{t "projects.selectWorkspace"}}</option>
         {{#each workspaces}}
           <option value="{{id}}" {{#if (eq id @root.selectedWorkspaceId)}}selected{{/if}}>{{name}}</option>
         {{/each}}
       </select>
-      <span class="hint">Si aún no existe el espacio que buscas, <a href="/workspaces/new">créalo primero</a>.</span>
+      <span class="hint">{{t "projects.createWorkspaceHintPrefix"}} <a href="/workspaces/new">{{t "projects.createWorkspaceHintLink"}}</a>.</span>
     </label>
     <div class="form-grid">
-      <label>Nombre
+      <label>{{t "common.name"}}
         <input name="name" required maxlength="100" placeholder="ENVuelto" data-slug-source>
       </label>
-      <label>Slug
+      <label>{{t "common.slug"}}
         <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="envuelto" data-slug-target>
-        <span class="hint">Se genera desde el nombre. Solo minúsculas, números y guiones.</span>
+        <span class="hint">{{t "common.slugHint"}}</span>
       </label>
     </div>
-    <label>Descripción
-      <textarea name="description" maxlength="500" rows="4" placeholder="Qué cubre este proyecto y quién lo mantiene…"></textarea>
+    <label>{{t "common.description"}}
+      <textarea name="description" maxlength="500" rows="4" placeholder="{{t "projects.descriptionPlaceholder"}}"></textarea>
     </label>
     <div class="form-actions">
-      <button type="submit">{{> icon name="plus"}}Crear proyecto</button>
-      <a class="button secondary" href="/projects">Cancelar</a>
+      <button type="submit">{{> icon name="plus"}}{{t "projects.create"}}</button>
+      <a class="button secondary" href="/projects">{{t "profile.cancel"}}</a>
     </div>
   </form>
 </div>

@@ -1,0 +1,82 @@
+<ul class="breadcrumb">
+  <li><a href="/admin/users">{{t "admin.users"}}</a></li>
+  <li class="sep">/</li>
+  <li aria-current="page">{{t "admin.createUser"}}</li>
+</ul>
+
+<div class="page-header">
+  <div>
+    <h1>{{t "admin.createUser"}}</h1>
+    <p class="subtitle">{{t "admin.createUserSubtitle"}}</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/admin/users">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
+  </div>
+</div>
+
+<section class="panel">
+  {{#if error}}
+    <div class="error mb-1" role="alert">{{> icon name="alert"}}<span>{{error}}</span></div>
+  {{/if}}
+
+  <form method="post" action="/admin/users">
+    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+
+    <div class="form-grid">
+      <label>{{t "admin.userEmail"}}
+        <input type="email" name="email" value="{{form.email}}" required autocomplete="off" placeholder="user@example.com">
+      </label>
+
+      <label>{{t "admin.userRole"}}
+        <select name="role" required>
+          {{#each roles}}
+            <option value="{{this}}" {{#if (eq this @root.form.role)}}selected{{/if}}>{{role this}}</option>
+          {{/each}}
+        </select>
+        <span class="hint">{{t "admin.roleSelectorHint"}}</span>
+      </label>
+
+      <label>{{t "admin.firstName"}}
+        <input type="text" name="firstName" value="{{form.firstName}}" maxlength="100">
+      </label>
+
+      <label>{{t "admin.lastName"}}
+        <input type="text" name="lastName" value="{{form.lastName}}" maxlength="100">
+      </label>
+    </div>
+
+    <div class="form-grid mt-1">
+      <label>{{t "admin.initialPassword"}}
+        <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="{{t "admin.initialPasswordPlaceholder"}}">
+        <span class="hint">{{t "admin.initialPasswordHint"}}</span>
+      </label>
+
+      <label>{{t "admin.assignProjectOptional"}}
+        <select name="projectId">
+          <option value="">{{t "admin.noProjectAssigned"}}</option>
+          {{#each projects}}
+            <option value="{{id}}" {{#if (eq id @root.form.projectId)}}selected{{/if}}>{{#if workspace}}{{workspace.name}} / {{/if}}{{name}} ({{slug}})</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label>{{t "admin.projectRoleOptional"}}
+        <select name="projectRole">
+          {{#each projectRoles}}
+            <option value="{{this}}" {{#if (eq this "EDITOR")}}selected{{/if}}>{{role this}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="checkbox-inline">
+        <input type="checkbox" name="sendInvitation" {{#if form.sendInvitation}}checked{{/if}}>
+        {{t "admin.sendInvitationEmail"}}
+      </label>
+    </div>
+
+    <div class="form-actions mt-1">
+      <button type="submit">{{> icon name="plus"}}{{t "admin.createUser"}}</button>
+      <a class="button secondary" href="/admin/users">{{t "profile.cancel"}}</a>
+    </div>
+  </form>
+</section>

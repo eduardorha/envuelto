@@ -1,20 +1,20 @@
 <ul class="breadcrumb">
-  <li><a href="/workspaces">Espacios</a></li>
+  <li><a href="/workspaces">{{t "navigation.workspaces"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
   <li><a href="/projects/{{projectId}}">{{project.name}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Comparar variables</li>
+  <li aria-current="page">{{t "variables.compare"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Comparar variables · {{project.name}}</h1>
-    <p class="subtitle">Comparación de claves entre {{source.label}} y {{target.label}}, los dos primeros ambientes por posición. Los valores no se muestran.</p>
+    <h1>{{t "variables.compare"}} · {{project.name}}</h1>
+    <p class="subtitle">{{t "variables.compareSubtitle" source=source.label target=target.label}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects/{{projectId}}">{{> icon name="arrow-left"}}Volver al proyecto</a>
+    <a class="button secondary" href="/projects/{{projectId}}">{{> icon name="arrow-left"}}{{t "variables.backToProject"}}</a>
   </div>
 </div>
 
@@ -22,39 +22,39 @@
   <div class="stat">
     <span class="stat-label">{{> icon name="box" class="icon-sm"}} {{source.label}}</span>
     <span class="stat-value">{{source.count}}</span>
-    <span class="stat-foot">variables</span>
+    <span class="stat-foot">{{t "common.variablesLower"}}</span>
   </div>
   <div class="stat">
     <span class="stat-label">{{> icon name="box" class="icon-sm"}} {{target.label}}</span>
     <span class="stat-value">{{target.count}}</span>
-    <span class="stat-foot">variables</span>
+    <span class="stat-foot">{{t "common.variablesLower"}}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">{{> icon name="alert" class="icon-sm"}} Solo en {{source.label}}</span>
+    <span class="stat-label">{{> icon name="alert" class="icon-sm"}} {{t "variables.onlyInEnv" env=source.label}}</span>
     <span class="stat-value">{{onlyInSource.length}}</span>
-    <span class="stat-foot">faltan en {{target.label}}</span>
+    <span class="stat-foot">{{t "variables.missingInEnv" env=target.label}}</span>
   </div>
   <div class="stat">
-    <span class="stat-label">{{> icon name="alert" class="icon-sm"}} Solo en {{target.label}}</span>
+    <span class="stat-label">{{> icon name="alert" class="icon-sm"}} {{t "variables.onlyInEnv" env=target.label}}</span>
     <span class="stat-value">{{onlyInTarget.length}}</span>
-    <span class="stat-foot">faltan en {{source.label}}</span>
+    <span class="stat-foot">{{t "variables.missingInEnv" env=source.label}}</span>
   </div>
 </div>
 
 {{#if rows.length}}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Variable</th><th>{{source.label}}</th><th>{{target.label}}</th><th>Resultado</th><th class="cell-actions">Acción</th></tr></thead>
+      <thead><tr><th>{{t "variables.variableSingle"}}</th><th>{{source.label}}</th><th>{{target.label}}</th><th>{{t "audit.result"}}</th><th class="cell-actions">{{t "common.actions"}}</th></tr></thead>
       <tbody>
         {{#each rows}}
           <tr>
             <td><code>{{key}}</code></td>
-            <td>{{#if inSource}}<span class="badge badge-ok">Presente</span>{{else}}<span class="badge badge-missing">Falta</span>{{/if}}</td>
-            <td>{{#if inTarget}}<span class="badge badge-ok">Presente</span>{{else}}<span class="badge badge-missing">Falta</span>{{/if}}</td>
+            <td>{{#if inSource}}<span class="badge badge-ok">{{t "variables.present"}}</span>{{else}}<span class="badge badge-missing">{{t "variables.missing"}}</span>{{/if}}</td>
+            <td>{{#if inTarget}}<span class="badge badge-ok">{{t "variables.present"}}</span>{{else}}<span class="badge badge-missing">{{t "variables.missing"}}</span>{{/if}}</td>
             <td>
-              {{#if (eq missingIn "SOURCE")}}<span class="badge badge-missing">Falta en {{@root.source.label}}</span>
-              {{else if (eq missingIn "TARGET")}}<span class="badge badge-missing">Falta en {{@root.target.label}}</span>
-              {{else}}<span class="badge badge-ok">Coincide</span>{{/if}}
+              {{#if (eq missingIn "SOURCE")}}<span class="badge badge-missing">{{t "variables.missingInEnv" env=@root.source.label}}</span>
+              {{else if (eq missingIn "TARGET")}}<span class="badge badge-missing">{{t "variables.missingInEnv" env=@root.target.label}}</span>
+              {{else}}<span class="badge badge-ok">{{t "variables.matches"}}</span>{{/if}}
             </td>
             <td class="cell-actions">
               {{#if (eq missingIn "SOURCE")}}
@@ -63,7 +63,7 @@
                   <input type="hidden" name="sourceEnvironment" value="{{@root.target.name}}">
                   <input type="hidden" name="targetEnvironment" value="{{@root.source.name}}">
                   <input type="hidden" name="key" value="{{key}}">
-                  <button type="submit" class="btn-sm">Pasar a {{@root.source.label}}</button>
+                  <button type="submit" class="btn-sm">{{t "variables.transferTo" target=@root.source.label}}</button>
                 </form>
               {{else if (eq missingIn "TARGET")}}
                 <form class="inline-form" method="post" action="/projects/{{../projectId}}/variables/compare/transfer">
@@ -71,7 +71,7 @@
                   <input type="hidden" name="sourceEnvironment" value="{{@root.source.name}}">
                   <input type="hidden" name="targetEnvironment" value="{{@root.target.name}}">
                   <input type="hidden" name="key" value="{{key}}">
-                  <button type="submit" class="btn-sm">Pasar a {{@root.target.label}}</button>
+                  <button type="submit" class="btn-sm">{{t "variables.transferTo" target=@root.target.label}}</button>
                 </form>
               {{else}}<span class="muted">—</span>{{/if}}
             </td>
@@ -83,7 +83,7 @@
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="compare"}}</span>
-    <h3>Sin variables</h3>
-    <p>No hay variables registradas en {{source.label}} ni {{target.label}}.</p>
+    <h3>{{t "variables.title"}}</h3>
+    <p>{{t "variables.noCompareVariables" source=source.label target=target.label}}</p>
   </div>
 {{/if}}

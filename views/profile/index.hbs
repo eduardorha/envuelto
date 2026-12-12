@@ -1,17 +1,17 @@
 <div class="page-header">
   <div>
-    <h1>Mi perfil</h1>
-    <p class="subtitle">Consulta los datos de tu cuenta y actualiza tu contraseña de acceso.</p>
+    <h1>{{t "profile.title"}}</h1>
+    <p class="subtitle">{{t "profile.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects">{{> icon name="arrow-left"}}Volver a proyectos</a>
+    <a class="button secondary" href="/projects">{{> icon name="arrow-left"}}{{t "profile.backToProjects"}}</a>
   </div>
 </div>
 
 {{#if mfaRequired}}
   <div class="warning" role="alert">
     {{> icon name="alert"}}
-    <span>MFA es obligatorio para administradores. Configúralo en la sección <strong>Verificación en dos pasos</strong> para volver a usar ENVuelto.</span>
+    <span>{{t "profile.mfaRequired"}}</span>
   </div>
 {{/if}}
 
@@ -23,8 +23,8 @@
   <section class="panel" aria-labelledby="profile-summary-title">
     <div class="panel-header">
       <div>
-        <h2 id="profile-summary-title">Cuenta</h2>
-        <p>Información de tu usuario en ENVuelto.</p>
+        <h2 id="profile-summary-title">{{t "profile.account"}}</h2>
+        <p>{{t "profile.identity"}}</p>
       </div>
     </div>
 
@@ -32,31 +32,48 @@
       <span class="avatar avatar-lg" aria-hidden="true">{{initial profile.email}}</span>
       <div>
         <strong>{{profile.email}}</strong>
-        <span class="badge">{{profile.role}}</span>
+        <span class="badge">{{role profile.role}}</span>
       </div>
     </div>
 
     <dl class="meta-list">
-      <dt>Estado</dt>
+      <dt>{{t "profile.status"}}</dt>
       <dd>
         {{#if profile.isActive}}
-          <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activa</span>
+          <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}{{t "profile.active"}}</span>
         {{else}}
-          <span class="badge badge-missing">Inactiva</span>
+          <span class="badge badge-missing">{{t "profile.inactive"}}</span>
         {{/if}}
       </dd>
-      <dt>Cuenta creada</dt>
+      <dt>{{t "profile.language"}}</dt>
+      <dd>{{#if (eq currentLanguage "es")}}Español{{else}}English{{/if}}</dd>
+      <dt>{{t "profile.created"}}</dt>
       <dd>{{datetime profile.createdAt}}</dd>
-      <dt>Última actualización</dt>
+      <dt>{{t "profile.updated"}}</dt>
       <dd>{{datetime profile.updatedAt}}</dd>
     </dl>
+
+    <hr class="mt-1 mb-1">
+
+    <form method="post" action="/profile/language">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <label>{{t "profile.languageSelect"}}
+        <select name="language">
+          <option value="en" {{#if (eq currentLanguage "en")}}selected{{/if}}>English</option>
+          <option value="es" {{#if (eq currentLanguage "es")}}selected{{/if}}>Español</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button class="secondary" type="submit">{{t "profile.saveLanguage"}}</button>
+      </div>
+    </form>
   </section>
 
   <section class="panel" aria-labelledby="password-title">
     <div class="panel-header">
       <div>
-        <h2 id="password-title">{{> icon name="key"}}Cambiar contraseña</h2>
-        <p>Confirma tu contraseña actual y define una nueva.</p>
+        <h2 id="password-title">{{> icon name="key"}}{{t "profile.password"}}</h2>
+        <p>{{t "profile.passwordSectionSubtitle"}}</p>
       </div>
     </div>
 
@@ -66,31 +83,31 @@
 
     <form method="post" action="/profile/password">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-      <label>Contraseña actual
-        <input type="password" name="currentPassword" required autocomplete="current-password" placeholder="Tu contraseña actual">
+      <label>{{t "profile.currentPassword"}}
+        <input type="password" name="currentPassword" required autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
       </label>
       <div class="form-grid">
-        <label>Nueva contraseña
-          <input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+        <label>{{t "profile.newPassword"}}
+          <input type="password" name="newPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="{{t "profile.minimum8"}}">
         </label>
-        <label>Confirmar contraseña
-          <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Repite la nueva contraseña">
+        <label>{{t "profile.confirmPassword"}}
+          <input type="password" name="confirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="{{t "profile.confirmPasswordPlaceholder"}}">
         </label>
       </div>
-      <p class="hint">La nueva contraseña debe tener al menos 8 caracteres y ser diferente de la actual.</p>
+      <p class="hint">{{t "profile.passwordHint"}}</p>
       {{#if profile.mfaEnabled}}
-        <label>Código MFA
-          <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456 o código de recuperación">
-          <span class="hint">Requerido para cambiar la contraseña con MFA activo.</span>
+        <label>{{t "profile.mfaCode"}}
+          <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="{{t "profile.mfaCodeOrRecoveryPlaceholder"}}">
+          <span class="hint">{{t "profile.mfaRequiredForPassword"}}</span>
         </label>
       {{/if}}
       <div class="notice">
         {{> icon name="shield"}}
-        <span>Al actualizarla se cerrarán las demás sesiones activas. Esta sesión se mantendrá abierta.</span>
+        <span>{{t "profile.passwordChangeNote"}}</span>
       </div>
       <div class="form-actions">
-        <button type="submit">{{> icon name="key"}}Actualizar contraseña</button>
-        <a class="button secondary" href="/projects">Cancelar</a>
+        <button type="submit">{{> icon name="key"}}{{t "profile.updatePassword"}}</button>
+        <a class="button secondary" href="/projects">{{t "profile.cancel"}}</a>
       </div>
     </form>
   </section>
@@ -98,82 +115,82 @@
   <section class="panel" aria-labelledby="mfa-title">
     <div class="panel-header">
       <div>
-        <h2 id="mfa-title">{{> icon name="shield"}}Verificación en dos pasos</h2>
-        <p>Protege tu cuenta con una aplicación autenticadora TOTP.</p>
+        <h2 id="mfa-title">{{> icon name="shield"}}{{t "profile.mfaTitle"}}</h2>
+        <p>{{t "profile.mfaDescription"}}</p>
       </div>
       {{#if profile.mfaEnabled}}
-        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}Activo</span>
+        <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}{{t "profile.mfaEnabled"}}</span>
       {{else}}
-        <span class="badge badge-missing">Inactivo</span>
+        <span class="badge badge-missing">{{t "profile.mfaNotEnabled"}}</span>
       {{/if}}
     </div>
 
     {{#if profile.mfaEnabled}}
       <dl class="meta-list">
-        <dt>Activado</dt>
+        <dt>{{t "profile.mfaActivated"}}</dt>
         <dd>{{datetime profile.mfaEnabledAt}}</dd>
-        <dt>Códigos de recuperación</dt>
-        <dd>{{profile.mfaRecoveryCodesRemaining}} restantes</dd>
+        <dt>{{t "profile.mfaRecoveryCodes"}}</dt>
+        <dd>{{t "profile.mfaRecoveryRemaining" count=profile.mfaRecoveryCodesRemaining}}</dd>
       </dl>
       <div class="notice">
         {{> icon name="shield"}}
-        <span>Se pedirá un código MFA al iniciar sesión, cambiar la contraseña y descargar o importar respaldos.</span>
+        <span>{{t "profile.mfaActiveNotice"}}</span>
       </div>
 
       <details class="disclosure mt-1">
-        <summary>Regenerar códigos de recuperación</summary>
+        <summary>{{t "profile.mfaRecoverySummary"}}</summary>
         <div class="disclosure-body">
-          <p class="hint">Los códigos anteriores dejarán de funcionar.</p>
+          <p class="hint">{{t "profile.mfaRecoveryRegenerateNote"}}</p>
           <form method="post" action="/profile/mfa/recovery-codes">
             <input type="hidden" name="csrfToken" value="{{csrfToken}}">
             <div class="form-grid">
-              <label>Contraseña actual
+              <label>{{t "profile.currentPassword"}}
                 <input type="password" name="password" required maxlength="1024" autocomplete="current-password">
               </label>
-              <label>Código MFA
+              <label>{{t "profile.mfaCode"}}
                 <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
               </label>
             </div>
             <div class="form-actions">
-              <button class="secondary" type="submit">{{> icon name="refresh"}}Regenerar códigos</button>
+              <button class="secondary" type="submit">{{t "profile.mfaRecoveryRegenerate"}}</button>
             </div>
           </form>
         </div>
       </details>
 
       <details class="disclosure mt-1">
-        <summary>Desactivar MFA</summary>
+        <summary>{{t "profile.mfaDisableSummary"}}</summary>
         <div class="disclosure-body">
           <div class="warning">
             {{> icon name="alert"}}
-            <span>Tu cuenta quedará protegida solo por la contraseña.</span>
+            <span>{{t "profile.mfaDisableWarning"}}</span>
           </div>
           <form method="post" action="/profile/mfa/disable">
             <input type="hidden" name="csrfToken" value="{{csrfToken}}">
             <div class="form-grid">
-              <label>Contraseña actual
+              <label>{{t "profile.currentPassword"}}
                 <input type="password" name="password" required maxlength="1024" autocomplete="current-password">
               </label>
-              <label>Código MFA
+              <label>{{t "profile.mfaCode"}}
                 <input name="code" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
               </label>
             </div>
             <div class="form-actions">
-              <button class="danger-soft" type="submit">{{> icon name="lock"}}Desactivar MFA</button>
+              <button class="danger-soft" type="submit">{{t "profile.mfaDisable"}}</button>
             </div>
           </form>
         </div>
       </details>
     {{else}}
-      <p class="muted">Añade un segundo factor para que una contraseña comprometida no sea suficiente.</p>
+      <p class="muted">{{t "profile.mfaInfo"}}</p>
       <div class="notice">
         {{> icon name="info"}}
-        <span>Necesitarás una aplicación autenticadora como Google Authenticator, 1Password o Authy.</span>
+        <span>{{t "profile.mfaNeeded"}}</span>
       </div>
       <form method="post" action="/profile/mfa/setup">
         <input type="hidden" name="csrfToken" value="{{csrfToken}}">
         <div class="form-actions">
-          <button type="submit">{{> icon name="shield"}}Configurar MFA</button>
+          <button type="submit">{{t "profile.mfaSetup"}}</button>
         </div>
       </form>
     {{/if}}

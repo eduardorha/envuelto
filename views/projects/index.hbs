@@ -1,25 +1,25 @@
 <div class="page-header">
   <div>
-    <h1>Proyectos</h1>
-    <p class="subtitle">Todos los proyectos de tus espacios de trabajo, con sus ambientes y variables.</p>
+    <h1>{{t "projects.title"}}</h1>
+    <p class="subtitle">{{t "projects.indexSubtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/workspaces">{{> icon name="layers"}}Espacios de trabajo</a>
+    <a class="button secondary" href="/workspaces">{{> icon name="layers"}}{{t "navigation.workspaces"}}</a>
     {{#if (eq user.role "ADMIN")}}
-      <a class="button" href="/projects/new">{{> icon name="plus"}}Nuevo proyecto</a>
-      <a class="button secondary" href="/reports/duplicate-variables">{{> icon name="chart"}}Variables repetidas</a>
+      <a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.create"}}</a>
     {{/if}}
-    <a class="button secondary" href="/variables/catalog">{{> icon name="book"}}Catálogo</a>
+    <a class="button secondary" href="/reports/duplicate-variables">{{> icon name="chart"}}{{t "projects.duplicateVariablesLink"}}</a>
+    <a class="button secondary" href="/variables/catalog">{{> icon name="book"}}{{t "navigation.catalog"}}</a>
   </div>
 </div>
 
 {{#if projects.length}}
   <div class="panel toolbar mb-1">
     <div class="toolbar-search">
-      <label class="grow">Buscar proyecto
-        <input id="project-filter" type="search" placeholder="Nombre o slug…" autocomplete="off">
+      <label class="grow">{{t "projects.searchLabel"}}
+        <input id="project-filter" type="search" placeholder="{{t "projects.searchPlaceholder"}}" autocomplete="off">
       </label>
-      <span class="results-count" id="project-count">{{projects.length}} proyectos</span>
+      <span class="results-count" id="project-count">{{projects.length}} {{t "common.projectsLower"}}</span>
     </div>
   </div>
 
@@ -29,24 +29,24 @@
         <header class="project-card-head">
           <h2><a href="/projects/{{id}}">{{name}}</a></h2>
           <code class="slug">{{slug}}</code>
-          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}Quitar de favoritos{{else}}Marcar como favorito{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
+          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}{{t "favorites.remove"}}{{else}}{{t "favorites.add"}}{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
         </header>
         {{#if workspace}}
           <p class="project-desc mb-05">
             <a class="badge" href="/workspaces/{{workspace.id}}">{{> icon name="layers" class="icon-sm"}} {{workspace.name}}</a>
           </p>
         {{/if}}
-        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
+        <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">{{t "common.noDescription"}}</span>{{/if}}</p>
         <div class="env-chips">
           {{#each environments}}
-            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} variables">
+            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} {{t "common.variablesLower"}}">
               <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
             </span>
           {{/each}}
         </div>
         <footer class="project-card-foot">
-          <span>{{> icon name="database" class="icon-sm"}} {{variableCount}} variables · {{datetime updatedAt}}</span>
-          <a class="button secondary btn-sm" href="/projects/{{id}}">Abrir {{> icon name="arrow-right" class="icon-sm"}}</a>
+          <span>{{> icon name="database" class="icon-sm"}} {{variableCount}} {{t "common.variablesLower"}} · {{datetime updatedAt}}</span>
+          <a class="button secondary btn-sm" href="/projects/{{id}}">{{t "common.open"}} {{> icon name="arrow-right" class="icon-sm"}}</a>
         </footer>
       </article>
     {{/each}}
@@ -54,18 +54,18 @@
 
   <div class="panel empty-state mt-1 is-hidden" id="project-empty">
     <span class="empty-icon">{{> icon name="search"}}</span>
-    <h3>Sin coincidencias</h3>
-    <p>Ningún proyecto coincide con la búsqueda.</p>
+    <h3>{{t "common.noMatches"}}</h3>
+    <p>{{t "projects.noSearchMatches"}}</p>
   </div>
-  <script src="/projects.js" defer></script>
+  <script src="/projects.js?v=2" defer></script>
   <script src="/favorites.js?v=2" defer></script>
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="box"}}</span>
-    <h3>Aún no hay proyectos</h3>
-    <p>No hay proyectos asignados todavía. Crea el primero para empezar a organizar ambientes y variables.</p>
+    <h3>{{t "projects.emptyTitle"}}</h3>
+    <p>{{t "projects.emptySubtitle"}}</p>
     {{#if (eq user.role "ADMIN")}}
-      <div class="actions"><a class="button" href="/projects/new">{{> icon name="plus"}}Crear el primero</a></div>
+      <div class="actions"><a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.createFirst"}}</a></div>
     {{/if}}
   </div>
 {{/if}}

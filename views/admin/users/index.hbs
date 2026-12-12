@@ -1,0 +1,100 @@
+<div class="page-header">
+  <div>
+    <h1>{{t "admin.users"}}</h1>
+    <p class="subtitle">{{t "admin.usersSubtitle"}}</p>
+  </div>
+  <div class="page-actions">
+    <a class="button" href="/admin/users/new">{{> icon name="plus"}}{{t "admin.createUser"}}</a>
+  </div>
+</div>
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+<div class="panel toolbar mb-1">
+  <form method="get" action="/admin/users">
+    <div class="toolbar-search">
+      <label class="grow">{{t "common.search"}}
+        <input type="search" name="search" value="{{search}}" placeholder="{{t "admin.usersSearchPlaceholder"}}" maxlength="120">
+      </label>
+      <button type="submit">{{> icon name="search"}}{{t "common.search"}}</button>
+      {{#if search}}
+        <a class="button secondary" href="/admin/users">{{t "common.clear"}}</a>
+      {{/if}}
+    </div>
+  </form>
+</div>
+
+{{#if users.length}}
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{t "admin.userEmail"}}</th>
+            <th>{{t "admin.userName"}}</th>
+            <th>{{t "admin.userRole"}}</th>
+            <th>{{t "admin.userStatus"}}</th>
+            <th>{{t "admin.userMfa"}}</th>
+            <th>{{t "admin.userCreatedAt"}}</th>
+            <th>{{t "common.actions"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each users}}
+            <tr>
+              <td>
+                <a href="/admin/users/{{id}}"><strong>{{email}}</strong></a>
+                {{#if invitationPending}}
+                  <span class="badge">{{t "admin.invitationPending"}}</span>
+                {{/if}}
+              </td>
+              <td>{{#if firstName}}{{firstName}} {{lastName}}{{else}}<span class="muted">—</span>{{/if}}</td>
+              <td><span class="badge">{{role this.role}}</span></td>
+              <td>
+                {{#if isActive}}
+                  <span class="badge badge-ok">{{> icon name="check" class="icon-sm"}}{{t "profile.active"}}</span>
+                {{else}}
+                  <span class="badge badge-missing">{{t "profile.inactive"}}</span>
+                {{/if}}
+              </td>
+              <td>
+                {{#if mfaEnabled}}
+                  <span class="badge badge-ok">{{t "common.enabled"}}</span>
+                {{else}}
+                  <span class="badge badge-missing">{{t "common.disabled"}}</span>
+                {{/if}}
+              </td>
+              <td class="cell-key">{{datetime createdAt}}</td>
+              <td>
+                <a class="button secondary btn-sm" href="/admin/users/{{id}}">{{t "common.manage"}}</a>
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+
+    {{#if (gt pagination.totalPages 1)}}
+      <div class="pagination mt-1">
+        {{#if hasPrevious}}
+          <a class="button secondary btn-sm" href="/admin/users?page={{previousPage}}&search={{urlencode search}}">{{t "common.previous"}}</a>
+        {{/if}}
+        <span class="muted">{{t "common.pageOf" page=pagination.page totalPages=pagination.totalPages}}</span>
+        {{#if hasNext}}
+          <a class="button secondary btn-sm" href="/admin/users?page={{nextPage}}&search={{urlencode search}}">{{t "common.next"}}</a>
+        {{/if}}
+      </div>
+    {{/if}}
+  </div>
+{{else}}
+  <div class="panel empty-state">
+    <span class="empty-icon">{{> icon name="users"}}</span>
+    <h3>{{t "admin.noUsers"}}</h3>
+    <p>{{t "admin.noUsersHint"}}</p>
+    <div class="actions">
+      <a class="button" href="/admin/users/new">{{> icon name="plus"}}{{t "admin.createUser"}}</a>
+    </div>
+  </div>
+{{/if}}

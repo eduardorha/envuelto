@@ -5,6 +5,11 @@
   var root = document.documentElement;
   var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
+  function translate(name, fallback) {
+    var value = root.getAttribute('data-i18n-' + name);
+    return value || fallback;
+  }
+
   function storedTheme() {
     try {
       var value = window.localStorage.getItem(STORAGE_KEY);
@@ -23,11 +28,11 @@
     var toggles = document.querySelectorAll('[data-theme-toggle]');
     for (var i = 0; i < toggles.length; i += 1) {
       toggles[i].setAttribute('aria-pressed', dark ? 'true' : 'false');
-      toggles[i].setAttribute('title', dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+      toggles[i].setAttribute('title', dark ? translate('theme-light-title', 'Switch to light mode') : translate('theme-dark-title', 'Switch to dark mode'));
     }
     var labels = document.querySelectorAll('[data-theme-label]');
     for (var j = 0; j < labels.length; j += 1) {
-      labels[j].textContent = dark ? 'Tema claro' : 'Tema oscuro';
+      labels[j].textContent = dark ? translate('theme-light', 'Light mode') : translate('theme-dark', 'Dark mode');
     }
   }
 
@@ -86,7 +91,7 @@
     toast.innerHTML = '<span class="toast-icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-'
       + (isError ? 'alert' : 'check-circle')
       + '"></use></svg></span><div class="toast-message"></div>'
-      + '<button class="toast-close" type="button" data-toast-close aria-label="Cerrar notificación">'
+      + '<button class="toast-close" type="button" data-toast-close aria-label="' + translate('close-toast', 'Close notification') + '">'
       + '<svg class="icon icon-sm" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button>';
     toast.querySelector('.toast-message').textContent = message;
     stack.appendChild(toast);
@@ -112,7 +117,7 @@
       }
       document.body.removeChild(area);
       if (copied) resolve();
-      else reject(new Error('El portapapeles no está disponible'));
+      else reject(new Error(translate('clipboard-unavailable', 'Clipboard is not available.')));
     });
   }
 
@@ -133,27 +138,27 @@
     var originalLabel = label ? label.textContent : '';
     button.setAttribute('aria-busy', 'true');
     button.disabled = true;
-    if (label) label.textContent = 'Copiando…';
+    if (label) label.textContent = translate('copying', 'Copying…');
 
     fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/plain' } })
       .then(function (response) {
         var contentType = response.headers.get('content-type') || '';
         if (!response.ok || contentType.indexOf('text/plain') !== 0) {
-          throw new Error('No se pudo obtener el archivo .env');
+          throw new Error(translate('copy-fetch-error', 'Could not fetch the .env file.'));
         }
         return response.text();
       })
       .then(function (text) {
         if (!text.trim()) {
-          showToast('Este ambiente no tiene variables para copiar.', 'error');
+          showToast(translate('copy-empty', 'This environment has no variables to copy.'), 'error');
           return;
         }
         return copyText(text).then(function () {
-          showToast('Variables copiadas al portapapeles. Pégalas en tu archivo .env local.', 'success');
+          showToast(translate('copy-copied', 'Variables copied to the clipboard. Paste them into your local .env file.'), 'success');
         });
       })
       .catch(function () {
-        showToast('No se pudieron copiar las variables. Verifica tus permisos e inténtalo de nuevo.', 'error');
+        showToast(translate('copy-error', 'Could not copy the variables. Check your permissions and try again.'), 'error');
       })
       .finally(function () {
         button.removeAttribute('aria-busy');
@@ -167,7 +172,7 @@
     var loader = document.createElement('div');
     loader.id = 'envuelto-loader';
     loader.className = 'loader';
-    loader.setAttribute('aria-label', 'Cargando');
+    loader.setAttribute('aria-label', translate('loading', 'Loading'));
     loader.setAttribute('aria-hidden', 'true');
     document.body.appendChild(loader);
   }
@@ -230,7 +235,9 @@
 
     var navLinks = document.querySelectorAll('.nav-link[data-nav]');
     var path = window.location.pathname;
-    var section = /^\/projects/.test(path) ? 'projects'
+    var section = /^\/dashboard/.test(path) ? 'dashboard'
+      : /^\/workspaces/.test(path) ? 'workspaces'
+      : /^\/projects/.test(path) ? 'projects'
       : /^\/variables/.test(path) ? 'catalog'
         : /^\/reports/.test(path) ? 'reports'
           : /^\/admin\/backups/.test(path) ? 'backups'

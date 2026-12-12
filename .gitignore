@@ -22,4 +22,7 @@ data/restore.log
 IMPLEMENTATION_PLAN.md
 
 # Documentación interna local (no se publica)
-docs/
+docs/*
+# Los diccionarios de i18n son necesarios en tiempo de ejecución
+!docs/locale/
+!docs/locale/**

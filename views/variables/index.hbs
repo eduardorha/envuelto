@@ -1,5 +1,5 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
   <li><a href="/projects/{{projectId}}">{{environment.project.name}}</a></li>
   <li class="sep">/</li>
@@ -8,36 +8,36 @@
 
 <div class="page-header">
   <div>
-    <h1>Variables de entorno</h1>
-    <p class="subtitle"><strong>{{environment.project.name}}</strong> · ambiente <strong>{{environment.label}}</strong> · {{pagination.total}} variables</p>
-    <p class="subtitle">{{> icon name="lock" class="icon-sm"}} Los valores están cifrados en SQLite y nunca se muestran en el listado.</p>
+    <h1>{{t "variables.pageTitle"}}</h1>
+    <p class="subtitle"><strong>{{environment.project.name}}</strong> · {{t "variables.envSubtitle"}} <strong>{{environment.label}}</strong> · {{pagination.total}} {{t "common.variablesLower"}}</p>
+    <p class="subtitle">{{> icon name="lock" class="icon-sm"}} {{t "variables.encryptedNotice"}}</p>
   </div>
   <div class="page-actions">
-    {{#if canWrite}}<a class="button" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/new">{{> icon name="plus"}}Nueva variable</a>{{/if}}
-    {{#if canSubmit}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/import">{{> icon name="upload"}}Importar .env</a>{{/if}}
+    {{#if canWrite}}<a class="button" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/new">{{> icon name="plus"}}{{t "variables.create"}}</a>{{/if}}
+    {{#if canSubmit}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/import">{{> icon name="upload"}}{{t "variables.import"}}</a>{{/if}}
     <details class="disclosure">
-      <summary>Más acciones</summary>
+      <summary>{{t "common.moreActions"}}</summary>
       <div class="disclosure-body actions flex-col items-stretch">
-        {{#if canBulk}}{{#if transferTarget}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/transfer/{{transferTarget.name}}">{{> icon name="arrow-right"}}Pasar a {{transferTarget.label}}</a>{{/if}}{{/if}}
-        {{#if canManageTags}}<a class="button secondary" href="/projects/{{projectId}}/tags">{{> icon name="tag"}}Gestionar etiquetas</a>{{/if}}
-        <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/versions">{{> icon name="history"}}Historial de versiones</a>
+        {{#if canBulk}}{{#if transferTarget}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/transfer/{{transferTarget.name}}">{{> icon name="arrow-right"}}{{t "variables.transferTo" target=transferTarget.label}}</a>{{/if}}{{/if}}
+        {{#if canManageTags}}<a class="button secondary" href="/projects/{{projectId}}/tags">{{> icon name="tag"}}{{t "variables.tagsManage"}}</a>{{/if}}
+        <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/versions">{{> icon name="history"}}{{t "variables.versionHistory"}}</a>
         {{#if canExport}}
-          <button type="button" class="secondary" data-copy-env="/projects/{{projectId}}/environments/{{environment.id}}/variables/export" data-tip="Copia el contenido .env con los valores descifrados">
-            {{> icon name="copy"}}<span data-copy-label>Copiar variables</span>
+          <button type="button" class="secondary" data-copy-env="/projects/{{projectId}}/environments/{{environment.id}}/variables/export" data-tip="{{t "variables.copyEnvTip"}}">
+            {{> icon name="copy"}}<span data-copy-label>{{t "variables.copyVariables"}}</span>
           </button>
-          <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/export">{{> icon name="download"}}Descargar .env</a>
+          <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/export">{{> icon name="download"}}{{t "variables.downloadEnv"}}</a>
           <form method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/variables/export/s3">
             <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-            <button class="secondary" type="submit">{{> icon name="cloud"}}Subir a S3</button>
+            <button class="secondary" type="submit">{{> icon name="cloud"}}{{t "variables.uploadS3"}}</button>
           </form>
           <form method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/variables/export/google-drive">
             <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-            <button class="secondary" type="submit">{{> icon name="cloud"}}Subir a Drive</button>
+            <button class="secondary" type="submit">{{> icon name="cloud"}}{{t "variables.uploadDrive"}}</button>
           </form>
           <form method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/variables/export/email">
             <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-            <input type="email" name="recipient" placeholder="destino@ejemplo.com" required>
-            <button class="secondary" type="submit">{{> icon name="mail"}}Enviar por email</button>
+            <input type="email" name="recipient" placeholder="recipient@example.com" required>
+            <button class="secondary" type="submit">{{> icon name="mail"}}{{t "variables.sendEmail"}}</button>
           </form>
         {{/if}}
       </div>
@@ -47,52 +47,59 @@
 
 {{> environment-tabs}}
 
+{{#if isProductionRestricted}}
+  <div class="warning mb-1" role="alert">
+    {{> icon name="shield"}}
+    <span>{{t "editor.productionRestrictedNotice"}}</span>
+  </div>
+{{/if}}
+
 <div class="panel toolbar">
   <form id="filters-form" method="get" action="/projects/{{projectId}}/environments/{{environment.id}}/variables">
     <div class="toolbar-search">
-      <label class="grow">Buscar por clave
-        <input name="search" value="{{filters.search}}" maxlength="120" placeholder="Ej. DATABASE_URL…">
+      <label class="grow">{{t "variables.searchByKey"}}
+        <input name="search" value="{{filters.search}}" maxlength="120" placeholder="{{t "variables.searchPlaceholder"}}">
       </label>
-      <button type="submit">{{> icon name="search"}}Buscar</button>
-      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables">Limpiar</a>
+      <button type="submit">{{> icon name="search"}}{{t "common.search"}}</button>
+      <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables">{{t "common.clear"}}</a>
     </div>
     <details class="disclosure" {{#if filters.tagId}}open{{/if}}>
-      <summary>Filtros y orden</summary>
+      <summary>{{t "variables.filtersAndSort"}}</summary>
       <div class="disclosure-body stack">
         <div class="filter-grid">
-          <label>Etiqueta
+          <label>{{t "variables.tagSingle"}}
             <select name="tagId">
-              <option value="">Todas</option>
+              <option value="">{{t "common.all"}}</option>
               {{#each tags}}<option value="{{id}}" {{#if (eq id @root.filters.tagId)}}selected{{/if}}>{{name}}</option>{{/each}}
             </select>
           </label>
-          <label>Ordenar por
+          <label>{{t "variables.sortBy"}}
             <select name="sort">
-              <option value="key" {{#if (eq filters.sort "key")}}selected{{/if}}>Clave</option>
-              <option value="updatedAt" {{#if (eq filters.sort "updatedAt")}}selected{{/if}}>Última actualización</option>
-              <option value="createdAt" {{#if (eq filters.sort "createdAt")}}selected{{/if}}>Fecha de creación</option>
+              <option value="key" {{#if (eq filters.sort "key")}}selected{{/if}}>{{t "variables.key"}}</option>
+              <option value="updatedAt" {{#if (eq filters.sort "updatedAt")}}selected{{/if}}>{{t "profile.updated"}}</option>
+              <option value="createdAt" {{#if (eq filters.sort "createdAt")}}selected{{/if}}>{{t "variables.createdAt"}}</option>
             </select>
           </label>
-          <label>Dirección
+          <label>{{t "variables.direction"}}
             <select name="order">
-              <option value="asc" {{#if (eq filters.order "asc")}}selected{{/if}}>Ascendente</option>
-              <option value="desc" {{#if (eq filters.order "desc")}}selected{{/if}}>Descendente</option>
+              <option value="asc" {{#if (eq filters.order "asc")}}selected{{/if}}>{{t "variables.ascending"}}</option>
+              <option value="desc" {{#if (eq filters.order "desc")}}selected{{/if}}>{{t "variables.descending"}}</option>
             </select>
           </label>
-          <label>Resultados por página
+          <label>{{t "variables.resultsPerPage"}}
             <select name="pageSize">
               {{#each (array 10 25 50 100)}}<option value="{{this}}" {{#if (eq this @root.filters.pageSize)}}selected{{/if}}>{{this}}</option>{{/each}}
             </select>
           </label>
         </div>
         <div class="checkbox-row">
-          <label><input type="checkbox" name="hasValue" value="true" {{#if filters.hasValue}}checked{{/if}}> Con valor</label>
-          <label><input type="checkbox" name="hasCatalogValue" value="true" {{#if filters.hasCatalogValue}}checked{{/if}}> Con valor de catálogo</label>
-          <label><input type="checkbox" name="sensitive" value="true" {{#if filters.sensitive}}checked{{/if}}> Sensibles</label>
-          <label><input type="checkbox" name="required" value="true" {{#if filters.required}}checked{{/if}}> Obligatorias</label>
-          <label><input type="checkbox" name="warnings" value="true" {{#if filters.warnings}}checked{{/if}}> Con advertencias</label>
+          <label><input type="checkbox" name="hasValue" value="true" {{#if filters.hasValue}}checked{{/if}}> {{t "variables.hasValue"}}</label>
+          <label><input type="checkbox" name="hasCatalogValue" value="true" {{#if filters.hasCatalogValue}}checked{{/if}}> {{t "variables.hasCatalogValue"}}</label>
+          <label><input type="checkbox" name="sensitive" value="true" {{#if filters.sensitive}}checked{{/if}}> {{t "variables.sensitive"}}</label>
+          <label><input type="checkbox" name="required" value="true" {{#if filters.required}}checked{{/if}}> {{t "variables.required"}}</label>
+          <label><input type="checkbox" name="warnings" value="true" {{#if filters.warnings}}checked{{/if}}> {{t "variables.withWarnings"}}</label>
         </div>
-        <div class="actions"><button type="submit">{{> icon name="filter"}}Aplicar filtros</button></div>
+        <div class="actions"><button type="submit">{{> icon name="filter"}}{{t "variables.applyFilters"}}</button></div>
       </div>
     </details>
   </form>
@@ -102,28 +109,28 @@
   <details class="panel bulk-panel" id="bulk-panel">
     <summary class="bulk-panel-summary">
       <div>
-        <h2 class="mb-0">Operaciones masivas</h2>
-        <p class="muted mb-0">Marca variables en la tabla y elige una operación. Verás una previsualización antes de aplicar.</p>
+        <h2 class="mb-0">{{t "variables.bulkOperations"}}</h2>
+        <p class="muted mb-0">{{t "variables.bulkSubtitle"}}</p>
       </div>
-      <span class="badge" id="selection-count-badge">{{> icon name="check"}}<strong id="selection-count">0</strong> seleccionadas</span>
+      <span class="badge" id="selection-count-badge">{{> icon name="check"}}<strong id="selection-count">0</strong> {{t "variables.selectedCount"}}</span>
     </summary>
     <form id="bulk-form" method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/bulk/preview" class="mt-1">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
       <div class="op-segmented">
-        <label><input id="op-TAG_ADD" type="radio" name="operation" value="TAG_ADD" checked> Agregar etiqueta</label>
-        <label><input id="op-TAG_REMOVE" type="radio" name="operation" value="TAG_REMOVE"> Quitar etiqueta</label>
-        <label><input id="op-UPDATE" type="radio" name="operation" value="UPDATE"> Actualizar valores (.env)</label>
-        <label><input id="op-DELETE" type="radio" name="operation" value="DELETE"> Eliminar</label>
-        <label><input id="op-COPY" type="radio" name="operation" value="COPY"> Copiar a otro ambiente</label>
+        <label><input id="op-TAG_ADD" type="radio" name="operation" value="TAG_ADD" checked> {{t "variables.bulkTagAdd"}}</label>
+        <label><input id="op-TAG_REMOVE" type="radio" name="operation" value="TAG_REMOVE"> {{t "variables.bulkTagRemove"}}</label>
+        <label><input id="op-UPDATE" type="radio" name="operation" value="UPDATE"> {{t "variables.bulkUpdate"}}</label>
+        <label><input id="op-DELETE" type="radio" name="operation" value="DELETE"> {{t "common.delete"}}</label>
+        <label><input id="op-COPY" type="radio" name="operation" value="COPY"> {{t "variables.bulkCopy"}}</label>
       </div>
       <div class="filter-grid mt-08">
-        <label class="bulk-field" data-for="TAG_ADD TAG_REMOVE">Etiqueta
+        <label class="bulk-field" data-for="TAG_ADD TAG_REMOVE">{{t "variables.tagSingle"}}
           <select name="tagId">
             <option value="">—</option>
             {{#each tags}}<option value="{{id}}">{{name}}</option>{{/each}}
           </select>
         </label>
-        <label class="bulk-field" data-for="COPY">Ambiente destino
+        <label class="bulk-field" data-for="COPY">{{t "variables.targetEnvironment"}}
           <select name="targetEnvironment">
             <option value="">—</option>
             {{#each environments}}
@@ -133,15 +140,15 @@
             {{/each}}
           </select>
         </label>
-        <label class="bulk-field" data-for="DELETE">Escribe <code>ELIMINAR</code> para confirmar
+        <label class="bulk-field" data-for="DELETE">{{t "variables.bulkDeleteConfirmLabel"}}
           <input name="confirmation" maxlength="50" placeholder="ELIMINAR">
         </label>
       </div>
-      <label class="bulk-field mt-08" data-for="UPDATE">Contenido .env parcial
-        <textarea name="content" rows="4" maxlength="200000" placeholder="CLAVE=valor"></textarea>
+      <label class="bulk-field mt-08" data-for="UPDATE">{{t "variables.bulkPartialEnv"}}
+        <textarea name="content" rows="4" maxlength="200000" placeholder="KEY=value"></textarea>
       </label>
       <div class="actions mt-08">
-        <button type="submit" id="bulk-submit" disabled>{{> icon name="eye"}}Previsualizar operación</button>
+        <button type="submit" id="bulk-submit" disabled>{{> icon name="eye"}}{{t "variables.bulkPreview"}}</button>
       </div>
     </form>
   </details>
@@ -153,18 +160,18 @@
       <table>
         <thead>
           <tr>
-            {{#if canBulk}}<th class="w-2p5"><input type="checkbox" id="select-all" aria-label="Seleccionar todas"></th>{{/if}}
-            <th>Clave</th>
-            <th>Etiquetas</th>
-            <th>Estado</th>
-            <th>Actualizada</th>
-            <th class="cell-actions">Acciones</th>
+            {{#if canBulk}}<th class="w-2p5"><input type="checkbox" id="select-all" aria-label="{{t "variables.selectAll"}}"></th>{{/if}}
+            <th>{{t "variables.key"}}</th>
+            <th>{{t "variables.tags"}}</th>
+            <th>{{t "profile.status"}}</th>
+            <th>{{t "variables.updatedColumn"}}</th>
+            <th class="cell-actions">{{t "common.actions"}}</th>
           </tr>
         </thead>
         <tbody>
           {{#each variables}}
             <tr>
-              {{#if @root.canBulk}}<td><input type="checkbox" form="bulk-form" name="variableIds" value="{{id}}" aria-label="Seleccionar {{key}}"></td>{{/if}}
+              {{#if @root.canBulk}}<td><input type="checkbox" form="bulk-form" name="variableIds" value="{{id}}" aria-label="{{t "variables.selectVariable" key=key}}"></td>{{/if}}
               <td class="cell-key"><code>{{key}}</code></td>
               <td>
                 <div class="chips">
@@ -174,14 +181,14 @@
                   {{#if @root.canManageTags}}
                     {{#if @root.tags.length}}
                       <details class="tag-menu">
-                        <summary>{{> icon name="plus" class="icon-sm"}} etiqueta</summary>
+                        <summary>{{> icon name="plus" class="icon-sm"}} {{t "variables.tagChipAdd"}}</summary>
                         <div class="tag-menu-body">
                           <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/tags">
                             <input type="hidden" name="csrfToken" value="{{@root.csrfToken}}">
-                            <label>Añadir
+                            <label>{{t "common.add"}}
                               <select name="tagId">{{#each @root.tags}}<option value="{{id}}">{{name}}</option>{{/each}}</select>
                             </label>
-                            <button class="btn-sm" type="submit">Añadir</button>
+                            <button class="btn-sm" type="submit">{{t "common.add"}}</button>
                           </form>
                           {{#if tags.length}}
                             <div class="tag-list">
@@ -190,7 +197,7 @@
                                   <span class="tag-chip"><span class="tag-dot" style="background:{{#if color}}{{color}}{{else}}#8892a6{{/if}}" aria-hidden="true"></span>{{name}}</span>
                                   <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{../id}}/tags/{{id}}/delete">
                                     <input type="hidden" name="csrfToken" value="{{@root.csrfToken}}">
-                                    <button class="btn-sm danger" type="submit">Quitar</button>
+                                    <button class="btn-sm danger" type="submit">{{t "common.remove"}}</button>
                                   </form>
                                 </div>
                               {{/each}}
@@ -204,10 +211,10 @@
               </td>
               <td>
                 <div class="pills">
-                  {{#unless hasValue}}<span class="badge badge-missing">vacío</span>{{/unless}}
-                  {{#if hasCatalogValue}}<span class="badge badge-precedence">catálogo</span>{{/if}}
-                  {{#if sensitive}}<span class="badge badge-updated">sensible</span>{{/if}}
-                  {{#if required}}<span class="badge badge-new">obligatoria</span>{{/if}}
+                  {{#unless hasValue}}<span class="badge badge-missing">{{t "variables.emptyBadge"}}</span>{{/unless}}
+                  {{#if hasCatalogValue}}<span class="badge badge-precedence">{{t "variables.catalogBadge"}}</span>{{/if}}
+                  {{#if sensitive}}<span class="badge badge-updated">{{t "variables.sensitiveBadge"}}</span>{{/if}}
+                  {{#if required}}<span class="badge badge-new">{{t "variables.requiredBadge"}}</span>{{/if}}
                   {{#each warnings}}<span class="badge badge-new" data-tip="{{message}}" tabindex="0" role="button">{{code}}</span>{{/each}}
                   {{#if hasValue}}{{#unless warnings.length}}<span class="badge badge-ok">ok</span>{{/unless}}{{/if}}
                 </div>
@@ -216,10 +223,10 @@
               <td class="cell-actions">
                 <div class="actions tight">
                   {{#if @root.canWrite}}
-                    <a class="icon-btn" href="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar</a>
-                    <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/delete" data-confirm="¿Eliminar la variable {{key}}? Esta acción no se puede deshacer.">
+                    <a class="icon-btn" href="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}{{t "common.edit"}}</a>
+                    <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/delete" data-confirm="{{t "variables.deleteConfirm" key=key}}">
                       <input type="hidden" name="csrfToken" value="{{@root.csrfToken}}">
-                      <button class="icon-btn danger" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+                      <button class="icon-btn danger" type="submit">{{> icon name="trash" class="icon-sm"}}{{t "common.delete"}}</button>
                     </form>
                   {{else}}
                     <span class="muted">—</span>
@@ -234,35 +241,35 @@
   {{else}}
     <div class="empty-state">
       <span class="empty-icon">{{> icon name="search"}}</span>
-      <h3>Sin resultados</h3>
-      <p>No hay variables que coincidan con los filtros.</p>
+      <h3>{{t "common.noResults"}}</h3>
+      <p>{{t "variables.noVariables"}}</p>
       <div class="actions">
-        <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables">Limpiar filtros</a>
-        {{#if canWrite}}<a class="button" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/new">{{> icon name="plus"}}Nueva variable</a>{{/if}}
+        <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables">{{t "variables.clearFilters"}}</a>
+        {{#if canWrite}}<a class="button" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/new">{{> icon name="plus"}}{{t "variables.create"}}</a>{{/if}}
       </div>
     </div>
   {{/if}}
 </div>
 
 <div class="pagination">
-  <p class="results-count">Mostrando {{pagination.total}} variables · página {{pagination.page}} de {{pagination.totalPages}}</p>
+  <p class="results-count">{{t "variables.paginationSummary" total=pagination.total page=pagination.page totalPages=pagination.totalPages}}</p>
   <div class="pages">
     {{#if (gt pagination.page 1)}}
-      <button class="secondary btn-sm" type="submit" form="filters-form" name="page" value="{{dec pagination.page}}">{{> icon name="arrow-left" class="icon-sm"}}Anterior</button>
+      <button class="secondary btn-sm" type="submit" form="filters-form" name="page" value="{{dec pagination.page}}">{{> icon name="arrow-left" class="icon-sm"}}{{t "common.previous"}}</button>
     {{/if}}
-    <span class="results-count">Página {{pagination.page}} / {{pagination.totalPages}}</span>
+    <span class="results-count">{{t "common.pageOf" page=pagination.page totalPages=pagination.totalPages}}</span>
     {{#if (lt pagination.page pagination.totalPages)}}
-      <button class="secondary btn-sm" type="submit" form="filters-form" name="page" value="{{inc pagination.page}}">Siguiente{{> icon name="arrow-right" class="icon-sm"}}</button>
+      <button class="secondary btn-sm" type="submit" form="filters-form" name="page" value="{{inc pagination.page}}">{{t "common.next"}}{{> icon name="arrow-right" class="icon-sm"}}</button>
     {{/if}}
   </div>
 </div>
 
 {{#if canBulk}}
   <div class="selection-bar" id="selection-bar">
-    <span><strong id="selection-count-bar">0</strong> variables seleccionadas</span>
+    <span><strong id="selection-count-bar">0</strong> {{t "variables.selectedBarCount"}}</span>
     <div class="actions">
-      <button type="button" class="btn-sm secondary" id="clear-selection">Limpiar selección</button>
-      <button type="button" class="btn-sm" id="go-bulk">{{> icon name="arrow-up" class="icon-sm"}}Configurar operación</button>
+      <button type="button" class="btn-sm secondary" id="clear-selection">{{t "variables.clearSelection"}}</button>
+      <button type="button" class="btn-sm" id="go-bulk">{{> icon name="arrow-up" class="icon-sm"}}{{t "variables.configureOperation"}}</button>
     </div>
   </div>
 {{/if}}

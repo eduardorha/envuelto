@@ -1,20 +1,20 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li><a href="/projects/{{projectId}}">{{t "projects.single"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">Variables</a></li>
+  <li><a href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{t "variables.title"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Historial de versiones</li>
+  <li aria-current="page">{{t "variables.versionHistory"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Historial de versiones</h1>
-    <p class="subtitle">{{project.name}}{{#if active}} · ambiente <strong>{{active.label}}</strong>{{/if}} · cada modificación genera una versión restaurable del conjunto de claves.</p>
+    <h1>{{t "variables.versionHistory"}}</h1>
+    <p class="subtitle">{{project.name}}{{#if active}} · {{t "variables.envSubtitle"}} <strong>{{active.label}}</strong>{{/if}} · {{t "versions.subtitle"}}</p>
   </div>
   <div class="page-actions">
-    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="key"}}Volver a variables</a>
+    <a class="button secondary" href="/projects/{{projectId}}/environments/{{environmentId}}/variables">{{> icon name="key"}}{{t "bulk.backToVariables"}}</a>
   </div>
 </div>
 
@@ -23,7 +23,7 @@
 {{#if versions.length}}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Versión</th><th>Tipo</th><th>Usuario</th><th>Variables</th><th>Fecha</th><th class="cell-actions">Acciones</th></tr></thead>
+      <thead><tr><th>{{t "versions.versionCol"}}</th><th>{{t "versions.typeCol"}}</th><th>{{t "audit.user"}}</th><th>{{t "variables.title"}}</th><th>{{t "audit.date"}}</th><th class="cell-actions">{{t "common.actions"}}</th></tr></thead>
       <tbody>
         {{#each versions}}
           <tr>
@@ -33,7 +33,7 @@
             <td>{{_count.items}}</td>
             <td class="muted nowrap">{{datetime createdAt}}</td>
             <td class="cell-actions">
-              <a class="button secondary btn-sm" href="/projects/{{../projectId}}/environments/{{../environmentId}}/versions/{{id}}">{{> icon name="eye" class="icon-sm"}}Detalle</a>
+              <a class="button secondary btn-sm" href="/projects/{{../projectId}}/environments/{{../environmentId}}/versions/{{id}}">{{> icon name="eye" class="icon-sm"}}{{t "bulk.detail"}}</a>
             </td>
           </tr>
         {{/each}}
@@ -43,7 +43,7 @@
 {{else}}
   <div class="panel empty-state">
     <span class="empty-icon">{{> icon name="history"}}</span>
-    <h3>Sin versiones</h3>
-    <p>Aún no hay versiones. Se creará una al modificar una variable.</p>
+    <h3>{{t "versions.emptyTitle"}}</h3>
+    <p>{{t "versions.emptySubtitle"}}</p>
   </div>
 {{/if}}

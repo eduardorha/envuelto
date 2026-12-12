@@ -1,34 +1,34 @@
 <ul class="breadcrumb">
-  <li><a href="/projects">Proyectos</a></li>
+  <li><a href="/projects">{{t "projects.title"}}</a></li>
   <li class="sep">/</li>
-  <li><a href="/projects/{{projectId}}">Proyecto</a></li>
+  <li><a href="/projects/{{projectId}}">{{t "projects.single"}}</a></li>
   <li class="sep">/</li>
-  <li aria-current="page">Etiquetas</li>
+  <li aria-current="page">{{t "variables.tags"}}</li>
 </ul>
 
 <div class="page-header">
   <div>
-    <h1>Etiquetas del proyecto</h1>
-    <p class="subtitle">Clasifica variables por dominio, equipo o criticidad. Eliminar una etiqueta no elimina sus variables.</p>
+    <h1>{{t "tags.title"}}</h1>
+    <p class="subtitle">{{t "tags.subtitle"}}</p>
   </div>
 </div>
 
 <div class="panel">
   <div class="panel-header">
     <div>
-      <h2>Nueva etiqueta</h2>
-      <p>Elige un nombre corto y un color para identificarla rápidamente.</p>
+      <h2>{{t "tags.newTag"}}</h2>
+      <p>{{t "tags.newTagSubtitle"}}</p>
     </div>
   </div>
   <form method="post" action="/projects/{{projectId}}/tags" class="toolbar-search ai-end">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-    <label class="grow">Nombre
+    <label class="grow">{{t "common.name"}}
       <input name="name" required maxlength="50" placeholder="database">
     </label>
-    <label class="flex-00-auto">Color
+    <label class="flex-00-auto">{{t "tags.color"}}
       <input name="color" type="color" value="#3366cc">
     </label>
-    <button type="submit">{{> icon name="plus"}}Crear</button>
+    <button type="submit">{{> icon name="plus"}}{{t "common.create"}}</button>
   </form>
 </div>
 
@@ -36,7 +36,7 @@
   {{#if tags.length}}
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Color</th><th>Nombre</th><th>Variables</th><th class="cell-actions">Acciones</th></tr></thead>
+        <thead><tr><th>{{t "tags.color"}}</th><th>{{t "common.name"}}</th><th>{{t "variables.title"}}</th><th class="cell-actions">{{t "common.actions"}}</th></tr></thead>
         <tbody>
           {{#each tags}}
             <tr>
@@ -49,11 +49,11 @@
                     <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
                     <input name="name" value="{{name}}" maxlength="50" required class="w-8rem">
                     <input name="color" type="color" value="{{#if color}}{{color}}{{else}}#888888{{/if}}">
-                    <button type="submit" class="btn-sm">Guardar</button>
+                    <button type="submit" class="btn-sm">{{t "profile.save"}}</button>
                   </form>
-                  <form method="post" action="/projects/{{../projectId}}/tags/{{id}}/delete" data-confirm="¿Eliminar la etiqueta {{name}}? Las variables no se eliminan.">
+                  <form method="post" action="/projects/{{../projectId}}/tags/{{id}}/delete" data-confirm="{{t "tags.deleteConfirm" name=name}}">
                     <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-                    <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
+                    <button type="submit" class="icon-btn danger">{{> icon name="trash" class="icon-sm"}}{{t "common.delete"}}</button>
                   </form>
                 </div>
               </td>
@@ -65,8 +65,8 @@
   {{else}}
     <div class="empty-state">
       <span class="empty-icon">{{> icon name="tag"}}</span>
-      <h3>Sin etiquetas</h3>
-      <p>No hay etiquetas en este proyecto. Crea la primera para clasificar las variables.</p>
+      <h3>{{t "tags.emptyTitle"}}</h3>
+      <p>{{t "tags.emptySubtitle"}}</p>
     </div>
   {{/if}}
 </div>
