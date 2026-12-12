@@ -129,7 +129,7 @@ describe('SSO OIDC', () => {
         scopes: 'openid profile email',
         allowLocalLogin: true,
         autoProvision: false,
-        defaultRole: UserRole.USER,
+        defaultRole: UserRole.EDITOR,
         adminGroupClaim: 'groups',
         adminGroupValue: 'envuelto-admins',
         syncAdminRole: true,
@@ -144,7 +144,7 @@ describe('SSO OIDC', () => {
         scopes: 'openid profile email',
         allowLocalLogin: true,
         autoProvision: false,
-        defaultRole: UserRole.USER,
+        defaultRole: UserRole.EDITOR,
         adminGroupClaim: 'groups',
         adminGroupValue: 'envuelto-admins',
         syncAdminRole: true,
@@ -183,7 +183,7 @@ describe('SSO OIDC', () => {
 
   it('links a verified email to an existing local user', async () => {
     const user = await client.user.create({
-      data: { email: 'linked@example.com', passwordHash: 'unused', role: UserRole.USER },
+      data: { email: 'linked@example.com', passwordHash: 'unused', role: UserRole.EDITOR },
     });
     claims = { sub: 'subject-1', email: 'linked@example.com', email_verified: true };
 
@@ -212,7 +212,7 @@ describe('SSO OIDC', () => {
   it('auto-provisions a user and promotes to admin from the configured group', async () => {
     await client.ssoConfig.update({
       where: { id: 'default' },
-      data: { autoProvision: true, defaultRole: UserRole.USER },
+      data: { autoProvision: true, defaultRole: UserRole.EDITOR },
     });
     claims = {
       sub: 'subject-4',
@@ -232,7 +232,7 @@ describe('SSO OIDC', () => {
 
   it('does not reuse an authorization state twice', async () => {
     const user = await client.user.create({
-      data: { email: 'reuse@example.com', passwordHash: 'unused', role: UserRole.USER },
+      data: { email: 'reuse@example.com', passwordHash: 'unused', role: UserRole.EDITOR },
     });
     claims = { sub: 'subject-5', email: 'reuse@example.com', email_verified: true };
     const started = await service.start(request());
@@ -266,7 +266,7 @@ describe('SSO OIDC', () => {
       scopes: 'profile email',
       allowLocalLogin: false,
       autoProvision: true,
-      defaultRole: UserRole.USER,
+      defaultRole: UserRole.EDITOR,
       adminGroupClaim: 'groups',
       adminGroupValue: 'admins',
       syncAdminRole: true,

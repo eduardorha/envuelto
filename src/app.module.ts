@@ -25,6 +25,7 @@ import { KeysModule } from './keys/keys.module';
 import { HomeController } from './home.controller';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FavoritesModule } from './favorites/favorites.module';
+import { I18nModule } from './i18n/i18n.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { FavoritesModule } from './favorites/favorites.module';
     KeysModule,
     DashboardModule,
     FavoritesModule,
+    I18nModule,
   ],
   controllers: [HomeController],
 })

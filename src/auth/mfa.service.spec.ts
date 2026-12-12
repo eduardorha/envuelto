@@ -59,7 +59,7 @@ describe('MfaService', () => {
       data: {
         email,
         passwordHash: await argon2.hash(PASSWORD, { type: argon2.argon2id }),
-        role: 'USER',
+        role: 'EDITOR',
       },
     });
     return { id: user.id, email };

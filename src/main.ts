@@ -12,10 +12,23 @@ import { requestContextMiddleware } from './common/request-context';
 import { ConfigService } from '@nestjs/config';
 import type { TrustProxySetting } from './config/configuration';
 import { isBackupRestoreActive } from './backups/backup-state';
+import { I18nService, LANGUAGE_COOKIE_NAME, normalizeLanguage } from './i18n/i18n.service';
+
+function requestLanguage(request: Request): ReturnType<typeof normalizeLanguage> {
+  const cookies = (request.headers.cookie ?? '').split(';').reduce<Record<string, string>>((acc, part) => {
+    const separator = part.indexOf('=');
+    if (separator < 0) return acc;
+    const key = part.slice(0, separator).trim();
+    if (key) acc[key] = decodeURIComponent(part.slice(separator + 1).trim());
+    return acc;
+  }, {});
+  return normalizeLanguage(cookies[LANGUAGE_COOKIE_NAME]);
+}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
+  const i18n = app.get(I18nService);
 
   app.set('trust proxy', config.getOrThrow<TrustProxySetting>('app.trustProxy'));
   app.use(requestContextMiddleware);
@@ -36,9 +49,10 @@ async function bootstrap(): Promise<void> {
     handler: (request: Request, response: Response, _next: NextFunction, options: { windowMs: number }) => {
       const retryAfter = Math.max(1, Math.ceil(options.windowMs / 1000));
       response.setHeader('Retry-After', String(retryAfter));
+      const lang = requestLanguage(request);
       response.status(429).render('auth/login', {
-        title: 'Iniciar sesión',
-        error: 'Demasiadas solicitudes de inicio de sesión. Espera unos minutos e inténtalo de nuevo.',
+        title: i18n.translate(lang, 'auth.loginPage'),
+        error: i18n.translate(lang, 'auth.errors.rateLimit'),
       });
     },
   });
@@ -61,7 +75,7 @@ async function bootstrap(): Promise<void> {
 
   app.use((request: Request, response: Response, next: NextFunction) => {
     if (isBackupRestoreActive() && request.path !== '/health') {
-      response.status(503).type('text/plain').send('Restauración de respaldo en curso. Inténtalo de nuevo en unos segundos.');
+      response.status(503).type('text/plain').send(i18n.translate(requestLanguage(request), 'common.maintenance'));
       return;
     }
     next();
@@ -69,6 +83,7 @@ async function bootstrap(): Promise<void> {
 
   app.useStaticAssets(join(process.cwd(), 'public'));
   app.setBaseViewsDir(join(process.cwd(), 'views'));
+
   app.engine('hbs', engine({
     extname: '.hbs',
     layoutsDir: join(process.cwd(), 'views', 'layouts'),
@@ -83,11 +98,12 @@ async function bootstrap(): Promise<void> {
       array: (...args: unknown[]) => args.slice(0, -1),
       urlencode: (value: unknown) => encodeURIComponent(String(value ?? '')),
       initial: (value: unknown) => String(value ?? '?').trim().charAt(0).toUpperCase() || '?',
-      datetime: (value: unknown) => {
+      datetime: (value: unknown, options: { data?: { root?: { lang?: string } } }) => {
         if (!value) return '';
         const date = new Date(String(value));
         if (Number.isNaN(date.getTime())) return String(value);
-        return new Intl.DateTimeFormat('es', {
+        const lang = normalizeLanguage(options?.data?.root?.lang);
+        return new Intl.DateTimeFormat(lang, {
           day: '2-digit',
           month: 'short',
           year: 'numeric',
@@ -95,6 +111,24 @@ async function bootstrap(): Promise<void> {
           minute: '2-digit',
           timeZone: 'UTC',
         }).format(date);
+      },
+      t: function (this: Record<string, unknown>, key: string, options?: { data?: { root?: Record<string, unknown> }; hash?: Record<string, unknown> }) {
+        const root = options?.data?.root;
+        const lang = normalizeLanguage(root?.lang ?? this?.lang);
+        const params: Record<string, unknown> = {
+          ...(root ?? {}),
+          ...(typeof this === 'object' && this !== null ? this : {}),
+          ...(options?.hash ?? {}),
+        };
+        return i18n.translate(lang, key, params);
+      },
+      role: function (this: Record<string, unknown>, value: unknown, options?: { data?: { root?: Record<string, unknown> } }) {
+        const root = options?.data?.root;
+        const lang = normalizeLanguage(root?.lang ?? this?.lang);
+        const name = String(value ?? '');
+        const key = `roles.${name}`;
+        const label = i18n.translate(lang, key);
+        return label === key ? name : label;
       },
     },
   }));

@@ -2,6 +2,7 @@ import { Controller, Get, Param, Post, Render, Req, Res, UseGuards } from '@nest
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { EnvironmentsService } from '../environments/environments.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
@@ -16,6 +17,7 @@ export class VersionsController {
     private readonly versions: VersionsService,
     private readonly environments: EnvironmentsService,
     private readonly access: ProjectAccessService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
@@ -32,7 +34,7 @@ export class VersionsController {
       this.access.getPermissions(request.user!, projectId),
     ]);
     return {
-      title: `${context.project.name} · Historial · ${context.active?.label ?? ''}`.trim(),
+      title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'versions.subtitle')} · ${context.active?.label ?? ''}`.trim(),
       projectId,
       environmentId,
       section: 'versions',
@@ -59,7 +61,7 @@ export class VersionsController {
       this.access.getPermissions(request.user!, projectId),
     ]);
     return {
-      title: `${context.project.name} · Versión v${version.versionNumber}`,
+      title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'versions.versionCol')} v${version.versionNumber}`,
       projectId,
       environmentId,
       section: 'versions',

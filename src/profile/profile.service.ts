@@ -8,7 +8,10 @@ import { PrismaService } from '../prisma/prisma.service';
 export interface Profile {
   id: string;
   email: string;
+  firstName: string | null;
+  lastName: string | null;
   role: UserRole;
+  languagePreference: string;
   isActive: boolean;
   mfaEnabled: boolean;
   mfaEnabledAt: Date | null;
@@ -31,7 +34,10 @@ export class ProfileService {
       select: {
         id: true,
         email: true,
+        firstName: true,
+        lastName: true,
         role: true,
+        languagePreference: true,
         isActive: true,
         mfaEnabled: true,
         mfaEnabledAt: true,
@@ -44,6 +50,26 @@ export class ProfileService {
       ? await this.prisma.mfaRecoveryCode.count({ where: { userId, usedAt: null } })
       : 0;
     return { ...user, mfaRecoveryCodesRemaining };
+  }
+
+  async updateLanguage(userId: string, language: 'en' | 'es'): Promise<'en' | 'es'> {
+    if (language !== 'en' && language !== 'es') {
+      throw new BadRequestException('Unsupported language');
+    }
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: { id: userId },
+        data: { languagePreference: language },
+      });
+      await this.audit.record(transaction, {
+        actorUserId: userId,
+        action: 'LANGUAGE_UPDATED',
+        resourceType: 'User',
+        resourceId: userId,
+        metadata: { language },
+      });
+    });
+    return language;
   }
 
   async changePassword(

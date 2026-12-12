@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { IntegrationType, UserRole } from '../prisma/client';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
+import { I18nService, normalizeLanguage, type SupportedLanguage } from '../i18n/i18n.service';
 import { SaveIntegrationDto } from './dto/integration.dto';
 import { IntegrationsService } from './integrations.service';
 
@@ -13,20 +14,22 @@ export class IntegrationsController {
   constructor(
     private readonly integrations: IntegrationsService,
     private readonly sessions: SessionService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
   @Render('admin/integrations')
   async index(@Req() request: Request) {
+    const lang = normalizeLanguage(request.lang);
     const flash = request.sessionId ? await this.sessions.consumeFlash(request.sessionId) : undefined;
     const integrations = await this.integrations.list();
     return {
-      title: 'Integraciones',
+      title: this.i18n.translate(lang, 'integrations.title'),
       user: request.user,
       flash,
       integrations: integrations.map((integration) => ({
         ...integration,
-        typeLabel: this.typeLabel(integration.type),
+        typeLabel: this.typeLabel(integration.type, lang),
         supportsTargets: this.integrations.supportsTargets(integration.type),
       })),
     };
@@ -35,40 +38,42 @@ export class IntegrationsController {
   @Get('new')
   @Render('admin/integration-form')
   newForm(@Req() request: Request) {
+    const lang = normalizeLanguage(request.lang);
     return {
-      title: 'Nueva integración',
+      title: this.i18n.translate(lang, 'integrations.create'),
       user: request.user,
       editing: false,
       integration: null,
       configJson: JSON.stringify(this.exampleConfig(IntegrationType.WEBHOOK), null, 2),
-      types: this.typeOptions(),
+      types: this.typeOptions(lang),
     };
   }
 
   @Get(':id/edit')
   @Render('admin/integration-form')
   async edit(@Param('id') id: string, @Req() request: Request) {
+    const lang = normalizeLanguage(request.lang);
     const integration = await this.integrations.get(id);
     const config = await this.integrations.getConfig(id);
     return {
-      title: 'Editar integración',
+      title: this.i18n.translate(lang, 'integrations.editTitle'),
       user: request.user,
       editing: true,
       integration,
       configJson: JSON.stringify(config, null, 2),
-      types: this.typeOptions(),
+      types: this.typeOptions(lang),
     };
   }
 
   @Post()
   async create(@Body() dto: SaveIntegrationDto, @Req() request: Request, @Res() response: Response): Promise<void> {
     try {
-      const config = this.parseJson(dto.configJson);
+      const config = this.parseJson(dto.configJson, normalizeLanguage(request.lang));
       await this.integrations.create(dto.type, dto.name, config, dto.description);
-      await this.sessions.setFlash(request.sessionId!, 'Integración creada correctamente');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.integrationCreated'));
       response.redirect('/admin/integrations');
     } catch (error: unknown) {
-      await this.sessions.setFlash(request.sessionId!, this.message(error), 'error');
+      await this.sessions.setFlash(request.sessionId!, this.message(error, normalizeLanguage(request.lang)), 'error');
       response.redirect('/admin/integrations/new');
     }
   }
@@ -81,12 +86,12 @@ export class IntegrationsController {
     @Res() response: Response,
   ): Promise<void> {
     try {
-      const config = this.parseJson(dto.configJson);
+      const config = this.parseJson(dto.configJson, normalizeLanguage(request.lang));
       await this.integrations.update(id, dto.name, config, dto.description);
-      await this.sessions.setFlash(request.sessionId!, 'Integración actualizada correctamente');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.integrationUpdated'));
       response.redirect('/admin/integrations');
     } catch (error: unknown) {
-      await this.sessions.setFlash(request.sessionId!, this.message(error), 'error');
+      await this.sessions.setFlash(request.sessionId!, this.message(error, normalizeLanguage(request.lang)), 'error');
       response.redirect(`/admin/integrations/${id}/edit`);
     }
   }
@@ -94,7 +99,7 @@ export class IntegrationsController {
   @Post(':id/delete')
   async remove(@Param('id') id: string, @Req() request: Request, @Res() response: Response): Promise<void> {
     await this.integrations.remove(id);
-    await this.sessions.setFlash(request.sessionId!, 'Integración eliminada');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.integrationDeleted'));
     response.redirect('/admin/integrations');
   }
 
@@ -104,7 +109,7 @@ export class IntegrationsController {
       const message = await this.integrations.test(id, request.user!.id);
       await this.sessions.setFlash(request.sessionId!, message);
     } catch (error: unknown) {
-      await this.sessions.setFlash(request.sessionId!, this.message(error), 'error');
+      await this.sessions.setFlash(request.sessionId!, this.message(error, normalizeLanguage(request.lang)), 'error');
     }
     response.redirect('/admin/integrations');
   }
@@ -112,24 +117,28 @@ export class IntegrationsController {
   @Get(':id/targets')
   @Render('admin/integration-targets')
   async targets(@Param('id') id: string, @Req() request: Request) {
+    const lang = normalizeLanguage(request.lang);
     const [integration, targets, projects] = await Promise.all([
       this.integrations.get(id),
       this.integrations.listTargets(id),
       this.integrations.listProjectsWithEnvironments(),
     ]);
     return {
-      title: 'Destinos de integración',
+      title: this.i18n.translate(lang, 'integrations.targets'),
       user: request.user,
       integration,
-      typeLabel: this.typeLabel(integration.type),
+      typeLabel: this.typeLabel(integration.type, lang),
       targets: targets.map((target) => ({
         ...target,
         scopeLabel:
           target.scopeType === 'GLOBAL'
-            ? 'Global'
+            ? this.i18n.translate(lang, 'integrations.scopeGlobal')
             : target.scopeType === 'PROJECT'
-              ? `Proyecto · ${target.project?.name ?? target.projectId}`
-              : `Ambiente · ${target.project?.name ?? ''} / ${target.environment?.label ?? target.environmentId}`,
+              ? this.i18n.translate(lang, 'integrations.scopeProject', { name: target.project?.name ?? target.projectId })
+              : this.i18n.translate(lang, 'integrations.scopeEnvironment', {
+                  project: target.project?.name ?? '',
+                  environment: target.environment?.label ?? target.environmentId,
+                }),
         configJson: JSON.stringify(target.config ?? {}, null, 2),
       })),
       projects,
@@ -144,16 +153,16 @@ export class IntegrationsController {
     @Res() response: Response,
   ): Promise<void> {
     try {
-      const config = body.configJson?.trim() ? this.parseJson(body.configJson) : undefined;
+      const config = body.configJson?.trim() ? this.parseJson(body.configJson, normalizeLanguage(request.lang)) : undefined;
       await this.integrations.createTarget(id, {
         scopeType: body.scopeType ?? '',
         projectId: body.projectId,
         environmentId: body.environmentId,
         config,
       });
-      await this.sessions.setFlash(request.sessionId!, 'Destino guardado');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.targetSaved'));
     } catch (error: unknown) {
-      await this.sessions.setFlash(request.sessionId!, this.message(error), 'error');
+      await this.sessions.setFlash(request.sessionId!, this.message(error, normalizeLanguage(request.lang)), 'error');
     }
     response.redirect(`/admin/integrations/${id}/targets`);
   }
@@ -166,7 +175,7 @@ export class IntegrationsController {
     @Res() response: Response,
   ): Promise<void> {
     await this.integrations.deleteTarget(id, targetId);
-    await this.sessions.setFlash(request.sessionId!, 'Destino eliminado');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.targetDeleted'));
     response.redirect(`/admin/integrations/${id}/targets`);
   }
 
@@ -179,70 +188,70 @@ export class IntegrationsController {
   @Get('google-drive/oauth/callback')
   async oauthCallback(@Query('code') code: string, @Query('state') state: string, @Req() request: Request, @Res() response: Response): Promise<void> {
     await this.integrations.completeGoogleOAuth(code, state);
-    await this.sessions.setFlash(request.sessionId!, 'Google OAuth completado correctamente');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.googleOAuthCompleted'));
     response.redirect('/admin/integrations');
   }
 
-  private parseJson(value: string): unknown {
+  private parseJson(value: string, lang: SupportedLanguage): unknown {
     try {
       return JSON.parse(value);
     } catch {
-      throw new BadRequestException('La configuración debe ser JSON válido');
+      throw new BadRequestException(this.i18n.translate(lang, 'integrations.invalidJson'));
     }
   }
 
-  private message(error: unknown): string {
-    return error instanceof Error ? error.message.slice(0, 500) : 'No se pudo completar la operación';
+  private message(error: unknown, lang: SupportedLanguage): string {
+    return error instanceof Error ? error.message.slice(0, 500) : this.i18n.translate(lang, 'common.operationFailed');
   }
 
-  private typeLabel(type: IntegrationType): string {
+  private typeLabel(type: IntegrationType, lang: SupportedLanguage): string {
     switch (type) {
-      case IntegrationType.S3: return 'S3 / S3-compatible';
-      case IntegrationType.GOOGLE_DRIVE: return 'Google Drive';
-      case IntegrationType.SMTP: return 'SMTP';
-      case IntegrationType.WEBHOOK: return 'Webhook genérico';
-      case IntegrationType.SLACK: return 'Slack';
-      case IntegrationType.TEAMS: return 'Microsoft Teams';
+      case IntegrationType.S3: return this.i18n.translate(lang, 'integrations.types.S3.label');
+      case IntegrationType.GOOGLE_DRIVE: return this.i18n.translate(lang, 'integrations.types.GOOGLE_DRIVE.label');
+      case IntegrationType.SMTP: return this.i18n.translate(lang, 'integrations.types.SMTP.label');
+      case IntegrationType.WEBHOOK: return this.i18n.translate(lang, 'integrations.types.WEBHOOK.label');
+      case IntegrationType.SLACK: return this.i18n.translate(lang, 'integrations.types.SLACK.label');
+      case IntegrationType.TEAMS: return this.i18n.translate(lang, 'integrations.types.TEAMS.label');
       default: return type;
     }
   }
 
-  private typeOptions() {
+  private typeOptions(lang: SupportedLanguage) {
     const options = [
       {
         value: IntegrationType.S3,
-        label: this.typeLabel(IntegrationType.S3),
-        description: 'Sube archivos .env a un bucket S3 o compatible.',
+        label: this.typeLabel(IntegrationType.S3, lang),
+        description: this.i18n.translate(lang, 'integrations.types.S3.description'),
         example: this.exampleConfig(IntegrationType.S3),
       },
       {
         value: IntegrationType.GOOGLE_DRIVE,
-        label: this.typeLabel(IntegrationType.GOOGLE_DRIVE),
-        description: 'Sube archivos .env a una carpeta de Google Drive.',
+        label: this.typeLabel(IntegrationType.GOOGLE_DRIVE, lang),
+        description: this.i18n.translate(lang, 'integrations.types.GOOGLE_DRIVE.description'),
         example: this.exampleConfig(IntegrationType.GOOGLE_DRIVE),
       },
       {
         value: IntegrationType.SMTP,
-        label: this.typeLabel(IntegrationType.SMTP),
-        description: 'Envía archivos .env por correo electrónico.',
+        label: this.typeLabel(IntegrationType.SMTP, lang),
+        description: this.i18n.translate(lang, 'integrations.types.SMTP.description'),
         example: this.exampleConfig(IntegrationType.SMTP),
       },
       {
         value: IntegrationType.WEBHOOK,
-        label: this.typeLabel(IntegrationType.WEBHOOK),
-        description: 'Envía eventos del sistema a una URL HTTP con firma HMAC opcional.',
+        label: this.typeLabel(IntegrationType.WEBHOOK, lang),
+        description: this.i18n.translate(lang, 'integrations.types.WEBHOOK.description'),
         example: this.exampleConfig(IntegrationType.WEBHOOK),
       },
       {
         value: IntegrationType.SLACK,
-        label: this.typeLabel(IntegrationType.SLACK),
-        description: 'Notifica eventos en un canal de Slack mediante Incoming Webhook.',
+        label: this.typeLabel(IntegrationType.SLACK, lang),
+        description: this.i18n.translate(lang, 'integrations.types.SLACK.description'),
         example: this.exampleConfig(IntegrationType.SLACK),
       },
       {
         value: IntegrationType.TEAMS,
-        label: this.typeLabel(IntegrationType.TEAMS),
-        description: 'Notifica eventos en Microsoft Teams mediante webhook.',
+        label: this.typeLabel(IntegrationType.TEAMS, lang),
+        description: this.i18n.translate(lang, 'integrations.types.TEAMS.description'),
         example: this.exampleConfig(IntegrationType.TEAMS),
       },
     ];

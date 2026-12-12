@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from '@nestj
 import { TagsService } from './tags.service';
 
 const projectId = 'project-1';
-const actor = { id: 'user-1', email: 'user@example.com', role: 'USER' as const, isActive: true };
+const actor = { id: 'user-1', email: 'user@example.com', role: 'EDITOR' as const, isActive: true };
 
 function createFixture(options: { accessDenied?: boolean } = {}) {
   const client: Record<string, any> = {

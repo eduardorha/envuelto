@@ -38,13 +38,13 @@ describe('ProjectAccessService', () => {
     it('allows a user with membership', async () => {
       const { service } = createService({ membership: { role: ProjectRole.VIEWER } });
 
-      await expect(service.canAccess(user(UserRole.USER), 'project-1')).resolves.toBe(true);
+      await expect(service.canAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBe(true);
     });
 
     it('denies a user without membership', async () => {
       const { service } = createService({ membership: null });
 
-      await expect(service.canAccess(user(UserRole.USER), 'project-1')).resolves.toBe(false);
+      await expect(service.canAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBe(false);
     });
   });
 
@@ -58,13 +58,13 @@ describe('ProjectAccessService', () => {
     it('throws Forbidden when the user has no membership', async () => {
       const { service } = createService({ membership: null });
 
-      await expect(service.assertAccess(user(UserRole.USER), 'project-1')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.assertAccess(user(UserRole.EDITOR), 'project-1')).rejects.toBeInstanceOf(ForbiddenException);
     });
 
     it('resolves when the user has access', async () => {
       const { service } = createService({ membership: { role: ProjectRole.EDITOR } });
 
-      await expect(service.assertAccess(user(UserRole.USER), 'project-1')).resolves.toBeUndefined();
+      await expect(service.assertAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBeUndefined();
     });
   });
 
@@ -79,13 +79,13 @@ describe('ProjectAccessService', () => {
     it('returns the membership role', async () => {
       const { service } = createService({ membership: { role: ProjectRole.APPROVER } });
 
-      await expect(service.getMemberRole(user(UserRole.USER), 'project-1')).resolves.toBe(ProjectRole.APPROVER);
+      await expect(service.getMemberRole(user(UserRole.EDITOR), 'project-1')).resolves.toBe(ProjectRole.APPROVER);
     });
 
     it('returns null when there is no membership', async () => {
       const { service } = createService({ membership: null });
 
-      await expect(service.getMemberRole(user(UserRole.USER), 'project-1')).resolves.toBeNull();
+      await expect(service.getMemberRole(user(UserRole.EDITOR), 'project-1')).resolves.toBeNull();
     });
   });
 
@@ -93,7 +93,7 @@ describe('ProjectAccessService', () => {
     it('maps the membership role into permissions', async () => {
       const { service } = createService({ membership: { role: ProjectRole.EDITOR } });
 
-      const permissions = await service.getPermissions(user(UserRole.USER), 'project-1');
+      const permissions = await service.getPermissions(user(UserRole.EDITOR), 'project-1');
 
       expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
       expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
@@ -102,7 +102,7 @@ describe('ProjectAccessService', () => {
     it('returns an empty set for a user without membership', async () => {
       const { service } = createService({ membership: null });
 
-      const permissions = await service.getPermissions(user(UserRole.USER), 'project-1');
+      const permissions = await service.getPermissions(user(UserRole.EDITOR), 'project-1');
 
       expect(permissions.size).toBe(0);
     });
@@ -113,10 +113,10 @@ describe('ProjectAccessService', () => {
       const { service } = createService({ membership: { role: ProjectRole.EDITOR } });
 
       await expect(
-        service.hasPermissions(user(UserRole.USER), 'project-1', [ProjectPermissions.WRITE_VARIABLES]),
+        service.hasPermissions(user(UserRole.EDITOR), 'project-1', [ProjectPermissions.WRITE_VARIABLES]),
       ).resolves.toBe(true);
       await expect(
-        service.hasPermissions(user(UserRole.USER), 'project-1', [
+        service.hasPermissions(user(UserRole.EDITOR), 'project-1', [
           ProjectPermissions.WRITE_VARIABLES,
           ProjectPermissions.APPROVE_CHANGES,
         ]),
@@ -129,7 +129,7 @@ describe('ProjectAccessService', () => {
       const { service } = createService({ project: null });
 
       await expect(
-        service.assertPermissions(user(UserRole.USER), 'missing', [ProjectPermissions.READ_VARIABLES]),
+        service.assertPermissions(user(UserRole.EDITOR), 'missing', [ProjectPermissions.READ_VARIABLES]),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -137,7 +137,7 @@ describe('ProjectAccessService', () => {
       const { service } = createService({ membership: { role: ProjectRole.VIEWER } });
 
       await expect(
-        service.assertPermissions(user(UserRole.USER), 'project-1', [ProjectPermissions.APPROVE_CHANGES]),
+        service.assertPermissions(user(UserRole.EDITOR), 'project-1', [ProjectPermissions.APPROVE_CHANGES]),
       ).rejects.toThrow(/APPROVE_CHANGES/);
     });
 
@@ -145,7 +145,7 @@ describe('ProjectAccessService', () => {
       const { service } = createService({ membership: { role: ProjectRole.OPERATOR } });
 
       await expect(
-        service.assertPermissions(user(UserRole.USER), 'project-1', [
+        service.assertPermissions(user(UserRole.EDITOR), 'project-1', [
           ProjectPermissions.WRITE_VARIABLES,
           ProjectPermissions.EXECUTE_BULK_OPERATIONS,
         ]),

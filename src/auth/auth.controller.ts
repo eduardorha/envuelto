@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post, Query, Render, Req, Res } from '@nestjs/co
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import { setRequestActor } from '../common/request-context';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { SsoConfigService } from '../sso/sso-config.service';
 import { CsrfService } from '../security/csrf.service';
 import { AuthService } from './auth.service';
@@ -22,6 +23,7 @@ export class AuthController {
     private readonly mfa: MfaService,
     private readonly ssoConfig: SsoConfigService,
     private readonly csrf: CsrfService,
+    private readonly i18n: I18nService,
     configService: ConfigService,
   ) {
     this.cookieName = configService.getOrThrow<string>('app.sessionCookieName');
@@ -31,11 +33,16 @@ export class AuthController {
 
   @Get('login')
   @Render('auth/login')
-  async loginPage(@Req() request: Request, @Query('restored') restored?: string): Promise<Record<string, unknown>> {
+  async loginPage(
+    @Req() request: Request,
+    @Query('restored') restored?: string,
+    @Query('invited') invited?: string,
+  ): Promise<Record<string, unknown>> {
     return {
       user: request.user,
-      title: 'Iniciar sesión',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'auth.loginPage'),
       restored: restored === '1',
+      invited: invited === '1',
       sso: await this.ssoConfig.getPublicConfig(),
     };
   }
@@ -50,10 +57,11 @@ export class AuthController {
     this.clearMfaCookie(response);
     const sso = await this.ssoConfig.getPublicConfig();
 
+    const lang = normalizeLanguage(request.lang);
     if (sso.enabled && !sso.allowLocalLogin) {
       response.status(403).render('auth/login', {
-        title: 'Iniciar sesión',
-        error: 'El acceso local está deshabilitado. Usa el proveedor de identidad.',
+        title: this.i18n.translate(lang, 'auth.loginPage'),
+        error: this.i18n.translate(lang, 'auth.localLoginDisabled'),
         sso,
       });
       return;
@@ -62,7 +70,7 @@ export class AuthController {
     const target = this.loginTarget(dto.email, request);
     const currentState = await this.authEvents.lockState(target.email, target.ipAddress);
     if (currentState.locked) {
-      this.renderLocked(response, target.email, currentState.retryAfterSeconds, sso);
+      this.renderLocked(response, target.email, currentState.retryAfterSeconds, sso, lang);
       return;
     }
 
@@ -70,13 +78,13 @@ export class AuthController {
     if (!user) {
       const failedState = await this.authEvents.registerFailure(target);
       if (failedState.locked) {
-        this.renderLocked(response, target.email, failedState.retryAfterSeconds, sso);
+        this.renderLocked(response, target.email, failedState.retryAfterSeconds, sso, lang);
         return;
       }
 
       response.status(401).render('auth/login', {
-        title: 'Iniciar sesión',
-        error: 'Correo o contraseña inválidos.',
+        title: this.i18n.translate(lang, 'auth.loginPage'),
+        error: this.i18n.translate(lang, 'auth.errors.invalidCredentials'),
         email: dto.email,
         sso,
       });
@@ -115,7 +123,7 @@ export class AuthController {
     }
 
     response.render('auth/mfa', {
-      title: 'Verificación en dos pasos',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'auth.mfaHeroTitle'),
       user: undefined,
       email: challenge.email,
       error: null,
@@ -129,6 +137,7 @@ export class AuthController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    const lang = normalizeLanguage(request.lang);
     const challenge = await this.mfa.resolveChallenge(this.readCookie(request.headers.cookie ?? '', this.mfaCookieName));
     if (!challenge) {
       this.clearMfaCookie(response);
@@ -143,8 +152,8 @@ export class AuthController {
         this.clearMfaCookie(response);
         const sso = await this.ssoConfig.getPublicConfig().catch(() => undefined);
         response.status(429).render('auth/login', {
-          title: 'Iniciar sesión',
-          error: 'Demasiados intentos de verificación. Inicia sesión de nuevo.',
+          title: this.i18n.translate(lang, 'auth.loginPage'),
+          error: this.i18n.translate(lang, 'auth.errors.mfaTooManyAttempts'),
           email: challenge.email,
           sso,
         });
@@ -152,10 +161,10 @@ export class AuthController {
       }
 
       response.status(401).render('auth/mfa', {
-        title: 'Verificación en dos pasos',
+        title: this.i18n.translate(lang, 'auth.mfaHeroTitle'),
         user: undefined,
         email: challenge.email,
-        error: 'El código no es válido. Inténtalo de nuevo.',
+        error: this.i18n.translate(lang, 'auth.errors.invalidMfaCode'),
         attemptsLeft: Math.max(0, this.mfa.maxAttempts - state.attempts),
       });
       return;
@@ -213,13 +222,14 @@ export class AuthController {
     response: Response,
     email: string,
     retryAfterSeconds: number,
-    sso?: { enabled: boolean; allowLocalLogin: boolean; providerName: string },
+    sso: { enabled: boolean; allowLocalLogin: boolean; providerName: string } | undefined,
+    lang: 'en' | 'es',
   ): void {
     const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
     response.setHeader('Retry-After', String(retryAfterSeconds));
     response.status(429).render('auth/login', {
-      title: 'Iniciar sesión',
-      error: `Demasiados intentos de inicio de sesión. Espera ${minutes} minuto${minutes === 1 ? '' : 's'} e inténtalo de nuevo.`,
+      title: this.i18n.translate(lang, 'auth.loginPage'),
+      error: this.i18n.translate(lang, 'auth.errors.tooManyAttempts', { minutes }),
       email,
       sso,
     });

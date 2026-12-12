@@ -21,6 +21,7 @@ import { MfaService } from '../auth/mfa.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CsrfService } from '../security/csrf.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { BACKUP_CONFIRMATION_PHRASE } from './backup.constants';
 import { BACKUP_MIME_TYPE } from './backup-crypto';
 import { backupHardMaxSizeBytes, backupMaxSizeMb, backupUploadDirectory } from './backup-paths';
@@ -45,6 +46,7 @@ export class BackupsController {
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
     private readonly csrf: CsrfService,
+    private readonly i18n: I18nService,
     configService: ConfigService,
   ) {
     this.sessionCookieName = configService.getOrThrow<string>('app.sessionCookieName');
@@ -55,9 +57,9 @@ export class BackupsController {
   @Render('admin/backups')
   async index(@Req() request: Request) {
     return {
-      title: 'Respaldos',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.title'),
       user: request.user,
-      stats: await this.backups.getSystemStats(),
+      stats: await this.statsFor(request),
       maxSizeMb: backupMaxSizeMb(),
       error: null,
     };
@@ -70,7 +72,7 @@ export class BackupsController {
     @Res() response: Response,
   ): Promise<void> {
     if (dto.passphrase !== dto.passphraseConfirm) {
-      await this.renderIndex(response, request, 'Las contraseñas del respaldo no coinciden.');
+      await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.passphraseMismatch'));
       return;
     }
 
@@ -85,7 +87,7 @@ export class BackupsController {
           metadata: { reason: 'invalid_current_password' },
         })
         .catch(() => undefined);
-      await this.renderIndex(response, request, 'La contraseña actual no es correcta.');
+      await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.currentPasswordInvalid'));
       return;
     }
 
@@ -101,7 +103,7 @@ export class BackupsController {
             metadata: { reason: 'invalid_mfa' },
           })
           .catch(() => undefined);
-        await this.renderIndex(response, request, 'El código MFA no es válido.');
+        await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.mfaInvalid'));
         return;
       }
     }
@@ -131,7 +133,7 @@ export class BackupsController {
     response.status(200).download(snapshot.path, snapshot.fileName, (error) => {
       void this.backups.removeFile(snapshot.path);
       if (error && !response.headersSent) {
-        response.status(500).send('No se pudo descargar el respaldo.');
+        response.status(500).send(this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.downloadFailed'));
       }
     });
   }
@@ -150,7 +152,7 @@ export class BackupsController {
     @UploadedFile() file: UploadedBackupFile | undefined,
     @Res() response: Response,
   ): Promise<void> {
-    if (!file) throw new BadRequestException('Selecciona un archivo de respaldo.');
+    if (!file) throw new BadRequestException(this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.selectFile'));
     const staged = await this.backups.stageUploadedFile(file, request.user!.id);
 
     let inspection: BackupInspection;
@@ -166,15 +168,18 @@ export class BackupsController {
         .isStagedEncrypted(staged.id, request.user!.id)
         .catch(() => false);
       await this.backups.discardStaged(staged.id);
-      const message = error instanceof Error ? error.message : 'No se pudo analizar el respaldo.';
+      const message = error instanceof Error ? error.message : this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.analyzeFailed');
       response.status(400).render('admin/backup-preview', {
-        title: 'Revisar respaldo',
+        title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.reviewTitle'),
         user: request.user,
-        inspection: this.backups.createFailedInspection(
-          staged.fileName,
-          staged.size,
-          encrypted,
-          message,
+        inspection: this.localizeInspection(
+          this.backups.createFailedInspection(
+            staged.fileName,
+            staged.size,
+            encrypted,
+            message,
+          ),
+          request,
         ),
         importId: null,
         error: null,
@@ -185,9 +190,9 @@ export class BackupsController {
     if (inspection.errors.length) {
       await this.backups.discardStaged(staged.id);
       response.status(400).render('admin/backup-preview', {
-        title: 'Revisar respaldo',
+        title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.reviewTitle'),
         user: request.user,
-        inspection,
+        inspection: this.localizeInspection(inspection, request),
         importId: null,
         error: null,
       });
@@ -195,9 +200,9 @@ export class BackupsController {
     }
 
     response.status(200).render('admin/backup-preview', {
-      title: 'Revisar respaldo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.reviewTitle'),
       user: request.user,
-      inspection,
+      inspection: this.localizeInspection(inspection, request),
       importId: staged.id,
       error: null,
     });
@@ -210,11 +215,12 @@ export class BackupsController {
     @Res() response: Response,
   ): Promise<void> {
     if (dto.confirmation.trim().toUpperCase() !== BACKUP_CONFIRMATION_PHRASE) {
+      const lang = normalizeLanguage(request.lang);
       await this.renderPreviewError(
         response,
         request,
         dto.importId,
-        `Escribe ${BACKUP_CONFIRMATION_PHRASE} para confirmar la importación.`,
+        this.i18n.translate(lang, 'backups.errors.confirmation', { phrase: BACKUP_CONFIRMATION_PHRASE }),
         dto.passphrase,
       );
       return;
@@ -226,7 +232,7 @@ export class BackupsController {
         response,
         request,
         dto.importId,
-        'La contraseña actual no es correcta.',
+        this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.currentPasswordInvalid'),
         dto.passphrase,
       );
       return;
@@ -239,7 +245,7 @@ export class BackupsController {
           response,
           request,
           dto.importId,
-          'El código MFA no es válido.',
+          this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.mfaInvalid'),
           dto.passphrase,
         );
         return;
@@ -253,7 +259,7 @@ export class BackupsController {
         response,
         request,
         dto.importId,
-        error instanceof Error ? error.message : 'No se pudo importar el respaldo.',
+        error instanceof Error ? error.message : this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.importFailed'),
         dto.passphrase,
       );
       return;
@@ -271,12 +277,31 @@ export class BackupsController {
 
   private async renderIndex(response: Response, request: Request, error: string): Promise<void> {
     response.status(400).render('admin/backups', {
-      title: 'Respaldos',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.title'),
       user: request.user,
-      stats: await this.backups.getSystemStats(),
+      stats: await this.statsFor(request),
       maxSizeMb: backupMaxSizeMb(),
       error,
     });
+  }
+
+  private async statsFor(request: Request): Promise<Array<{ label: string; value: number }>> {
+    const lang = normalizeLanguage(request.lang);
+    return (await this.backups.getSystemStats()).map((stat) => ({
+      ...stat,
+      label: this.i18n.translate(lang, stat.label),
+    }));
+  }
+
+  private localizeInspection(inspection: BackupInspection, request: Request): BackupInspection {
+    const lang = normalizeLanguage(request.lang);
+    return {
+      ...inspection,
+      counts: inspection.counts.map((count) => ({
+        ...count,
+        label: this.i18n.translate(lang, count.label),
+      })),
+    };
   }
 
   private async renderPreviewError(
@@ -291,9 +316,9 @@ export class BackupsController {
       .catch(() => null);
     if (!inspection) throw new BadRequestException(error);
     response.status(400).render('admin/backup-preview', {
-      title: 'Revisar respaldo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'backups.reviewTitle'),
       user: request.user,
-      inspection,
+      inspection: this.localizeInspection(inspection, request),
       importId,
       error,
     });

@@ -1,9 +1,11 @@
-import { IntegrationType } from '../prisma/client';
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Render, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { IntegrationType, UserRole } from '../prisma/client';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, Render, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { SessionService } from '../auth/session.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
@@ -34,6 +36,7 @@ export class EnvFilesController {
     private readonly integrations: IntegrationsService,
     private readonly sessions: SessionService,
     private readonly policy: EnvironmentPolicyService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get('variables/import')
@@ -41,8 +44,9 @@ export class EnvFilesController {
   @Render('env-file/upload')
   async uploadPage(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Req() request: Request) {
     const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     return {
-      title: `${environment.project.name} · Importar .env · ${environment.label}`,
+      title: `${environment.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'variables.import')} · ${environment.label}`,
       projectId,
       environmentId,
       environment,
@@ -61,6 +65,8 @@ export class EnvFilesController {
     @Res() response: Response,
   ): Promise<void> {
     if (!file) throw new BadRequestException('A .env file is required');
+    const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     const submission = await this.imports.receive(projectId, environmentId, request.user!, file.originalname, file.buffer);
     response.redirect(`/projects/${projectId}/environments/${environmentId}/env-imports/${submission.id}`);
   }
@@ -75,8 +81,9 @@ export class EnvFilesController {
     @Req() request: Request,
   ) {
     const data = await this.imports.getPreview(projectId, environmentId, importId);
+    this.assertNonProductionForEditor(request.user!, data.submission.environment);
     return {
-      title: `${data.submission.environment.project.name} · Revisar importación · ${data.submission.environment.label}`,
+      title: `${data.submission.environment.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'envFile.previewTitle')} · ${data.submission.environment.label}`,
       projectId,
       environmentId,
       user: request.user,
@@ -95,13 +102,16 @@ export class EnvFilesController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     const result = await this.imports.apply(projectId, environmentId, importId, request.user!, dto);
+    const lang = normalizeLanguage(request.lang);
     if (result.applied) {
-      await this.sessions.setFlash(request.sessionId!, 'Importación aplicada correctamente; se creó una nueva versión');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(lang, 'flash.importApplied'));
       response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
       return;
     }
-    await this.sessions.setFlash(request.sessionId!, 'Solicitud de aprobación creada; un aprobador debe revisarla');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(lang, 'flash.approvalRequested'));
     response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
   }
 
@@ -126,6 +136,7 @@ export class EnvFilesController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    this.assertCanExport(request.user!);
     const current = await this.imports.getCurrentValues(projectId, environmentId);
     const content = this.files.generate(current.variables);
     await this.audit.record(this.prisma, {
@@ -145,25 +156,43 @@ export class EnvFilesController {
   @Post('variables/export/s3')
   @RequireProjectPermission(ProjectPermissions.EXPORT_VALUES)
   async exportS3(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Req() request: Request, @Res() response: Response): Promise<void> {
+    this.assertCanExport(request.user!);
     await this.deliver(IntegrationType.S3, projectId, environmentId, request.user!.id);
-    await this.sessions.setFlash(request.sessionId!, 'El archivo .env fue enviado exitosamente a S3');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.exportS3'));
     response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
   }
 
   @Post('variables/export/google-drive')
   @RequireProjectPermission(ProjectPermissions.EXPORT_VALUES)
   async exportGoogleDrive(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Req() request: Request, @Res() response: Response): Promise<void> {
+    this.assertCanExport(request.user!);
     await this.deliver(IntegrationType.GOOGLE_DRIVE, projectId, environmentId, request.user!.id);
-    await this.sessions.setFlash(request.sessionId!, 'El archivo .env fue enviado exitosamente a Google Drive');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.exportDrive'));
     response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
   }
 
   @Post('variables/export/email')
   @RequireProjectPermission(ProjectPermissions.EXPORT_VALUES)
   async exportEmail(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Body() dto: DeliveryEmailDto, @Req() request: Request, @Res() response: Response): Promise<void> {
+    this.assertCanExport(request.user!);
     await this.deliver(IntegrationType.SMTP, projectId, environmentId, request.user!.id, dto.recipient);
-    await this.sessions.setFlash(request.sessionId!, 'El archivo .env fue enviado exitosamente por email');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.exportEmail'));
     response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
+  }
+
+  private assertNonProductionForEditor(
+    user: Express.User,
+    environment: { name: string; label?: string | null },
+  ): void {
+    if (user.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot import variables into production environments');
+    }
+  }
+
+  private assertCanExport(user: Express.User): void {
+    if (user.role === UserRole.EDITOR) {
+      throw new ForbiddenException('Editors cannot export environment variables');
+    }
   }
 
   private async deliver(type: IntegrationType, projectId: string, environmentId: string, userId: string, recipient?: string): Promise<void> {

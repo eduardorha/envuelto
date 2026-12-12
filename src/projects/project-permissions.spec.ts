@@ -15,7 +15,7 @@ const user = (role: UserRole): Express.User => ({
 
 describe('project permission matrix', () => {
   it('grants VIEWER only read access to variables', () => {
-    const permissions = permissionsFor(user(UserRole.USER), ProjectRole.VIEWER);
+    const permissions = permissionsFor(user(UserRole.EDITOR), ProjectRole.VIEWER);
 
     expect(permissions.has(ProjectPermissions.READ_VARIABLES)).toBe(true);
     expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(false);
@@ -24,7 +24,7 @@ describe('project permission matrix', () => {
   });
 
   it('lets EDITOR write variables but not approve changes', () => {
-    const permissions = permissionsFor(user(UserRole.USER), ProjectRole.EDITOR);
+    const permissions = permissionsFor(user(UserRole.EDITOR), ProjectRole.EDITOR);
 
     expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
     expect(permissions.has(ProjectPermissions.MANAGE_TAGS)).toBe(true);
@@ -33,7 +33,7 @@ describe('project permission matrix', () => {
   });
 
   it('lets OPERATOR run bulk operations and export values', () => {
-    const permissions = permissionsFor(user(UserRole.USER), ProjectRole.OPERATOR);
+    const permissions = permissionsFor(user(UserRole.EDITOR), ProjectRole.OPERATOR);
 
     expect(permissions.has(ProjectPermissions.EXECUTE_BULK_OPERATIONS)).toBe(true);
     expect(permissions.has(ProjectPermissions.EXPORT_VALUES)).toBe(true);
@@ -41,7 +41,7 @@ describe('project permission matrix', () => {
   });
 
   it('lets APPROVER approve changes and view audit', () => {
-    const permissions = permissionsFor(user(UserRole.USER), ProjectRole.APPROVER);
+    const permissions = permissionsFor(user(UserRole.EDITOR), ProjectRole.APPROVER);
 
     expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(true);
     expect(permissions.has(ProjectPermissions.VIEW_AUDIT)).toBe(true);
@@ -49,7 +49,7 @@ describe('project permission matrix', () => {
   });
 
   it('grants PROJECT_ADMIN every project permission', () => {
-    const permissions = permissionsFor(user(UserRole.USER), ProjectRole.PROJECT_ADMIN);
+    const permissions = permissionsFor(user(UserRole.EDITOR), ProjectRole.PROJECT_ADMIN);
 
     for (const permission of Object.values(ProjectPermissions)) {
       expect(permissions.has(permission)).toBe(true);
@@ -65,7 +65,7 @@ describe('project permission matrix', () => {
   });
 
   it('grants nothing when the user has no project membership', () => {
-    const permissions = permissionsFor(user(UserRole.USER), null);
+    const permissions = permissionsFor(user(UserRole.EDITOR), null);
 
     expect(permissions.size).toBe(0);
   });

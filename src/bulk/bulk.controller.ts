@@ -2,6 +2,7 @@ import { Body, Controller, Param, Post, Render, Req, Res, UseGuards } from '@nes
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
@@ -15,6 +16,7 @@ export class BulkController {
   constructor(
     private readonly bulk: BulkOperationsService,
     private readonly sessions: SessionService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Post('preview')
@@ -28,7 +30,7 @@ export class BulkController {
   ) {
     const preview = await this.bulk.preview(projectId, environmentId, request.user!, dto);
     return {
-      title: 'Previsualizar operación masiva',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'bulk.previewTitle'),
       projectId,
       environmentId,
       user: request.user,
@@ -46,12 +48,13 @@ export class BulkController {
     @Res() response: Response,
   ): Promise<void> {
     const result = await this.bulk.apply(projectId, environmentId, request.user!, dto);
+    const lang = normalizeLanguage(request.lang);
     if (result.applied) {
-      await this.sessions.setFlash(request.sessionId!, 'Operación masiva aplicada correctamente; se creó una nueva versión');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(lang, 'flash.bulkApplied'));
       response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
       return;
     }
-    await this.sessions.setFlash(request.sessionId!, 'Solicitud de aprobación creada; un aprobador debe revisarla');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(lang, 'flash.approvalRequested'));
     response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
   }
 }

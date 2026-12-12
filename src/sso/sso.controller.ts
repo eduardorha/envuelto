@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthEventService } from '../auth/auth-event.service';
 import { SessionService } from '../auth/session.service';
 import { setRequestActor } from '../common/request-context';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CsrfService } from '../security/csrf.service';
 import { SsoConfigService } from './sso-config.service';
@@ -25,6 +26,7 @@ export class SsoController {
     private readonly csrf: CsrfService,
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly i18n: I18nService,
     configService: ConfigService,
   ) {
     this.stateCookieName = configService.getOrThrow<string>('app.ssoCookieName');
@@ -43,7 +45,7 @@ export class SsoController {
       });
       response.redirect(result.url);
     } catch (error: unknown) {
-      await this.renderLoginError(response, error);
+      await this.renderLoginError(request, response, error);
     }
   }
 
@@ -86,18 +88,19 @@ export class SsoController {
           metadata: { provider: 'oidc' },
         })
         .catch(() => undefined);
-      await this.renderLoginError(response, error);
+      await this.renderLoginError(request, response, error);
     }
   }
 
-  private async renderLoginError(response: Response, error: unknown): Promise<void> {
+  private async renderLoginError(request: Request, response: Response, error: unknown): Promise<void> {
     const sso = await this.configs.getPublicConfig().catch(() => undefined);
+    const lang = normalizeLanguage(request.lang);
     const message =
       error instanceof SsoLoginError
         ? error.message
-        : 'No se pudo completar el inicio de sesión con SSO.';
+        : this.i18n.translate(lang, 'sso.loginError');
     response.status(400).render('auth/login', {
-      title: 'Iniciar sesión',
+      title: this.i18n.translate(lang, 'auth.loginPage'),
       user: undefined,
       error: message,
       sso,

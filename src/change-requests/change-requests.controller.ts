@@ -3,6 +3,7 @@ import { ChangeRequestStatus } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
@@ -18,6 +19,7 @@ export class ChangeRequestsController {
   constructor(
     private readonly changes: ChangeRequestService,
     private readonly sessions: SessionService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
@@ -29,7 +31,7 @@ export class ChangeRequestsController {
     @Req() request: Request,
   ) {
     return {
-      title: 'Solicitudes de cambio',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'changeRequests.title'),
       projectId,
       user: request.user,
       status: query.status ?? '',
@@ -44,7 +46,7 @@ export class ChangeRequestsController {
   async detail(@Param('projectId') projectId: string, @Param('id') id: string, @Req() request: Request) {
     const changeRequest = await this.changes.get(projectId, id);
     return {
-      title: `Solicitud de cambio`,
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'changeRequests.detailTitle'),
       projectId,
       user: request.user,
       changeRequest,
@@ -62,7 +64,7 @@ export class ChangeRequestsController {
     @Res() response: Response,
   ): Promise<void> {
     await this.changes.approve(projectId, id, request.user!);
-    await this.sessions.setFlash(request.sessionId!, 'Solicitud aprobada y aplicada; se creó una nueva versión');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.requestApproved'));
     response.redirect(`/projects/${projectId}/change-requests/${id}`);
   }
 
@@ -76,7 +78,7 @@ export class ChangeRequestsController {
     @Res() response: Response,
   ): Promise<void> {
     await this.changes.reject(projectId, id, request.user!, dto.reason);
-    await this.sessions.setFlash(request.sessionId!, 'Solicitud rechazada');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.requestRejected'));
     response.redirect(`/projects/${projectId}/change-requests/${id}`);
   }
 
@@ -89,7 +91,7 @@ export class ChangeRequestsController {
     @Res() response: Response,
   ): Promise<void> {
     await this.changes.cancel(projectId, id, request.user!);
-    await this.sessions.setFlash(request.sessionId!, 'Solicitud cancelada');
+    await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.requestCancelled'));
     response.redirect(`/projects/${projectId}/change-requests/${id}`);
   }
 }

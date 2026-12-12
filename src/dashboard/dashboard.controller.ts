@@ -1,15 +1,19 @@
 import { Controller, Get, Render, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { DashboardService } from './dashboard.service';
 
 @Controller('dashboard')
 @UseGuards(AuthGuard)
 export class DashboardController {
-  constructor(private readonly dashboard: DashboardService) {}
+  constructor(
+    private readonly dashboard: DashboardService,
+    private readonly i18n: I18nService,
+  ) {}
 
   @Get()
-  @Render('dashboard')
+  @Render('dashboard/index')
   async index(@Req() request: Request) {
     const userId = request.user!.id;
 
@@ -19,7 +23,7 @@ export class DashboardController {
     ]);
 
     return {
-      title: 'Dashboard · ENVuelto',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'dashboard.title'),
       user: request.user,
       favoriteProjects: favorites.projects,
       favoriteWorkspaces: favorites.workspaces,

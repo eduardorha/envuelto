@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
@@ -11,14 +12,17 @@ import { EnvironmentsService } from './environments.service';
 @Controller('projects/:projectId/environments')
 @UseGuards(AuthGuard, ProjectAccessGuard, ProjectPermissionGuard)
 export class EnvironmentsController {
-  constructor(private readonly environments: EnvironmentsService) {}
+  constructor(
+    private readonly environments: EnvironmentsService,
+    private readonly i18n: I18nService,
+  ) {}
 
   @Get('new')
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   @Render('environments/form')
   async createPage(@Param('projectId') projectId: string, @Req() request: Request) {
     return {
-      title: 'Nuevo ambiente',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'environments.newTitle'),
       projectId,
       project: await this.environments.getProject(projectId),
       environment: { name: '', label: '', position: '' },
@@ -48,7 +52,7 @@ export class EnvironmentsController {
     @Req() request: Request,
   ) {
     return {
-      title: 'Editar ambiente',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'environments.editTitle'),
       projectId,
       project: await this.environments.getProject(projectId),
       environment: await this.environments.get(projectId, environmentId),

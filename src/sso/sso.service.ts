@@ -174,7 +174,7 @@ export class SsoService implements OnModuleInit {
 
     return {
       user,
-      redirectTo: safeReturnTo(payload.returnTo) ?? '/workspaces',
+      redirectTo: safeReturnTo(payload.returnTo) ?? '/dashboard',
     };
   }
 

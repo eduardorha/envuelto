@@ -7,6 +7,7 @@ declare global {
       email: string;
       role: UserRole;
       isActive: boolean;
+      languagePreference?: string;
       mfaEnabled?: boolean;
       authMethod?: 'local' | 'sso';
     }
@@ -15,6 +16,7 @@ declare global {
       id?: string;
       user?: User;
       sessionId?: string;
+      lang?: 'en' | 'es';
     }
   }
 }

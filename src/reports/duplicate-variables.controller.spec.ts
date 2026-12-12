@@ -1,10 +1,11 @@
 import 'reflect-metadata';
+import { ForbiddenException } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import { ROLES_KEY } from '../auth/auth.guards';
 import { DuplicateVariablesController } from './duplicate-variables.controller';
 
 describe('DuplicateVariablesController', () => {
-  it('is restricted to ADMIN and exports paginated rows without secrets', async () => {
+  it('allows ADMIN and EDITOR and exports paginated rows without secrets', async () => {
     const list = jest.fn()
       .mockResolvedValueOnce({
         environment: 'STAGING', search: '', page: 1, pageSize: 100, totalGroups: 2, totalPages: 2,
@@ -21,7 +22,8 @@ describe('DuplicateVariablesController', () => {
         }],
       });
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const controller = new DuplicateVariablesController({ list, parseEnvironment: jest.fn().mockReturnValue('STAGING') } as never, audit as never, {} as never);
+    const i18n = { translate: (_lang: string, key: string) => key };
+    const controller = new DuplicateVariablesController({ list, parseEnvironment: jest.fn().mockReturnValue('STAGING') } as never, audit as never, {} as never, i18n as never);
     const chunks: string[] = [];
     const response = {
       status: jest.fn().mockReturnThis(),
@@ -33,7 +35,7 @@ describe('DuplicateVariablesController', () => {
     await controller.csv({ user: { id: 'admin-1' } } as never, 'STAGING', '', '', response as never);
 
     const csv = chunks.join('');
-    expect(Reflect.getMetadata(ROLES_KEY, DuplicateVariablesController)).toEqual([UserRole.ADMIN]);
+    expect(Reflect.getMetadata(ROLES_KEY, DuplicateVariablesController)).toEqual([UserRole.ADMIN, UserRole.EDITOR]);
     expect(list).toHaveBeenNthCalledWith(1, 'STAGING', '', 1, 100, '');
     expect(list).toHaveBeenNthCalledWith(2, 'STAGING', '', 2, 100, '');
     expect(csv).toContain('"\'=FORMULA"');
@@ -45,5 +47,18 @@ describe('DuplicateVariablesController', () => {
     expect(response.setHeader).toHaveBeenCalledWith('Content-Disposition', 'attachment; filename="duplicate-variables-staging.csv"');
     expect(audit.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'REPORT_EXPORTED' }));
     expect(response.end).toHaveBeenCalled();
+  });
+
+  it('blocks EDITOR from viewing or exporting production reports', async () => {
+    const i18n = { translate: (_lang: string, key: string) => key };
+    const controller = new DuplicateVariablesController({} as never, {} as never, {} as never, i18n as never);
+
+    await expect(
+      controller.index({ user: { id: 'ed-1', role: UserRole.EDITOR } } as never, 'production', '', '', '1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await expect(
+      controller.csv({ user: { id: 'ed-1', role: UserRole.EDITOR } } as never, 'production', '', '', {} as never),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

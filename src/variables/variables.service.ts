@@ -1,5 +1,6 @@
-import { ChangeItemAction, ChangeOperationType, ChangeType } from '../prisma/client';
-import { ConflictException, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { isProductionEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService } from '../audit/audit.service';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
@@ -13,6 +14,7 @@ import { CopyVariableDto, CreateVariableDto, UpdateVariableDto } from './dto/var
 import { VariableQueryDto } from './dto/variable-query.dto';
 
 export const MAX_PAGE_SIZE = 100;
+export { isProductionEnvironment };
 
 export interface ManualChangeResult {
   applied: boolean;
@@ -39,8 +41,10 @@ export class VariablesService {
     return environment;
   }
 
-  async list(projectId: string, environmentId: string, query: VariableQueryDto = {}) {
+  async list(projectId: string, environmentId: string, query: VariableQueryDto = {}, userRole?: UserRole) {
     const environment = await this.getEnvironment(projectId, environmentId);
+    const isEditor = userRole === UserRole.EDITOR;
+    const isProductionRestricted = isEditor && isProductionEnvironmentRecord(environment);
 
     const [contexts, canonicalValues, tags, variables, environments] = await Promise.all([
       this.validation.loadDefinitionContexts(projectId),
@@ -62,9 +66,10 @@ export class VariablesService {
 
     const currentIndex = environments.findIndex((item) => item.id === environmentId);
     const nextEnvironment = currentIndex >= 0 ? environments[currentIndex + 1] : undefined;
-    const transferTarget = nextEnvironment
-      ? { name: nextEnvironment.name, label: nextEnvironment.label }
-      : undefined;
+    const transferTarget =
+      nextEnvironment && !(isEditor && isProductionEnvironmentRecord(nextEnvironment))
+        ? { name: nextEnvironment.name, label: nextEnvironment.label }
+        : undefined;
 
     const emptyFingerprint = this.crypto.fingerprint('');
     const contextByKey = new Map(contexts.map((context) => [this.validation.normalizeKey(context.key), context]));
@@ -72,48 +77,50 @@ export class VariablesService {
       canonicalValues.map((value) => [this.validation.normalizeKey(value.definition.key), value]),
     );
 
-    let rows = variables.map((variable) => {
-      const context = contextByKey.get(this.validation.normalizeKey(variable.key));
-      const canonical = canonicalByKey.get(this.validation.normalizeKey(variable.key));
-      const isEmpty = variable.valueFingerprint === emptyFingerprint;
-      const hasCatalogValue = Boolean(canonical && canonical.valueFingerprint !== emptyFingerprint);
-      return {
-        id: variable.id,
-        key: variable.key,
-        createdAt: variable.createdAt,
-        updatedAt: variable.updatedAt,
-        tags: variable.tags.map((link) => link.tag).sort((left, right) => left.name.localeCompare(right.name)),
-        isEmpty,
-        hasValue: !isEmpty,
-        hasCatalogValue,
-        sensitive: context?.isSensitive ?? true,
-        required: context ? this.validation.isRequired(context, projectId, environment.name) : false,
-        warnings: this.validation.validateMetadata(projectId, environment.name, context, variable.key, isEmpty),
-      };
-    });
+    let finalRows = isProductionRestricted
+      ? []
+      : variables.map((variable) => {
+          const context = contextByKey.get(this.validation.normalizeKey(variable.key));
+          const canonical = canonicalByKey.get(this.validation.normalizeKey(variable.key));
+          const isEmpty = variable.valueFingerprint === emptyFingerprint;
+          const hasCatalogValue = Boolean(canonical && canonical.valueFingerprint !== emptyFingerprint);
+          return {
+            id: variable.id,
+            key: variable.key,
+            createdAt: variable.createdAt,
+            updatedAt: variable.updatedAt,
+            tags: variable.tags.map((link) => link.tag).sort((left, right) => left.name.localeCompare(right.name)),
+            isEmpty,
+            hasValue: !isEmpty,
+            hasCatalogValue,
+            sensitive: context?.isSensitive ?? true,
+            required: context ? this.validation.isRequired(context, projectId, environment.name) : false,
+            warnings: this.validation.validateMetadata(projectId, environment.name, context, variable.key, isEmpty),
+          };
+        });
 
     if (query.search) {
       const needle = query.search.trim().toLowerCase();
-      rows = rows.filter((row) => row.key.toLowerCase().includes(needle));
+      finalRows = finalRows.filter((row) => row.key.toLowerCase().includes(needle));
     }
-    if (query.tagId) rows = rows.filter((row) => row.tags.some((tag) => tag.id === query.tagId));
-    if (query.hasValue !== undefined) rows = rows.filter((row) => row.hasValue === query.hasValue);
-    if (query.hasCatalogValue !== undefined) rows = rows.filter((row) => row.hasCatalogValue === query.hasCatalogValue);
-    if (query.sensitive !== undefined) rows = rows.filter((row) => row.sensitive === query.sensitive);
-    if (query.required !== undefined) rows = rows.filter((row) => row.required === query.required);
-    if (query.warnings !== undefined) rows = rows.filter((row) => (row.warnings.length > 0) === query.warnings);
+    if (query.tagId) finalRows = finalRows.filter((row) => row.tags.some((tag) => tag.id === query.tagId));
+    if (query.hasValue !== undefined) finalRows = finalRows.filter((row) => row.hasValue === query.hasValue);
+    if (query.hasCatalogValue !== undefined) finalRows = finalRows.filter((row) => row.hasCatalogValue === query.hasCatalogValue);
+    if (query.sensitive !== undefined) finalRows = finalRows.filter((row) => row.sensitive === query.sensitive);
+    if (query.required !== undefined) finalRows = finalRows.filter((row) => row.required === query.required);
+    if (query.warnings !== undefined) finalRows = finalRows.filter((row) => (row.warnings.length > 0) === query.warnings);
     if (query.updatedFrom) {
       const from = new Date(query.updatedFrom);
-      if (!Number.isNaN(from.getTime())) rows = rows.filter((row) => row.updatedAt >= from);
+      if (!Number.isNaN(from.getTime())) finalRows = finalRows.filter((row) => row.updatedAt >= from);
     }
     if (query.updatedTo) {
       const to = new Date(query.updatedTo);
-      if (!Number.isNaN(to.getTime())) rows = rows.filter((row) => row.updatedAt <= to);
+      if (!Number.isNaN(to.getTime())) finalRows = finalRows.filter((row) => row.updatedAt <= to);
     }
 
     const sort = query.sort ?? 'key';
     const order = query.order ?? 'asc';
-    rows.sort((left, right) => {
+    finalRows.sort((left, right) => {
       let comparison: number;
       if (sort === 'updatedAt') comparison = left.updatedAt.getTime() - right.updatedAt.getTime();
       else if (sort === 'createdAt') comparison = left.createdAt.getTime() - right.createdAt.getTime();
@@ -122,16 +129,17 @@ export class VariablesService {
     });
 
     const pageSize = Math.min(Math.max(query.pageSize ?? 25, 1), MAX_PAGE_SIZE);
-    const total = rows.length;
+    const total = finalRows.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(Math.max(query.page ?? 1, 1), totalPages);
-    const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
+    const pageRows = finalRows.slice((page - 1) * pageSize, page * pageSize);
 
     return {
       environment,
       transferTarget,
       environments,
       tags,
+      isProductionRestricted,
       variables: pageRows,
       pagination: { page, pageSize, total, totalPages },
       filters: {
@@ -161,6 +169,9 @@ export class VariablesService {
   async create(projectId: string, environmentId: string, actor: Express.User, dto: CreateVariableDto): Promise<ManualChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot modify production environment variables');
+    }
     const key = dto.key.trim();
     const existing = await this.prisma.environmentVariable.findFirst({ where: { environmentId, key } });
     if (existing) throw new ConflictException('Variable key already exists in this environment');
@@ -182,6 +193,9 @@ export class VariablesService {
   async update(projectId: string, environmentId: string, variableId: string, actor: Express.User, dto: UpdateVariableDto): Promise<ManualChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot modify production environment variables');
+    }
     const variable = await this.prisma.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
     if (!variable) throw new NotFoundException('Variable not found');
     const warnings = await this.evaluateWarnings(projectId, environment.name, variable.key, dto.value);
@@ -258,6 +272,9 @@ export class VariablesService {
       const source = environments.find((environment) => environment.name === dto.sourceEnvironment);
       const target = environments.find((environment) => environment.name === dto.targetEnvironment);
       if (!source || !target) throw new NotFoundException('Source or target environment not found');
+      if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
+        throw new ForbiddenException('Editors cannot copy or modify production environment variables');
+      }
 
       const sourceVariable = await transaction.environmentVariable.findFirst({ where: { environmentId: source.id, key: dto.key } });
       if (!sourceVariable) throw new NotFoundException('Variable not found in source environment');
@@ -334,6 +351,9 @@ export class VariablesService {
       const target = await transaction.environment.findFirst({ where: { projectId, name: targetEnvironmentName } });
       if (!target) throw new NotFoundException('Target environment not found');
       if (source.id === target.id) throw new BadRequestException('Source and target environments must be different');
+      if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
+        throw new ForbiddenException('Editors cannot transfer production environment variables');
+      }
 
       const sourceVariables = await transaction.environmentVariable.findMany({ where: { environmentId: source.id }, orderBy: { key: 'asc' } });
       if (!sourceVariables.length) throw new BadRequestException('Source environment has no variables');
@@ -396,7 +416,10 @@ export class VariablesService {
 
   async remove(projectId: string, environmentId: string, variableId: string, actor: Express.User): Promise<void> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
-    await this.getEnvironment(projectId, environmentId);
+    const environment = await this.getEnvironment(projectId, environmentId);
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot modify production environment variables');
+    }
     await this.prisma.$transaction(async (transaction) => {
       const variable = await transaction.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
       if (!variable) throw new NotFoundException('Variable not found');

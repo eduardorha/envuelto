@@ -2,6 +2,8 @@ import { Body, Controller, Get, Param, Post, Query, Render, Req, Res, UseGuards 
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { FavoritesService } from '../favorites/favorites.service';
 import { ProjectAccessGuard } from './project-access.guard';
@@ -20,6 +22,7 @@ export class ProjectsController {
     private readonly access: ProjectAccessService,
     private readonly workspaces: WorkspacesService,
     private readonly favorites: FavoritesService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
@@ -30,7 +33,7 @@ export class ProjectsController {
     const favoriteProjects = await this.favorites.getUserFavorites(userId);
     const favoriteProjectIds = new Set(favoriteProjects.projects.map((p) => p.id));
     return {
-      title: 'Proyectos',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'projects.title'),
       user: request.user,
       projects: projects.map((project) => ({
         ...project,
@@ -45,7 +48,7 @@ export class ProjectsController {
   @Render('projects/new')
   async newProject(@Req() request: Request, @Query('workspaceId') workspaceId?: string) {
     return {
-      title: 'Nuevo proyecto',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'projects.newTitle'),
       user: request.user,
       selectedWorkspaceId: workspaceId ?? '',
       workspaces: await this.workspaces.listForUser(request.user!),
@@ -76,21 +79,27 @@ export class ProjectsController {
     const activeEnvironmentId = project.environments.some((environment) => environment.id === requestedEnvironmentId)
       ? requestedEnvironmentId
       : project.environments[0]?.id;
+    const activeEnvironment = project.environments.find((environment) => environment.id === activeEnvironmentId);
+    const isAdmin = request.user!.role === UserRole.ADMIN;
+    const isProductionRestricted =
+      request.user!.role === UserRole.EDITOR &&
+      Boolean(activeEnvironment && isProductionEnvironmentRecord(activeEnvironment));
     return {
       title: project.name,
       projectId,
       project,
       environments: project.environments,
       activeEnvironmentId,
-      activeEnvironment: project.environments.find((environment) => environment.id === activeEnvironmentId),
+      activeEnvironment,
       section: 'overview',
       user: request.user,
-      isAdmin: request.user!.role === UserRole.ADMIN,
+      isAdmin,
+      isProductionRestricted,
       canManageMembers: permissions.has(ProjectPermissions.MANAGE_MEMBERS),
       canManageEnvironments: permissions.has(ProjectPermissions.MANAGE_ENVIRONMENTS),
-      canWrite: permissions.has(ProjectPermissions.WRITE_VARIABLES),
-      canSubmit: permissions.has(ProjectPermissions.SUBMIT_CHANGES),
-      canExport: permissions.has(ProjectPermissions.EXPORT_VALUES),
+      canWrite: !isProductionRestricted && permissions.has(ProjectPermissions.WRITE_VARIABLES),
+      canSubmit: !isProductionRestricted && permissions.has(ProjectPermissions.SUBMIT_CHANGES),
+      canExport: isAdmin && permissions.has(ProjectPermissions.EXPORT_VALUES),
       canApprove: permissions.has(ProjectPermissions.APPROVE_CHANGES),
     };
   }
@@ -101,7 +110,7 @@ export class ProjectsController {
   async settings(@Param('projectId') projectId: string, @Req() request: Request) {
     const project = await this.projects.getForUser(request.user!, projectId);
     return {
-      title: 'Configurar proyecto',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'projects.settingsAction'),
       user: request.user,
       project,
       environmentCount: project.environments.length,
@@ -144,7 +153,7 @@ export class ProjectsController {
       roleOptions: projectRoles.map((value) => ({ value, selected: value === member.role })),
     }));
     return {
-      title: 'Miembros',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'projects.membersTitle'),
       members,
       projectId,
       user: request.user,

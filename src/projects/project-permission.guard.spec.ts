@@ -24,7 +24,7 @@ function createGuard(required?: string[]) {
   return { guard, reflector, access };
 }
 
-const activeUser = { id: 'user-1', email: 'user@example.com', role: UserRole.USER, isActive: true };
+const activeUser = { id: 'user-1', email: 'user@example.com', role: UserRole.EDITOR, isActive: true };
 
 describe('ProjectPermissionGuard', () => {
   it('allows routes without required permissions', async () => {

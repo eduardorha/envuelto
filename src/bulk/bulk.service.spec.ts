@@ -3,7 +3,7 @@ import { BulkOperationsService } from './bulk.service';
 
 const projectId = 'project-1';
 const environmentId = 'env-1';
-const actor = { id: 'user-1', email: 'user@example.com', role: 'USER' as const, isActive: true };
+const actor = { id: 'user-1', email: 'user@example.com', role: 'EDITOR' as const, isActive: true };
 
 function createFixture() {
   const sourceEnvironment = { id: environmentId, name: 'develop', label: 'Develop', project: { name: 'BFF', slug: 'bff' } };

@@ -13,6 +13,7 @@ import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { SsoConfigDto } from './dto/sso-config.dto';
 import { SsoConfigService } from './sso-config.service';
 import { SsoService } from './sso.service';
@@ -25,13 +26,14 @@ export class SsoAdminController {
     private readonly configs: SsoConfigService,
     private readonly sso: SsoService,
     private readonly sessions: SessionService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
   @Render('admin/sso')
   async index(@Req() request: Request): Promise<Record<string, unknown>> {
     return {
-      title: 'SSO',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'sso.pageTitle'),
       user: request.user,
       config: await this.configs.getAdminConfig(),
       suggestedRedirectUri: this.configs.suggestedRedirectUri(request),
@@ -67,7 +69,7 @@ export class SsoAdminController {
         },
         request.user!.id,
       );
-      await this.sessions.setFlash(request.sessionId!, 'Configuración SSO guardada');
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.ssoSaved'));
       response.redirect('/admin/sso');
     } catch (error: unknown) {
       if (!(error instanceof BadRequestException)) throw error;
@@ -80,15 +82,17 @@ export class SsoAdminController {
   async test(@Req() request: Request, @Res() response: Response): Promise<void> {
     try {
       const result = await this.sso.testDiscovery();
+      const lang = normalizeLanguage(request.lang);
       await this.sessions.setFlash(
         request.sessionId!,
-        `Descubrimiento correcto: ${result.issuer}`,
+        this.i18n.translate(lang, 'flash.ssoDiscoveryOk', { issuer: result.issuer }),
       );
     } catch (error: unknown) {
+      const lang = normalizeLanguage(request.lang);
       const message =
         error instanceof BadRequestException || error instanceof Error
           ? error.message
-          : 'No se pudo probar la configuración SSO.';
+          : this.i18n.translate(lang, 'sso.adminTestError');
       await this.sessions.setFlash(request.sessionId!, message, 'error');
     }
     response.redirect('/admin/sso');

@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeItemAction, ChangeOperationType, ChangeType } from '../prisma/client';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
+import { isProductionEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import { ChangeRequestItemInput, SubmitChangeResult } from '../change-requests/change-request.types';
@@ -28,6 +29,8 @@ export interface BulkRow {
   action: ChangeItemAction | 'SKIP';
   status: 'APPLY' | 'SKIP' | 'CONFLICT';
   detail: string;
+  detailKey?: string;
+  detailParams?: Record<string, string>;
   warnings: CatalogWarning[];
 }
 
@@ -120,6 +123,13 @@ export class BulkOperationsService {
       include: { project: { select: { name: true, slug: true } } },
     });
     if (!environment) throw new NotFoundException('Environment not found');
+    if (
+      actor.role === UserRole.EDITOR &&
+      (isProductionEnvironmentRecord(environment) ||
+        (input.targetEnvironment && isProductionEnvironment(input.targetEnvironment)))
+    ) {
+      throw new ForbiddenException('Editors cannot perform bulk operations on production environments');
+    }
 
     const variables = await this.prisma.environmentVariable.findMany({
       where: { environmentId, id: { in: variableIds } },
@@ -163,10 +173,10 @@ export class BulkOperationsService {
       const has = variable.tags.some((link) => link.tagId === tag.id);
       if (add && !has) {
         items.push({ action: ChangeItemAction.TAG_ADD, key: variable.key, variableId: variable.id, metadata: { tagId: tag.id, tagName: tag.name } });
-        rows.push({ variableId: variable.id, key: variable.key, action: ChangeItemAction.TAG_ADD, status: 'APPLY', detail: `Añadir etiqueta ${tag.name}`, warnings: [] });
+        rows.push({ variableId: variable.id, key: variable.key, action: ChangeItemAction.TAG_ADD, status: 'APPLY', detail: `Añadir etiqueta ${tag.name}`, detailKey: 'bulk.detailTagAdd', detailParams: { tag: tag.name }, warnings: [] });
       } else if (!add && has) {
         items.push({ action: ChangeItemAction.TAG_REMOVE, key: variable.key, variableId: variable.id, metadata: { tagId: tag.id, tagName: tag.name } });
-        rows.push({ variableId: variable.id, key: variable.key, action: ChangeItemAction.TAG_REMOVE, status: 'APPLY', detail: `Quitar etiqueta ${tag.name}`, warnings: [] });
+        rows.push({ variableId: variable.id, key: variable.key, action: ChangeItemAction.TAG_REMOVE, status: 'APPLY', detail: `Quitar etiqueta ${tag.name}`, detailKey: 'bulk.detailTagRemove', detailParams: { tag: tag.name }, warnings: [] });
       } else {
         rows.push({
           variableId: variable.id,
@@ -174,6 +184,7 @@ export class BulkOperationsService {
           action: 'SKIP',
           status: 'SKIP',
           detail: add ? 'Ya tiene la etiqueta' : 'No tiene la etiqueta',
+          detailKey: add ? 'bulk.detailTagAlready' : 'bulk.detailTagMissing',
           warnings: [],
         });
       }
@@ -218,7 +229,7 @@ export class BulkOperationsService {
       const normalized = this.validation.normalizeKey(variable.key);
       const entry = incomingByKey.get(normalized);
       if (!entry) {
-        rows.push({ variableId: variable.id, key: variable.key, action: 'SKIP', status: 'SKIP', detail: 'No aparece en el archivo', warnings: [] });
+        rows.push({ variableId: variable.id, key: variable.key, action: 'SKIP', status: 'SKIP', detail: 'No aparece en el archivo', detailKey: 'bulk.detailNotInFile', warnings: [] });
         continue;
       }
       const canonical = canonicalByKey.get(normalized);
@@ -232,6 +243,7 @@ export class BulkOperationsService {
         action: ChangeItemAction.UPDATE,
         status: 'APPLY',
         detail: canonical ? 'Se aplicará el valor del catálogo' : 'Se actualizará con el valor del archivo',
+        detailKey: canonical ? 'bulk.detailCatalogValue' : 'bulk.detailFileValue',
         warnings,
       });
     }
@@ -257,6 +269,7 @@ export class BulkOperationsService {
       action: ChangeItemAction.DELETE,
       status: 'APPLY',
       detail: 'Se eliminará del ambiente',
+      detailKey: 'bulk.detailDelete',
       warnings: [],
     }));
     return { items, rows, summary: this.summarize(rows, items.length, 0), environment };
@@ -295,7 +308,7 @@ export class BulkOperationsService {
     for (const variable of variables) {
       const normalized = this.validation.normalizeKey(variable.key);
       if (targetKeys.has(normalized)) {
-        rows.push({ variableId: variable.id, key: variable.key, action: 'SKIP', status: 'CONFLICT', detail: 'Ya existe en el ambiente destino', warnings: [] });
+        rows.push({ variableId: variable.id, key: variable.key, action: 'SKIP', status: 'CONFLICT', detail: 'Ya existe en el ambiente destino', detailKey: 'bulk.detailExistsInTarget', warnings: [] });
         continue;
       }
       const canonical = canonicalByKey.get(normalized);
@@ -317,6 +330,7 @@ export class BulkOperationsService {
         action: ChangeItemAction.COPY,
         status: 'APPLY',
         detail: canonical ? 'Copia con el valor del catálogo destino' : 'Copia con el valor del origen',
+        detailKey: canonical ? 'bulk.detailCopyCatalog' : 'bulk.detailCopySource',
         warnings,
       });
     }

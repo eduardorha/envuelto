@@ -1,17 +1,19 @@
 import { Body, Controller, Get, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
-import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { AuthGuard, EditorGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { CreateWorkspaceDto, UpdateWorkspaceDto } from './dto/workspace.dto';
 import { FavoritesService } from '../favorites/favorites.service';
 import { WorkspacesService } from './workspaces.service';
 
 @Controller('workspaces')
-@UseGuards(AuthGuard, RolesGuard)
+@UseGuards(AuthGuard, EditorGuard, RolesGuard)
 export class WorkspacesController {
   constructor(
     private readonly workspaces: WorkspacesService,
     private readonly favorites: FavoritesService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
@@ -22,7 +24,7 @@ export class WorkspacesController {
     const favoriteWorkspaces = await this.favorites.getUserFavorites(userId);
     const favoriteWorkspaceIds = new Set(favoriteWorkspaces.workspaces.map((w) => w.id));
     return {
-      title: 'Espacios de trabajo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.title'),
       user: request.user,
       workspaces: workspaces.map((workspace) => ({
         ...workspace,
@@ -35,7 +37,7 @@ export class WorkspacesController {
   @Roles(UserRole.ADMIN)
   @Render('workspaces/new')
   newWorkspace(@Req() request: Request) {
-    return { title: 'Nuevo espacio de trabajo', user: request.user };
+    return { title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.newBreadcrumb'), user: request.user };
   }
 
   @Post()
@@ -57,7 +59,7 @@ export class WorkspacesController {
       isFavorited: favoriteProjectIds.has(project.id),
     }));
     return {
-      title: 'Espacio de trabajo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.showTitle'),
       user: request.user,
       isAdmin: request.user!.role === UserRole.ADMIN,
       workspace,
@@ -77,7 +79,7 @@ export class WorkspacesController {
   @Render('workspaces/edit')
   async edit(@Param('workspaceId') workspaceId: string, @Req() request: Request) {
     return {
-      title: 'Editar espacio de trabajo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.edit'),
       user: request.user,
       workspace: await this.workspaces.getForUser(request.user!, workspaceId),
     };

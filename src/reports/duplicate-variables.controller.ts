@@ -1,19 +1,22 @@
-import { Controller, Get, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
-import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { AuthGuard, EditorGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { isProductionEnvironment } from '../common/production-environment.helper';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DuplicateVariablesService } from './duplicate-variables.service';
 
 @Controller('reports')
-@UseGuards(AuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN)
+@UseGuards(AuthGuard, EditorGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.EDITOR)
 export class DuplicateVariablesController {
   constructor(
     private readonly reports: DuplicateVariablesService,
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get('duplicate-variables')
@@ -25,9 +28,16 @@ export class DuplicateVariablesController {
     @Query('workspace') workspace = '',
     @Query('page') page = '1',
   ) {
+    const isEditor = request.user?.role === UserRole.EDITOR;
+    if (isEditor && isProductionEnvironment(environment)) {
+      throw new ForbiddenException('Editors cannot access production environment reports');
+    }
     const workspaces = await this.workspaceOptions();
     const selectedWorkspaceId = workspaces.some((item) => item.id === workspace) ? workspace : '';
-    const environments = await this.environmentNames(selectedWorkspaceId);
+    const allEnvironments = await this.environmentNames(selectedWorkspaceId);
+    const environments = isEditor
+      ? allEnvironments.filter((name) => !isProductionEnvironment(name))
+      : allEnvironments;
     const selectedEnvironment = environments.includes(environment)
       ? environment
       : environments.includes('develop')
@@ -54,13 +64,14 @@ export class DuplicateVariablesController {
         totalGroups: report.totalGroups,
       },
     });
+    const lang = normalizeLanguage(request.lang);
     return {
-      title: 'Variables con valores repetidos',
+      title: this.i18n.translate(lang, 'reports.duplicateVariables'),
       user: request.user,
       environments,
       workspaces,
       workspace: selectedWorkspaceId,
-      workspaceName: selectedWorkspace?.name ?? 'Todos los espacios',
+      workspaceName: selectedWorkspace?.name ?? this.i18n.translate(lang, 'reports.allWorkspaces'),
       hasPrevious: report.page > 1,
       hasNext: report.page < report.totalPages,
       previousPage: report.page - 1,
@@ -77,6 +88,9 @@ export class DuplicateVariablesController {
     @Query('workspace') workspace = '',
     @Res() response: Response,
   ): Promise<void> {
+    if (request.user?.role === UserRole.EDITOR && isProductionEnvironment(environment)) {
+      throw new ForbiddenException('Editors cannot export production environment reports');
+    }
     const selectedWorkspaceId = await this.validateWorkspaceId(workspace);
     const selectedEnvironment = this.reports.parseEnvironment(environment);
     const normalizedSearch = search.trim().slice(0, 100);

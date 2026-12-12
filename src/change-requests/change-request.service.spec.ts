@@ -5,7 +5,7 @@ import { ChangeRequestService } from './change-request.service';
 const projectId = 'project-1';
 const environmentId = 'environment-1';
 const EMPTY_FINGERPRINT = createHash('sha256').update('').digest('hex');
-const actor = (role: 'ADMIN' | 'USER', id = 'user-1') => ({ id, email: `${id}@example.com`, role, isActive: true });
+const actor = (role: 'ADMIN' | 'EDITOR', id = 'user-1') => ({ id, email: `${id}@example.com`, role, isActive: true });
 const approvedRequest = (overrides: Record<string, unknown> = {}) => ({
   id: 'cr-1',
   projectId,
@@ -90,7 +90,7 @@ function createFixture(options: {
   return { service, client, crypto, canonical, versions, audit, access, policy };
 }
 
-const submitInput = (role: 'ADMIN' | 'USER' = 'USER', id = 'user-1') => ({
+const submitInput = (role: 'ADMIN' | 'EDITOR' = 'EDITOR', id = 'user-1') => ({
   projectId,
   environmentId,
   actor: actor(role, id),
@@ -153,7 +153,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findFirst.mockResolvedValue(request);
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
-      const result = await fixture.service.approve(projectId, 'cr-1', actor('USER', 'approver-1'));
+      const result = await fixture.service.approve(projectId, 'cr-1', actor('EDITOR', 'approver-1'));
 
       expect(result.applied).toBe(true);
       expect(fixture.client.changeRequest.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -167,7 +167,7 @@ describe('ChangeRequestService', () => {
       const request = approvedRequest({ status: 'PENDING_APPROVAL', requestedById: 'user-1' });
       fixture.client.changeRequest.findFirst.mockResolvedValue(request);
 
-      await expect(fixture.service.approve(projectId, 'cr-1', actor('USER', 'user-1'))).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(fixture.service.approve(projectId, 'cr-1', actor('EDITOR', 'user-1'))).rejects.toBeInstanceOf(ForbiddenException);
       expect(fixture.client.changeRequest.update).not.toHaveBeenCalled();
     });
 
@@ -196,7 +196,7 @@ describe('ChangeRequestService', () => {
       const fixture = createFixture();
       fixture.client.changeRequest.findFirst.mockResolvedValue(approvedRequest({ status: 'PENDING_APPROVAL' }));
 
-      await fixture.service.reject(projectId, 'cr-1', actor('USER', 'approver-1'));
+      await fixture.service.reject(projectId, 'cr-1', actor('EDITOR', 'approver-1'));
 
       expect(fixture.client.changeRequest.update).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({ status: 'REJECTED', rejectionReason: null }),
@@ -212,7 +212,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findFirst.mockResolvedValue(request);
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
-      const result = await fixture.service.apply(projectId, 'cr-1', actor('USER', 'approver-1'));
+      const result = await fixture.service.apply(projectId, 'cr-1', actor('EDITOR', 'approver-1'));
 
       expect(result).toEqual({ requestId: 'cr-1', status: 'APPLIED', applied: true, versionId: 'version-1' });
       expect(fixture.versions.createSnapshot).toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe('ChangeRequestService', () => {
         approvedRequest({ status: 'APPLIED', summary: { environmentFingerprint: 'fp-1', versionId: 'version-9' } }),
       );
 
-      const result = await fixture.service.apply(projectId, 'cr-1', actor('USER', 'approver-1'));
+      const result = await fixture.service.apply(projectId, 'cr-1', actor('EDITOR', 'approver-1'));
 
       expect(result.versionId).toBe('version-9');
       expect(fixture.versions.createSnapshot).not.toHaveBeenCalled();
@@ -235,7 +235,7 @@ describe('ChangeRequestService', () => {
       const fixture = createFixture();
       fixture.client.changeRequest.findFirst.mockResolvedValue(approvedRequest({ status: 'PENDING_APPROVAL' }));
 
-      await expect(fixture.service.apply(projectId, 'cr-1', actor('USER', 'approver-1'))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(fixture.service.apply(projectId, 'cr-1', actor('EDITOR', 'approver-1'))).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('detects concurrent environment changes and does not apply', async () => {
@@ -244,7 +244,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findFirst.mockResolvedValue(request);
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
-      await expect(fixture.service.apply(projectId, 'cr-1', actor('USER', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
+      await expect(fixture.service.apply(projectId, 'cr-1', actor('EDITOR', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
       expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
     });
 
@@ -258,7 +258,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findFirst.mockResolvedValue(request);
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
-      await expect(fixture.service.approve(projectId, 'cr-1', actor('USER', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
+      await expect(fixture.service.approve(projectId, 'cr-1', actor('EDITOR', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
       expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
     });
   });

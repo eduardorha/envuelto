@@ -94,7 +94,7 @@ export class SsoConfigService {
         scopes: 'openid profile email',
         allowLocalLogin: true,
         autoProvision: false,
-        defaultRole: UserRole.USER,
+        defaultRole: UserRole.EDITOR,
         adminGroupClaim: '',
         adminGroupValue: '',
         syncAdminRole: true,

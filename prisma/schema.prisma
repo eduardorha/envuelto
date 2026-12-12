@@ -10,7 +10,7 @@ datasource db {
 
 enum UserRole {
   ADMIN
-  USER
+  EDITOR
 }
 
 enum AuthEventType {
@@ -143,9 +143,16 @@ enum CatalogRuleSeverity {
 model User {
   id                  String              @id @default(cuid())
   email               String              @unique
+  firstName           String?
+  lastName            String?
   passwordHash        String
-  role                UserRole            @default(USER)
+  role                UserRole            @default(EDITOR)
+  languagePreference  String              @default("en")
   isActive            Boolean             @default(true)
+  invitationTokenHash String?             @unique
+  invitationExpiresAt DateTime?
+  invitationSentAt    DateTime?
+  createdById         String?
   mfaEnabled          Boolean             @default(false)
   mfaSecretEncrypted  String?
   mfaPendingSecretEncrypted String?
@@ -214,7 +221,7 @@ model SsoConfig {
   scopes                String   @default("openid profile email")
   allowLocalLogin       Boolean  @default(true)
   autoProvision         Boolean  @default(false)
-  defaultRole           UserRole @default(USER)
+  defaultRole           UserRole @default(EDITOR)
   adminGroupClaim       String?
   adminGroupValue       String?
   syncAdminRole         Boolean  @default(true)

@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Param, Post, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Post, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { EnvironmentsService } from '../environments/environments.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
@@ -18,6 +20,7 @@ export class CatalogController {
     private readonly catalog: CatalogService,
     private readonly environments: EnvironmentsService,
     private readonly access: ProjectAccessService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get('variables/catalog')
@@ -28,7 +31,7 @@ export class CatalogController {
       this.catalog.listProjects(),
       this.catalog.listEnvironmentNames(),
     ]);
-    return { title: 'Catálogo global de variables', user: request.user, definitions, projects, environmentNames };
+    return { title: this.i18n.translate(normalizeLanguage(request.lang), 'catalog.title'), user: request.user, definitions, projects, environmentNames };
   }
 
   @Post('variables/catalog')
@@ -50,7 +53,7 @@ export class CatalogController {
       this.catalog.listEnvironmentNames(),
     ]);
     return {
-      title: 'Editar variable del catálogo',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'catalog.editTitle'),
       user: request.user,
       definition,
       environmentNames,
@@ -132,8 +135,11 @@ export class CatalogController {
       this.environments.getContext(projectId, environmentId),
       this.access.getPermissions(request.user!, projectId),
     ]);
+    if (request.user?.role === UserRole.EDITOR && context.active && isProductionEnvironmentRecord(context.active)) {
+      throw new ForbiddenException('Editors cannot access production environment values');
+    }
     return {
-      title: `${context.project.name} · Valores canónicos · ${context.active?.label ?? ''}`.trim(),
+      title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'catalog.canonicalValues')} · ${context.active?.label ?? ''}`.trim(),
       projectId,
       environmentId,
       section: 'values',
@@ -148,6 +154,12 @@ export class CatalogController {
   @Post('projects/:projectId/environments/:environmentId/values')
   @RequireProjectPermission(ProjectPermissions.WRITE_VARIABLES)
   async setValue(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Req() request: Request, @Body() dto: SetCanonicalValueDto, @Res() response: Response): Promise<void> {
+    if (request.user?.role === UserRole.EDITOR) {
+      const env = await this.environments.get(projectId, environmentId);
+      if (isProductionEnvironmentRecord(env)) {
+        throw new ForbiddenException('Editors cannot modify production environment values');
+      }
+    }
     await this.catalog.setValue(projectId, environmentId, request.user!.id, dto);
     response.redirect(`/projects/${projectId}/environments/${environmentId}/values?definitionId=${encodeURIComponent(dto.definitionId)}`);
   }
@@ -155,6 +167,12 @@ export class CatalogController {
   @Post('projects/:projectId/environments/:environmentId/values/:definitionId/delete')
   @RequireProjectPermission(ProjectPermissions.WRITE_VARIABLES)
   async removeValue(@Param('projectId') projectId: string, @Param('environmentId') environmentId: string, @Param('definitionId') definitionId: string, @Req() request: Request, @Res() response: Response): Promise<void> {
+    if (request.user?.role === UserRole.EDITOR) {
+      const env = await this.environments.get(projectId, environmentId);
+      if (isProductionEnvironmentRecord(env)) {
+        throw new ForbiddenException('Editors cannot modify production environment values');
+      }
+    }
     await this.catalog.removeValue(projectId, environmentId, definitionId, request.user!.id);
     response.redirect(`/projects/${projectId}/environments/${environmentId}/values`);
   }

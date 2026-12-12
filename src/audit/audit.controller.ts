@@ -11,6 +11,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuthEventType, UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService, type AuthEventFilters } from './audit.service';
 import { toCsv } from './csv';
@@ -18,16 +19,16 @@ import { toCsv } from './csv';
 const PAGE_SIZE = 50;
 const MAX_EXPORT_ROWS = 10_000;
 
-const TYPE_LABELS: Record<AuthEventType, string> = {
-  LOGIN_SUCCEEDED: 'Login correcto',
-  LOGIN_FAILED: 'Login fallido',
-  LOGOUT: 'Cierre de sesión',
-  SESSION_REVOKED: 'Sesión revocada',
-  MFA_CHALLENGE: 'Desafío MFA',
-  MFA_FAILED: 'MFA fallido',
-  MFA_ENABLED: 'MFA activado',
-  MFA_DISABLED: 'MFA desactivado',
-  MFA_RECOVERY_REGENERATED: 'Códigos de recuperación regenerados',
+const TYPE_LABEL_KEYS: Record<AuthEventType, string> = {
+  LOGIN_SUCCEEDED: 'audit.types.LOGIN_SUCCEEDED',
+  LOGIN_FAILED: 'audit.types.LOGIN_FAILED',
+  LOGOUT: 'audit.types.LOGOUT',
+  SESSION_REVOKED: 'audit.types.SESSION_REVOKED',
+  MFA_CHALLENGE: 'audit.types.MFA_CHALLENGE',
+  MFA_FAILED: 'audit.types.MFA_FAILED',
+  MFA_ENABLED: 'audit.types.MFA_ENABLED',
+  MFA_DISABLED: 'audit.types.MFA_DISABLED',
+  MFA_RECOVERY_REGENERATED: 'audit.types.MFA_RECOVERY_REGENERATED',
 };
 
 @Controller('admin/audit')
@@ -39,6 +40,7 @@ export class AuditController {
   constructor(
     private readonly audit: AuditService,
     private readonly prisma: PrismaService,
+    private readonly i18n: I18nService,
     configService: ConfigService,
   ) {
     this.retentionDays = configService.getOrThrow<number>('app.authEventRetentionDays');
@@ -53,15 +55,16 @@ export class AuditController {
     const filters = this.parseFilters(query);
     const page = this.parsePage(query.page);
     const result = await this.audit.listAuthEvents(filters, page, PAGE_SIZE);
+    const lang = normalizeLanguage(request.lang);
 
     return {
-      title: 'Auditoría de acceso',
+      title: this.i18n.translate(lang, 'audit.pageTitle'),
       user: request.user,
       result: {
         ...result,
         items: result.items.map((event) => ({
           ...event,
-          typeLabel: TYPE_LABELS[event.type],
+          typeLabel: this.i18n.translate(lang, TYPE_LABEL_KEYS[event.type]),
           badgeClass: this.badgeClass(event.type),
         })),
       },
@@ -70,7 +73,7 @@ export class AuditController {
       baseQuery: this.baseQuery(query),
       types: Object.values(AuthEventType).map((value) => ({
         value,
-        label: TYPE_LABELS[value],
+        label: this.i18n.translate(lang, TYPE_LABEL_KEYS[value]),
       })),
     };
   }
@@ -143,7 +146,7 @@ export class AuditController {
     const ipAddress = this.first(query.ipAddress)?.trim();
 
     return {
-      type: type && type in TYPE_LABELS ? (type as AuthEventType) : undefined,
+      type: type && type in TYPE_LABEL_KEYS ? (type as AuthEventType) : undefined,
       email: email || undefined,
       ipAddress: ipAddress || undefined,
       from: this.parseDate(this.first(query.from), false),

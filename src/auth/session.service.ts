@@ -58,6 +58,7 @@ export class SessionService {
         email: session.user.email,
         role: session.user.role,
         isActive: session.user.isActive,
+        languagePreference: session.user.languagePreference,
         mfaEnabled: session.user.mfaEnabled,
         authMethod: session.authMethod === 'sso' ? 'sso' : 'local',
       },

@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Query, Render, Req, Res, UseGuards 
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { EnvironmentsService } from '../environments/environments.service';
+import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
@@ -17,6 +18,7 @@ export class MicroservicesController {
     private readonly microservices: MicroservicesService,
     private readonly environments: EnvironmentsService,
     private readonly access: ProjectAccessService,
+    private readonly i18n: I18nService,
   ) {}
 
   @Get()
@@ -35,7 +37,7 @@ export class MicroservicesController {
     ]);
     const active = context.environments.find((item) => item.name === selectedEnvironment);
     return {
-      title: `${context.project.name} · Microservicios`,
+      title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'microservices.title')}`,
       user: request.user,
       project: context.project,
       environments: context.environments,
@@ -53,7 +55,7 @@ export class MicroservicesController {
   @Render('microservices/form')
   async createPage(@Param('projectId') projectId: string, @Req() request: Request) {
     return {
-      title: 'Nuevo microservicio',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'microservices.create'),
       user: request.user,
       projectId,
       environments: (await this.microservices.getProject(projectId)).environments,
@@ -82,7 +84,7 @@ export class MicroservicesController {
     @Param('microserviceId') microserviceId: string,
     @Req() request: Request,
   ) {
-    return { title: 'Microservicio', user: request.user, microservice: await this.microservices.get(projectId, microserviceId) };
+    return { title: this.i18n.translate(normalizeLanguage(request.lang), 'microservices.detailTitle'), user: request.user, microservice: await this.microservices.get(projectId, microserviceId) };
   }
 
   @Get(':microserviceId/edit')
@@ -95,7 +97,7 @@ export class MicroservicesController {
   ) {
     const microservice = await this.microservices.get(projectId, microserviceId);
     return {
-      title: 'Editar microservicio',
+      title: this.i18n.translate(normalizeLanguage(request.lang), 'microservices.edit'),
       user: request.user,
       projectId,
       environments: (await this.microservices.getProject(projectId)).environments,
