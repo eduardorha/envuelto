@@ -981,7 +981,7 @@ dl.meta-list dd { margin: 0; color: var(--text); font-size: 0.88rem; overflow-wr
 
 .profile-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: 1fr;
   gap: 1rem;
   align-items: start;
 }
@@ -998,9 +998,6 @@ dl.meta-list dd { margin: 0; color: var(--text); font-size: 0.88rem; overflow-wr
 .profile-identity .muted { font-size: 0.78rem; letter-spacing: 0.04em; }
 .profile-grid .form-grid { align-items: start; }
 .profile-grid .notice { margin: 0.9rem 0; }
-@media (max-width: 900px) {
-  .profile-grid { grid-template-columns: 1fr; }
-}
 
 /* --------------------------------------------------------------------------
    Toolbar / filters
