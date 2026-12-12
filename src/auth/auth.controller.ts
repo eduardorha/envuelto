@@ -102,7 +102,7 @@ export class AuthController {
       expires: session.expiresAt,
       path: '/',
     });
-    response.redirect('/workspaces');
+    response.redirect('/dashboard');
   }
 
   @Get('login/mfa')
@@ -184,7 +184,7 @@ export class AuthController {
       expires: session.expiresAt,
       path: '/',
     });
-    response.redirect('/workspaces');
+    response.redirect('/dashboard');
   }
 
   @Post('logout')
