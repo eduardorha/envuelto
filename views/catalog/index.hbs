@@ -12,7 +12,7 @@
 </div>
 
 {{#if (eq user.role "ADMIN")}}
-  <div class="panel" style="margin-bottom:1rem">
+  <div class="panel mb-1">
     <div class="panel-header">
       <div>
         <h2>Agregar al catálogo</h2>
@@ -23,7 +23,7 @@
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
       <div class="form-grid">
         <label>Clave
-          <input name="key" required pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="255" placeholder="DATABASE_URL" autofocus>
+          <input name="key" required pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="255" placeholder="DATABASE_URL">
         </label>
         <label>Descripción
           <input name="description" maxlength="500" placeholder="Cadena de conexión de la base de datos">
@@ -77,7 +77,7 @@
           <td>{{#if isActive}}<span class="badge badge-ok">Activa</span>{{else}}<span class="badge badge-unchanged">Inactiva</span>{{/if}}</td>
           <td class="cell-actions">
             {{#if (eq ../user.role "ADMIN")}}
-              <div class="actions tight" style="justify-content:flex-end">
+              <div class="actions tight">
                 <a class="icon-btn" href="/variables/catalog/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar</a>
                 <form class="inline-form" method="post" action="/variables/catalog/{{id}}/delete" data-confirm="¿Eliminar {{key}} del catálogo?">
                   <input type="hidden" name="csrfToken" value="{{../csrfToken}}">

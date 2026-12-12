@@ -34,7 +34,7 @@
         <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
         <div class="env-chips">
           {{#each environments}}
-            <span class="env-chip env-{{name}}" title="{{label}} · {{_count.variables}} variables">
+            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} variables">
               <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
             </span>
           {{/each}}

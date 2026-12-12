@@ -20,12 +20,12 @@
       <p>Elige un nombre corto y un color para identificarla rápidamente.</p>
     </div>
   </div>
-  <form method="post" action="/projects/{{projectId}}/tags" class="toolbar-search" style="align-items:flex-end">
+  <form method="post" action="/projects/{{projectId}}/tags" class="toolbar-search ai-end">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label class="grow">Nombre
       <input name="name" required maxlength="50" placeholder="database">
     </label>
-    <label style="flex:0 0 auto">Color
+    <label class="flex-00-auto">Color
       <input name="color" type="color" value="#3366cc">
     </label>
     <button type="submit">{{> icon name="plus"}}Crear</button>
@@ -40,14 +40,14 @@
         <tbody>
           {{#each tags}}
             <tr>
-              <td><span style="display:inline-block;width:1rem;height:1rem;border-radius:4px;background:{{#if color}}{{color}}{{else}}#888{{/if}}"></span></td>
+              <td><span class="tag-dot" style="background:{{#if color}}{{color}}{{else}}#888{{/if}}" aria-hidden="true"></span></td>
               <td><code>{{name}}</code></td>
               <td><span class="badge">{{_count.variables}}</span></td>
               <td class="cell-actions">
-                <div class="actions tight" style="justify-content:flex-end">
+                <div class="actions tight">
                   <form method="post" action="/projects/{{../projectId}}/tags/{{id}}" class="inline-form">
                     <input type="hidden" name="csrfToken" value="{{../csrfToken}}">
-                    <input name="name" value="{{name}}" maxlength="50" required style="width:8rem">
+                    <input name="name" value="{{name}}" maxlength="50" required class="w-8rem">
                     <input name="color" type="color" value="{{#if color}}{{color}}{{else}}#888888{{/if}}">
                     <button type="submit" class="btn-sm">Guardar</button>
                   </form>

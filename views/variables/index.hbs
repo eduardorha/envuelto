@@ -17,12 +17,12 @@
     {{#if canSubmit}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/import">{{> icon name="upload"}}Importar .env</a>{{/if}}
     <details class="disclosure">
       <summary>Más acciones</summary>
-      <div class="disclosure-body actions" style="flex-direction:column; align-items:stretch">
+      <div class="disclosure-body actions flex-col items-stretch">
         {{#if canBulk}}{{#if transferTarget}}<a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/transfer/{{transferTarget.name}}">{{> icon name="arrow-right"}}Pasar a {{transferTarget.label}}</a>{{/if}}{{/if}}
         {{#if canManageTags}}<a class="button secondary" href="/projects/{{projectId}}/tags">{{> icon name="tag"}}Gestionar etiquetas</a>{{/if}}
         <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/versions">{{> icon name="history"}}Historial de versiones</a>
         {{#if canExport}}
-          <button type="button" class="secondary" data-copy-env="/projects/{{projectId}}/environments/{{environment.id}}/variables/export" title="Copia el contenido .env con los valores descifrados">
+          <button type="button" class="secondary" data-copy-env="/projects/{{projectId}}/environments/{{environment.id}}/variables/export" data-tip="Copia el contenido .env con los valores descifrados">
             {{> icon name="copy"}}<span data-copy-label>Copiar variables</span>
           </button>
           <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables/export">{{> icon name="download"}}Descargar .env</a>
@@ -51,7 +51,7 @@
   <form id="filters-form" method="get" action="/projects/{{projectId}}/environments/{{environment.id}}/variables">
     <div class="toolbar-search">
       <label class="grow">Buscar por clave
-        <input name="search" value="{{filters.search}}" maxlength="120" placeholder="Ej. DATABASE_URL…" autofocus>
+        <input name="search" value="{{filters.search}}" maxlength="120" placeholder="Ej. DATABASE_URL…">
       </label>
       <button type="submit">{{> icon name="search"}}Buscar</button>
       <a class="button secondary" href="/projects/{{projectId}}/environments/{{environment.id}}/variables">Limpiar</a>
@@ -102,12 +102,12 @@
   <details class="panel bulk-panel" id="bulk-panel">
     <summary class="bulk-panel-summary">
       <div>
-        <h2 style="margin:0 0 0.25rem">Operaciones masivas</h2>
-        <p class="muted" style="margin:0">Marca variables en la tabla y elige una operación. Verás una previsualización antes de aplicar.</p>
+        <h2 class="mb-0">Operaciones masivas</h2>
+        <p class="muted mb-0">Marca variables en la tabla y elige una operación. Verás una previsualización antes de aplicar.</p>
       </div>
       <span class="badge" id="selection-count-badge">{{> icon name="check"}}<strong id="selection-count">0</strong> seleccionadas</span>
     </summary>
-    <form id="bulk-form" method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/bulk/preview" style="margin-top:1rem">
+    <form id="bulk-form" method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/bulk/preview" class="mt-1">
       <input type="hidden" name="csrfToken" value="{{csrfToken}}">
       <div class="op-segmented">
         <label><input id="op-TAG_ADD" type="radio" name="operation" value="TAG_ADD" checked> Agregar etiqueta</label>
@@ -116,7 +116,7 @@
         <label><input id="op-DELETE" type="radio" name="operation" value="DELETE"> Eliminar</label>
         <label><input id="op-COPY" type="radio" name="operation" value="COPY"> Copiar a otro ambiente</label>
       </div>
-      <div class="filter-grid" style="margin-top:0.85rem">
+      <div class="filter-grid mt-08">
         <label class="bulk-field" data-for="TAG_ADD TAG_REMOVE">Etiqueta
           <select name="tagId">
             <option value="">—</option>
@@ -137,10 +137,10 @@
           <input name="confirmation" maxlength="50" placeholder="ELIMINAR">
         </label>
       </div>
-      <label class="bulk-field" data-for="UPDATE" style="margin-top:0.6rem">Contenido .env parcial
+      <label class="bulk-field mt-08" data-for="UPDATE">Contenido .env parcial
         <textarea name="content" rows="4" maxlength="200000" placeholder="CLAVE=valor"></textarea>
       </label>
-      <div class="actions" style="margin-top:0.85rem">
+      <div class="actions mt-08">
         <button type="submit" id="bulk-submit" disabled>{{> icon name="eye"}}Previsualizar operación</button>
       </div>
     </form>
@@ -153,7 +153,7 @@
       <table>
         <thead>
           <tr>
-            {{#if canBulk}}<th style="width:2.5rem"><input type="checkbox" id="select-all" title="Seleccionar todas" aria-label="Seleccionar todas"></th>{{/if}}
+            {{#if canBulk}}<th class="w-2p5"><input type="checkbox" id="select-all" aria-label="Seleccionar todas"></th>{{/if}}
             <th>Clave</th>
             <th>Etiquetas</th>
             <th>Estado</th>
@@ -169,7 +169,7 @@
               <td>
                 <div class="chips">
                   {{#each tags}}
-                    <span class="chip" style="background:{{#if color}}{{color}}{{else}}#8892a6{{/if}}">{{name}}</span>
+                    <span class="tag-chip"><span class="tag-dot" style="background:{{#if color}}{{color}}{{else}}#8892a6{{/if}}" aria-hidden="true"></span>{{name}}</span>
                   {{/each}}
                   {{#if @root.canManageTags}}
                     {{#if @root.tags.length}}
@@ -187,7 +187,7 @@
                             <div class="tag-list">
                               {{#each tags}}
                                 <div class="tag-line">
-                                  <span class="chip" style="background:{{#if color}}{{color}}{{else}}#8892a6{{/if}}">{{name}}</span>
+                                  <span class="tag-chip"><span class="tag-dot" style="background:{{#if color}}{{color}}{{else}}#8892a6{{/if}}" aria-hidden="true"></span>{{name}}</span>
                                   <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{../id}}/tags/{{id}}/delete">
                                     <input type="hidden" name="csrfToken" value="{{@root.csrfToken}}">
                                     <button class="btn-sm danger" type="submit">Quitar</button>
@@ -208,16 +208,16 @@
                   {{#if hasCatalogValue}}<span class="badge badge-precedence">catálogo</span>{{/if}}
                   {{#if sensitive}}<span class="badge badge-updated">sensible</span>{{/if}}
                   {{#if required}}<span class="badge badge-new">obligatoria</span>{{/if}}
-                  {{#each warnings}}<span class="badge badge-new" title="{{message}}">{{code}}</span>{{/each}}
+                  {{#each warnings}}<span class="badge badge-new" data-tip="{{message}}" tabindex="0" role="button">{{code}}</span>{{/each}}
                   {{#if hasValue}}{{#unless warnings.length}}<span class="badge badge-ok">ok</span>{{/unless}}{{/if}}
                 </div>
               </td>
               <td class="muted nowrap">{{datetime updatedAt}}</td>
               <td class="cell-actions">
-                <div class="actions tight" style="justify-content:flex-end">
+                <div class="actions tight">
                   {{#if @root.canWrite}}
                     <a class="icon-btn" href="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/edit">{{> icon name="edit" class="icon-sm"}}Editar</a>
-                    <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/delete">
+                    <form method="post" action="/projects/{{@root.projectId}}/environments/{{@root.environment.id}}/variables/{{id}}/delete" data-confirm="¿Eliminar la variable {{key}}? Esta acción no se puede deshacer.">
                       <input type="hidden" name="csrfToken" value="{{@root.csrfToken}}">
                       <button class="icon-btn danger" type="submit">{{> icon name="trash" class="icon-sm"}}Eliminar</button>
                     </form>

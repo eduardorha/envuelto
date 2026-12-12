@@ -66,7 +66,7 @@
       <p>Las reglas generan advertencias no bloqueantes durante importaciones, edición manual y operaciones masivas.</p>
     </div>
   </div>
-  <div class="notice" style="margin-bottom:0.85rem">
+  <div class="notice mb-085">
     {{> icon name="info"}}
     <div>
       <code>REQUIRED</code> → <code>MISSING_REQUIRED</code> · <code>NON_EMPTY</code> → <code>EMPTY_VALUE</code> · <code>ALLOWED_ENVIRONMENT</code> → <code>ENVIRONMENT_NOT_ALLOWED</code>
@@ -74,7 +74,7 @@
   </div>
 
   {{#if definition.rules.length}}
-    <div class="table-wrap" style="margin-bottom:1rem">
+    <div class="table-wrap mb-1">
       <table>
         <thead><tr><th>Tipo</th><th>Proyecto</th><th>Ambiente</th><th>Ambientes permitidos</th><th>Activa</th><th class="cell-actions">Acciones</th></tr></thead>
         <tbody>
@@ -90,7 +90,7 @@
               </td>
               <td>{{#if enabled}}<span class="badge badge-ok">Sí</span>{{else}}<span class="badge badge-unchanged">No</span>{{/if}}</td>
               <td class="cell-actions">
-                <div class="actions tight" style="justify-content:flex-end">
+                <div class="actions tight">
                   <form class="inline-form" method="post" action="/variables/catalog/{{../definition.id}}/rules/{{id}}/update">
                     <input type="hidden" name="csrfToken" value="{{../../csrfToken}}">
                     <input type="hidden" name="enabled" value="{{#if enabled}}false{{else}}true{{/if}}">
@@ -170,7 +170,7 @@
                 <form method="post" action="/variables/catalog/{{../id}}/values/{{environment.id}}">
                   <input type="hidden" name="csrfToken" value="{{../../csrfToken}}">
                   <textarea name="value" required maxlength="10000" rows="3">{{value}}</textarea>
-                  <button type="submit" class="btn-sm" style="margin-top:0.4rem">{{> icon name="check" class="icon-sm"}}Guardar valor</button>
+                  <button type="submit" class="btn-sm mt-04">{{> icon name="check" class="icon-sm"}}Guardar valor</button>
                 </form>
               </td>
               <td class="muted nowrap">{{datetime updatedAt}}</td>

@@ -40,7 +40,7 @@
       {{#if changeRequest.appliedAt}}<dt>Aplicada</dt><dd>{{datetime changeRequest.appliedAt}}</dd>{{/if}}
       {{#if changeRequest.rejectionReason}}<dt>Motivo de rechazo</dt><dd>{{changeRequest.rejectionReason}}</dd>{{/if}}
     </dl>
-    <div class="notice" style="margin-top:1rem">
+    <div class="notice mt-1">
       {{> icon name="lock"}}
       <span>Los valores de las variables nunca se muestran; solo claves, acciones y advertencias.</span>
     </div>

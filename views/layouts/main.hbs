@@ -75,10 +75,10 @@
             {{> icon name="chevron-right" class="icon-sm"}}
           </button>
 
-          <a class="user-card" href="/profile" data-profile-nav title="Mi perfil y contraseña">
+          <a class="user-card" href="/profile" data-profile-nav data-tip="Mi perfil y contraseña">
             <span class="avatar" aria-hidden="true">{{initial user.email}}</span>
             <div class="user-meta">
-              <strong title="{{user.email}}">{{user.email}}</strong>
+              <strong data-tip="{{user.email}}">{{user.email}}</strong>
               <span>{{user.role}} · Mi perfil</span>
             </div>
             {{> icon name="chevron-right" class="icon-sm user-card-chevron"}}

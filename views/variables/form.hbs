@@ -15,7 +15,7 @@
   </div>
 </div>
 
-<div class="panel" style="max-width:760px">
+<div class="panel mw-760">
   <form method="post" action="{{#if isNew}}/projects/{{projectId}}/environments/{{environmentId}}/variables{{else}}/projects/{{projectId}}/environments/{{environmentId}}/variables/{{variable.id}}{{/if}}">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>Clave
@@ -34,7 +34,7 @@
           <strong>Advertencias del catálogo</strong>
           <p>Puedes continuar; estas advertencias no bloquean la operación.</p>
           {{#each warnings}}<div><code>{{code}}</code> {{message}}</div>{{/each}}
-          <label class="checkbox-inline" style="display:flex;margin-top:0.5rem">
+          <label class="checkbox-inline mt-05">
             <input type="checkbox" name="confirmed" value="true" required> Entiendo las advertencias y deseo continuar
           </label>
         </div>

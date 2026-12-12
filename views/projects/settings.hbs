@@ -17,7 +17,7 @@
   </div>
 </div>
 
-<div class="panel" style="max-width:720px">
+<div class="panel mw-720">
   <form method="post" action="/projects/{{project.id}}/settings">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>Espacio de trabajo
@@ -29,7 +29,7 @@
     </label>
     <div class="form-grid">
       <label>Nombre
-        <input name="name" required maxlength="100" value="{{project.name}}" autofocus>
+        <input name="name" required maxlength="100" value="{{project.name}}">
       </label>
       <label>Slug
         <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{project.slug}}">

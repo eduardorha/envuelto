@@ -13,12 +13,12 @@
   </div>
 </div>
 
-<div class="panel" style="max-width:720px">
+<div class="panel mw-720">
   <form method="post" action="/workspaces/{{workspace.id}}">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
       <label>Nombre
-        <input name="name" required maxlength="100" value="{{workspace.name}}" autofocus>
+        <input name="name" required maxlength="100" value="{{workspace.name}}">
       </label>
       <label>Slug
         <input name="slug" required maxlength="80" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="{{workspace.slug}}">

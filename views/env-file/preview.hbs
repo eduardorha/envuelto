@@ -29,11 +29,11 @@
     {{#if summary.warnings}}<span class="badge badge-new">{{summary.warnings}} advertencia(s) del catálogo</span>{{/if}}
   </div>
   {{#if missingRequired.length}}
-    <div class="warning" style="margin-top:0.85rem">
+    <div class="warning mt-085">
       {{> icon name="alert"}}
       <div>
         <strong>Variables obligatorias ausentes en el archivo:</strong>
-        <div class="pills" style="margin-top:0.3rem">{{#each missingRequired}}<code>{{this}}</code>{{/each}}</div>
+        <div class="pills mt-03">{{#each missingRequired}}<code>{{this}}</code>{{/each}}</div>
         <p>Puedes continuar igualmente; la operación quedará registrada en auditoría.</p>
       </div>
     </div>
@@ -50,8 +50,8 @@
           <tr class="{{#if warnings.length}}row-warning{{/if}}">
             <td>
               <div class="checkbox-row">
-                {{#if defaultSelected}}<input type="checkbox" name="selectedKeys" value="{{key}}" checked title="Aplicar este cambio" aria-label="Aplicar {{key}}">{{/if}}
-                {{#if deletable}}<input type="checkbox" name="deleteKeys" value="{{key}}" title="Eliminar esta variable" aria-label="Eliminar {{key}}">{{/if}}
+                {{#if defaultSelected}}<input type="checkbox" name="selectedKeys" value="{{key}}" checked data-tip="Aplicar este cambio" aria-label="Aplicar {{key}}">{{/if}}
+                {{#if deletable}}<input type="checkbox" name="deleteKeys" value="{{key}}" data-tip="Eliminar esta variable" aria-label="Eliminar {{key}}">{{/if}}
               </div>
             </td>
             <td class="muted">{{#if lineNumber}}{{lineNumber}}{{else}}—{{/if}}</td>

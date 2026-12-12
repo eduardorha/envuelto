@@ -14,10 +14,10 @@
 </div>
 
 {{#if projects.length}}
-  <div class="panel toolbar" style="margin-bottom:1rem">
+  <div class="panel toolbar mb-1">
     <div class="toolbar-search">
       <label class="grow">Buscar proyecto
-        <input id="project-filter" type="search" placeholder="Nombre o slug…" autocomplete="off" autofocus>
+        <input id="project-filter" type="search" placeholder="Nombre o slug…" autocomplete="off">
       </label>
       <span class="results-count" id="project-count">{{projects.length}} proyectos</span>
     </div>
@@ -31,14 +31,14 @@
           <code class="slug">{{slug}}</code>
         </header>
         {{#if workspace}}
-          <p class="project-desc" style="margin:0 0 0.5rem">
+          <p class="project-desc mb-05">
             <a class="badge" href="/workspaces/{{workspace.id}}">{{> icon name="layers" class="icon-sm"}} {{workspace.name}}</a>
           </p>
         {{/if}}
         <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
         <div class="env-chips">
           {{#each environments}}
-            <span class="env-chip env-{{name}}" title="{{label}} · {{_count.variables}} variables">
+            <span class="env-chip env-{{name}}" data-tip="{{label}} · {{_count.variables}} variables">
               <span class="env-dot"></span>{{label}}<span class="env-count">{{_count.variables}}</span>
             </span>
           {{/each}}
@@ -51,7 +51,7 @@
     {{/each}}
   </div>
 
-  <div class="panel empty-state" id="project-empty" style="display:none">
+  <div class="panel empty-state" id="project-empty" hidden>
     <span class="empty-icon">{{> icon name="search"}}</span>
     <h3>Sin coincidencias</h3>
     <p>Ningún proyecto coincide con la búsqueda.</p>

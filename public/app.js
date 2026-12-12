@@ -162,7 +162,31 @@
       });
   }
 
+  function ensureLoader() {
+    if (document.getElementById('envuelto-loader')) return;
+    var loader = document.createElement('div');
+    loader.id = 'envuelto-loader';
+    loader.className = 'loader';
+    loader.setAttribute('aria-label', 'Cargando');
+    loader.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(loader);
+  }
+
+  function setLoading(loading) {
+    ensureLoader();
+    var loader = document.getElementById('envuelto-loader');
+    if (loading) {
+      document.body.classList.add('is-loading');
+      if (loader) loader.style.display = 'block';
+    } else {
+      document.body.classList.remove('is-loading');
+      if (loader) loader.style.display = 'none';
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    setLoading(false);
+
     var body = document.body;
     var navToggle = document.querySelector('[data-nav-open]');
 
@@ -183,6 +207,21 @@
         event.preventDefault();
         setNav(false);
       }
+    });
+
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest ? event.target.closest('a[href]') : null;
+      if (!link) return;
+      var href = link.getAttribute('href') || '';
+      if (href.indexOf('#') === 0 || href.indexOf('mailto:') === 0 || href.indexOf('tel:') === 0) return;
+      if (link.target === '_blank' || link.hasAttribute('download')) return;
+      try {
+        var url = new URL(href, window.location.origin);
+        if (url.origin !== window.location.origin) return;
+      } catch (error) {
+        return;
+      }
+      setLoading(true);
     });
 
     document.addEventListener('keydown', function (event) {
@@ -228,7 +267,11 @@
       if (message && !window.confirm(message)) {
         event.preventDefault();
         event.stopPropagation();
+        return;
       }
+      setLoading(true);
+      var submitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
+      if (submitBtn) submitBtn.classList.add('btn-loading');
     }, true);
 
     document.addEventListener('click', function (event) {
@@ -240,6 +283,10 @@
 
     window.addEventListener('resize', function () {
       if (window.innerWidth > 1024 && body.classList.contains('nav-open')) setNav(false);
+    });
+
+    window.addEventListener('pageshow', function () {
+      setLoading(false);
     });
   });
 })();

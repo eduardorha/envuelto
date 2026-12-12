@@ -17,12 +17,12 @@
   </div>
 </div>
 
-<div class="panel" style="max-width:720px">
+<div class="panel mw-720">
   <form method="post" action="{{#if isNew}}/projects/{{projectId}}/environments{{else}}/projects/{{projectId}}/environments/{{environment.id}}{{/if}}">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>Identificador
       {{#if isNew}}
-        <input name="name" required maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="pre-production" autofocus>
+        <input name="name" required maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="pre-production">
         <span class="hint">Minúsculas, números y guiones. Se usa en URLs y reglas del catálogo.</span>
       {{else}}
         <input value="{{environment.name}}" disabled>

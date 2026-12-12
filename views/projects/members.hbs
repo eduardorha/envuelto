@@ -13,14 +13,14 @@
   </div>
 </div>
 
-<div class="panel" style="margin-bottom:1rem">
+<div class="panel mb-1">
   <div class="panel-header">
     <div>
       <h2>Asignar usuario</h2>
       <p>El usuario debe existir previamente en la plataforma.</p>
     </div>
   </div>
-  <form method="post" action="/projects/{{projectId}}/members" class="toolbar-search" style="align-items:flex-end">
+  <form method="post" action="/projects/{{projectId}}/members" class="toolbar-search ai-end">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label class="grow">Correo del usuario
       <input type="email" name="email" required placeholder="developer@example.com">
@@ -39,7 +39,7 @@
         <tr>
           <td>
             <div class="inline-form">
-              <span class="avatar" style="width:1.8rem;height:1.8rem;font-size:0.7rem">{{initial user.email}}</span>
+              <span class="avatar avatar-sm">{{initial user.email}}</span>
               <span>{{user.email}}</span>
             </div>
           </td>
@@ -68,7 +68,7 @@
   </table>
 </div>
 
-<div class="notice" style="margin-top:1rem">
+<div class="notice mt-1">
   {{> icon name="info"}}
   <div>
     <strong>Roles del proyecto</strong>
