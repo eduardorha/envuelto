@@ -1,6 +1,8 @@
-import 'dotenv/config';
+import { config as loadEnv } from 'dotenv';
 import { defineConfig } from 'prisma/config';
 import { resolve } from 'node:path';
+
+loadEnv();
 
 const rawUrl = process.env.DATABASE_URL ?? 'file:../data/environment.db';
 const relativePrefix = 'file:';
