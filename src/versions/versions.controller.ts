@@ -82,7 +82,7 @@ export class VersionsController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    await this.versions.restore(projectId, environmentId, versionId, request.user!.id);
+    await this.versions.restore(projectId, environmentId, versionId, request.user!);
     response.redirect(`/projects/${projectId}/environments/${environmentId}/versions`);
   }
 }

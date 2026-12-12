@@ -4,9 +4,7 @@
     <p class="subtitle">{{t "workspaces.indexSubtitle"}}</p>
   </div>
   <div class="page-actions">
-    {{#if (eq user.role "ADMIN")}}
-      <a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.create"}}</a>
-    {{/if}}
+    <a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.create"}}</a>
     <a class="button secondary" href="/projects">{{> icon name="folder"}}{{t "workspaces.allProjects"}}</a>
   </div>
 </div>
@@ -43,8 +41,6 @@
     <span class="empty-icon">{{> icon name="layers"}}</span>
     <h3>{{t "workspaces.emptyTitle"}}</h3>
     <p>{{t "workspaces.emptySubtitle"}}</p>
-    {{#if (eq user.role "ADMIN")}}
-      <div class="actions"><a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.createFirst"}}</a></div>
-    {{/if}}
+    <div class="actions"><a class="button" href="/workspaces/new">{{> icon name="plus"}}{{t "workspaces.createFirst"}}</a></div>
   </div>
 {{/if}}

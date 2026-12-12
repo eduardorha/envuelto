@@ -10,8 +10,8 @@
     <p class="subtitle">{{#if workspace.description}}{{workspace.description}}{{else}}{{t "common.noDescription"}}{{/if}}</p>
   </div>
   <div class="page-actions">
+    <a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a>
     {{#if isAdmin}}
-      <a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a>
       <a class="button secondary" href="/workspaces/{{workspace.id}}/edit">{{> icon name="edit"}}{{t "workspaces.edit"}}</a>
     {{/if}}
     <a class="button secondary" href="/workspaces">{{> icon name="arrow-left"}}{{t "common.back"}}</a>
@@ -52,9 +52,7 @@
     <span class="empty-icon">{{> icon name="folder"}}</span>
     <h3>{{t "workspaces.noProjectsYet"}}</h3>
     <p>{{t "workspaces.noProjectsHint"}}</p>
-    {{#if isAdmin}}
-      <div class="actions"><a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a></div>
-    {{/if}}
+    <div class="actions"><a class="button" href="/projects/new?workspaceId={{workspace.id}}">{{> icon name="plus"}}{{t "projects.create"}}</a></div>
   </div>
 {{/if}}
 

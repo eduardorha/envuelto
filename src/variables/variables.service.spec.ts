@@ -1,7 +1,63 @@
+import { ForbiddenException } from '@nestjs/common';
 import { VariablesService } from './variables.service';
 
 const actor = { id: 'user-1', email: 'actor@example.com', role: 'ADMIN' as const, isActive: true };
 const accessMock = () => ({ assertPermissions: jest.fn().mockResolvedValue(undefined) });
+
+describe('VariablesService production restrictions', () => {
+  const editor = { id: 'editor-1', email: 'editor@example.com', role: 'EDITOR' as const, isActive: true };
+  const production = {
+    id: 'env-prod',
+    projectId: 'project-1',
+    name: 'production',
+    label: 'Production',
+  };
+
+  function createService() {
+    const prisma = {
+      environment: { findFirst: jest.fn().mockResolvedValue(production) },
+      $transaction: jest.fn(),
+    };
+    const service = new VariablesService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      accessMock() as never,
+      {} as never,
+      {} as never,
+    );
+    return { service, prisma };
+  }
+
+  it('blocks editors from creating variables in production', async () => {
+    const { service, prisma } = createService();
+
+    await expect(
+      service.create('project-1', 'env-prod', editor, { key: 'API_KEY', value: 'secret' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('blocks editors from updating variables in production', async () => {
+    const { service, prisma } = createService();
+
+    await expect(
+      service.update('project-1', 'env-prod', 'var-1', editor, { value: 'secret' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('blocks editors from deleting variables in production', async () => {
+    const { service, prisma } = createService();
+
+    await expect(
+      service.remove('project-1', 'env-prod', 'var-1', editor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
 
 describe('VariablesService environment transfer', () => {
   it('uses the target catalog value instead of the source value', async () => {

@@ -12,9 +12,8 @@ export class ProjectsService {
     private readonly audit: AuditService,
   ) {}
 
-  async listForUser(user: Express.User) {
+  async listForUser(_user: Express.User) {
     return this.prisma.project.findMany({
-      where: user.role === 'ADMIN' ? undefined : { members: { some: { userId: user.id } } },
       include: {
         workspace: { select: { id: true, name: true, slug: true } },
         environments: {
@@ -26,12 +25,9 @@ export class ProjectsService {
     });
   }
 
-  async getForUser(user: Express.User, projectId: string) {
+  async getForUser(_user: Express.User, projectId: string) {
     const project = await this.prisma.project.findFirst({
-      where: {
-        id: projectId,
-        ...(user.role === 'ADMIN' ? {} : { members: { some: { userId: user.id } } }),
-      },
+      where: { id: projectId },
       include: {
         workspace: { select: { id: true, name: true, slug: true } },
         environments: {

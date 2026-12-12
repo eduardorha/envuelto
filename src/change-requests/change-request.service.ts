@@ -10,6 +10,7 @@ import {
 } from '../prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditDbClient, AuditService } from '../audit/audit.service';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -109,6 +110,13 @@ export class ChangeRequestService {
     if (request.expiresAt <= new Date()) {
       await this.expireOne(id);
       throw new BadRequestException('Change request has expired');
+    }
+    const environment = await this.prisma.environment.findUnique({
+      where: { id: request.environmentId },
+      select: { name: true, label: true },
+    });
+    if (actor.role === UserRole.EDITOR && environment && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot approve changes in production environments');
     }
     await this.assertCanApprove(request, actor);
     const changeType = this.changeTypeFor(request.operationType);

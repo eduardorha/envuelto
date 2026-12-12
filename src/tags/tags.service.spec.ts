@@ -82,7 +82,11 @@ describe('TagsService', () => {
   it('assigns a tag only when the variable belongs to the project and environment', async () => {
     const fixture = createFixture();
     fixture.client.projectTag.findFirst.mockResolvedValue({ id: 'tag-1', name: 'database' });
-    fixture.client.environmentVariable.findFirst.mockResolvedValue({ id: 'var-1', key: 'DATABASE_URL' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'develop', label: 'Develop' },
+    });
     fixture.client.environmentVariableTag.create.mockResolvedValue(undefined);
 
     await fixture.service.assignToVariable(projectId, 'env-1', 'var-1', 'tag-1', actor);
@@ -93,10 +97,43 @@ describe('TagsService', () => {
     expect(fixture.audit.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'VARIABLE_TAG_ASSIGNED' }));
   });
 
+  it('rejects assigning a tag to a production variable for an editor', async () => {
+    const fixture = createFixture();
+    fixture.client.projectTag.findFirst.mockResolvedValue({ id: 'tag-1', name: 'database' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'production', label: 'Production' },
+    });
+
+    await expect(
+      fixture.service.assignToVariable(projectId, 'env-1', 'var-1', 'tag-1', actor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(fixture.client.environmentVariableTag.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects unassigning a tag from a production variable for an editor', async () => {
+    const fixture = createFixture();
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'production', label: 'Production' },
+    });
+
+    await expect(
+      fixture.service.unassignFromVariable(projectId, 'env-1', 'var-1', 'tag-1', actor),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(fixture.client.environmentVariableTag.delete).not.toHaveBeenCalled();
+  });
+
   it('rejects a tag that does not belong to the project', async () => {
     const fixture = createFixture();
     fixture.client.projectTag.findFirst.mockResolvedValue(null);
-    fixture.client.environmentVariable.findFirst.mockResolvedValue({ id: 'var-1', key: 'DATABASE_URL' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'develop', label: 'Develop' },
+    });
 
     await expect(fixture.service.assignToVariable(projectId, 'env-1', 'var-1', 'tag-x', actor)).rejects.toBeInstanceOf(NotFoundException);
     expect(fixture.client.environmentVariableTag.create).not.toHaveBeenCalled();
@@ -105,7 +142,11 @@ describe('TagsService', () => {
   it('rejects a duplicated association', async () => {
     const fixture = createFixture();
     fixture.client.projectTag.findFirst.mockResolvedValue({ id: 'tag-1', name: 'database' });
-    fixture.client.environmentVariable.findFirst.mockResolvedValue({ id: 'var-1', key: 'DATABASE_URL' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'develop', label: 'Develop' },
+    });
     fixture.client.environmentVariableTag.create.mockRejectedValue({ code: 'P2002' });
 
     await expect(fixture.service.assignToVariable(projectId, 'env-1', 'var-1', 'tag-1', actor)).rejects.toBeInstanceOf(ConflictException);
@@ -113,7 +154,11 @@ describe('TagsService', () => {
 
   it('unassigns an existing tag association', async () => {
     const fixture = createFixture();
-    fixture.client.environmentVariable.findFirst.mockResolvedValue({ id: 'var-1', key: 'DATABASE_URL' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'develop', label: 'Develop' },
+    });
     fixture.client.environmentVariableTag.findUnique.mockResolvedValue({ variableId: 'var-1', tagId: 'tag-1' });
 
     await fixture.service.unassignFromVariable(projectId, 'env-1', 'var-1', 'tag-1', actor);
@@ -123,7 +168,11 @@ describe('TagsService', () => {
 
   it('rejects unassigning a tag the variable does not have', async () => {
     const fixture = createFixture();
-    fixture.client.environmentVariable.findFirst.mockResolvedValue({ id: 'var-1', key: 'DATABASE_URL' });
+    fixture.client.environmentVariable.findFirst.mockResolvedValue({
+      id: 'var-1',
+      key: 'DATABASE_URL',
+      environment: { name: 'develop', label: 'Develop' },
+    });
     fixture.client.environmentVariableTag.findUnique.mockResolvedValue(null);
 
     await expect(fixture.service.unassignFromVariable(projectId, 'env-1', 'var-1', 'tag-1', actor)).rejects.toBeInstanceOf(NotFoundException);

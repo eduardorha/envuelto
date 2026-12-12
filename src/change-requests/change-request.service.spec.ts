@@ -29,8 +29,15 @@ function createFixture(options: {
   requireApproval?: boolean;
   allowAdminSelfApproval?: boolean;
   accessDenied?: boolean;
+  productionEnvironment?: boolean;
 } = {}) {
   const client: Record<string, any> = {
+    environment: {
+      findUnique: jest.fn().mockResolvedValue({
+        name: options.productionEnvironment ? 'production' : 'develop',
+        label: options.productionEnvironment ? 'Production' : 'Develop',
+      }),
+    },
     changeRequest: {
       create: jest.fn(async ({ data }: { data: Record<string, any> }) => ({
         id: 'cr-1',
@@ -147,6 +154,21 @@ describe('ChangeRequestService', () => {
   });
 
   describe('approve', () => {
+    it('blocks an editor from approving changes in production', async () => {
+      const fixture = createFixture({ productionEnvironment: true });
+      fixture.client.changeRequest.findFirst.mockResolvedValue({
+        ...approvedRequest(),
+        status: 'PENDING_APPROVAL',
+        requestedById: 'requester-1',
+        approvedById: null,
+      });
+
+      await expect(
+        fixture.service.approve(projectId, 'cr-1', actor('EDITOR', 'approver-1')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(fixture.client.changeRequest.update).not.toHaveBeenCalled();
+    });
+
     it('lets another approver approve and apply the request', async () => {
       const fixture = createFixture();
       const request = approvedRequest({ status: 'PENDING_APPROVAL', approvedById: null, approvedAt: null });

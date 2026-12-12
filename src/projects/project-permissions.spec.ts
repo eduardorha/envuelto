@@ -64,10 +64,15 @@ describe('project permission matrix', () => {
     }
   });
 
-  it('grants nothing when the user has no project membership', () => {
+  it('grants the global editor baseline when the user has no project membership', () => {
     const permissions = permissionsFor(user(UserRole.EDITOR), null);
 
-    expect(permissions.size).toBe(0);
+    expect(permissions.has(ProjectPermissions.READ_VARIABLES)).toBe(true);
+    expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
+    expect(permissions.has(ProjectPermissions.MANAGE_TAGS)).toBe(true);
+    expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
+    expect(permissions.has(ProjectPermissions.EXPORT_VALUES)).toBe(false);
+    expect(permissions.has(ProjectPermissions.MANAGE_ENVIRONMENTS)).toBe(false);
   });
 
   it('exposes a permission set for every project role', () => {

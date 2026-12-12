@@ -34,14 +34,14 @@ export class WorkspacesController {
   }
 
   @Get('new')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.EDITOR)
   @Render('workspaces/new')
   newWorkspace(@Req() request: Request) {
     return { title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.newBreadcrumb'), user: request.user };
   }
 
   @Post()
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.EDITOR)
   async create(@Req() request: Request, @Body() dto: CreateWorkspaceDto, @Res() response: Response): Promise<void> {
     const workspace = await this.workspaces.create(dto, request.user!);
     response.redirect(`/workspaces/${workspace.id}`);

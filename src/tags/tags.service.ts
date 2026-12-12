@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { UserRole } from '../prisma/client';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -96,11 +98,14 @@ export class TagsService {
       this.prisma.projectTag.findFirst({ where: { id: tagId, projectId }, select: { id: true, name: true } }),
       this.prisma.environmentVariable.findFirst({
         where: { id: variableId, environmentId, environment: { projectId } },
-        select: { id: true, key: true },
+        select: { id: true, key: true, environment: { select: { name: true, label: true } } },
       }),
     ]);
     if (!tag) throw new NotFoundException('Tag not found');
     if (!variable) throw new NotFoundException('Variable not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(variable.environment)) {
+      throw new ForbiddenException('Editors cannot modify tags on production environment variables');
+    }
     try {
       await this.prisma.$transaction(async (transaction) => {
         await transaction.environmentVariableTag.create({
@@ -126,9 +131,12 @@ export class TagsService {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.MANAGE_TAGS]);
     const variable = await this.prisma.environmentVariable.findFirst({
       where: { id: variableId, environmentId, environment: { projectId } },
-      select: { id: true, key: true },
+      select: { id: true, key: true, environment: { select: { name: true, label: true } } },
     });
     if (!variable) throw new NotFoundException('Variable not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(variable.environment)) {
+      throw new ForbiddenException('Editors cannot modify tags on production environment variables');
+    }
     const link = await this.prisma.environmentVariableTag.findUnique({
       where: { variableId_tagId: { variableId, tagId } },
     });

@@ -10,14 +10,10 @@ export class WorkspacesService {
     private readonly audit: AuditService,
   ) {}
 
-  async listForUser(user: Express.User) {
+  async listForUser(_user: Express.User) {
     const workspaces = await this.prisma.workspace.findMany({
-      where: user.role === 'ADMIN'
-        ? undefined
-        : { projects: { some: { members: { some: { userId: user.id } } } } },
       include: {
         projects: {
-          where: user.role === 'ADMIN' ? undefined : { members: { some: { userId: user.id } } },
           include: {
             environments: {
               include: { _count: { select: { variables: true } } },
@@ -39,17 +35,11 @@ export class WorkspacesService {
     }));
   }
 
-  async getForUser(user: Express.User, workspaceId: string) {
+  async getForUser(_user: Express.User, workspaceId: string) {
     const workspace = await this.prisma.workspace.findFirst({
-      where: {
-        id: workspaceId,
-        ...(user.role === 'ADMIN'
-          ? {}
-          : { projects: { some: { members: { some: { userId: user.id } } } } }),
-      },
+      where: { id: workspaceId },
       include: {
         projects: {
-          where: user.role === 'ADMIN' ? undefined : { members: { some: { userId: user.id } } },
           include: {
             environments: {
               include: { _count: { select: { variables: true } } },

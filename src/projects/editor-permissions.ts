@@ -1,17 +1,10 @@
-import { ProjectPermission, ProjectPermissions } from './project-permissions';
-
-const EDITOR_ALLOWED_PERMISSIONS: readonly ProjectPermission[] = [
-  ProjectPermissions.READ_VARIABLES,
-  ProjectPermissions.READ_VALUES,
-  ProjectPermissions.SUBMIT_CHANGES,
-  ProjectPermissions.MANAGE_TAGS,
-  ProjectPermissions.EXECUTE_BULK_OPERATIONS,
-];
+import { GLOBAL_EDITOR_PERMISSIONS, ProjectPermission } from './project-permissions';
 
 /**
  * Returns the baseline project permissions allowed for users with the global EDITOR role
- * on non-production environments.
+ * on projects where they have no explicit membership. Production environments remain
+ * restricted by the variable, import and bulk services.
  */
 export function editorPermissions(): Set<ProjectPermission> {
-  return new Set(EDITOR_ALLOWED_PERMISSIONS);
+  return new Set(GLOBAL_EDITOR_PERMISSIONS);
 }

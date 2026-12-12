@@ -44,7 +44,7 @@ export class ProjectsController {
   }
 
   @Get('new')
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.EDITOR)
   @Render('projects/new')
   async newProject(@Req() request: Request, @Query('workspaceId') workspaceId?: string) {
     return {
@@ -56,7 +56,7 @@ export class ProjectsController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN)
+  @Roles(UserRole.ADMIN, UserRole.EDITOR)
   async create(
     @Req() request: Request,
     @Body() dto: CreateProjectDto,

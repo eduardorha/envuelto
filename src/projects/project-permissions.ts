@@ -45,6 +45,20 @@ const APPROVER_PERMISSIONS: ProjectPermission[] = [
 
 const PROJECT_ADMIN_PERMISSIONS: ProjectPermission[] = ALL_PERMISSIONS;
 
+/**
+ * Baseline permissions for a global EDITOR on projects where they have no
+ * explicit membership. Production environments are still blocked by the
+ * variable/import/bulk services.
+ */
+export const GLOBAL_EDITOR_PERMISSIONS: readonly ProjectPermission[] = [
+  ProjectPermissions.READ_VARIABLES,
+  ProjectPermissions.READ_VALUES,
+  ProjectPermissions.WRITE_VARIABLES,
+  ProjectPermissions.SUBMIT_CHANGES,
+  ProjectPermissions.MANAGE_TAGS,
+  ProjectPermissions.EXECUTE_BULK_OPERATIONS,
+];
+
 export const PROJECT_ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]> = {
   VIEWER: VIEWER_PERMISSIONS,
   EDITOR: EDITOR_PERMISSIONS,
@@ -55,8 +69,9 @@ export const PROJECT_ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermi
 
 export function permissionsFor(user: Pick<Express.User, 'role'>, memberRole: ProjectRole | null | undefined): Set<ProjectPermission> {
   if (user.role === UserRole.ADMIN) return new Set(ALL_PERMISSIONS);
-  if (!memberRole) return new Set();
-  return new Set(PROJECT_ROLE_PERMISSIONS[memberRole]);
+  if (memberRole) return new Set(PROJECT_ROLE_PERMISSIONS[memberRole]);
+  if (user.role === UserRole.EDITOR) return new Set(GLOBAL_EDITOR_PERMISSIONS);
+  return new Set();
 }
 
 export function isProjectRole(value: string): value is ProjectRole {

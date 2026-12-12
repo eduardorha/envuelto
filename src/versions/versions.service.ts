@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeType, Prisma } from '../prisma/client';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ChangeType, Prisma, UserRole } from '../prisma/client';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService, type AuditDbClient } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -84,8 +85,17 @@ export class VersionsService {
     projectId: string,
     environmentId: string,
     versionId: string,
-    actorUserId: string,
+    actor: Express.User,
   ) {
+    const environment = await this.prisma.environment.findFirst({
+      where: { id: environmentId, projectId },
+      select: { name: true, label: true },
+    });
+    if (!environment) throw new NotFoundException('Environment not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot restore versions in production environments');
+    }
+
     return this.prisma.$transaction(async (transaction) => {
       const source = await transaction.environmentVersion.findFirst({
         where: { id: versionId, environmentId, environment: { projectId } },
@@ -115,7 +125,7 @@ export class VersionsService {
         transaction,
         projectId,
         environmentId,
-        actorUserId,
+        actor.id,
         ChangeType.RESTORE,
         keys,
         `Restored version ${source.versionNumber}`,

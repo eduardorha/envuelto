@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ProjectRole } from '../prisma/client';
+import { ProjectRole, UserRole } from '../prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { permissionsFor, ProjectPermission } from './project-permissions';
 
@@ -8,7 +8,7 @@ export class ProjectAccessService {
   constructor(private readonly prisma: PrismaService) {}
 
   async canAccess(user: Express.User, projectId: string): Promise<boolean> {
-    if (user.role === 'ADMIN') return true;
+    if (user.role === UserRole.ADMIN || user.role === UserRole.EDITOR) return true;
     const membership = await this.prisma.projectMember.findUnique({
       where: { projectId_userId: { projectId, userId: user.id } },
       select: { projectId: true },
@@ -23,7 +23,7 @@ export class ProjectAccessService {
   }
 
   async getMemberRole(user: Express.User, projectId: string): Promise<ProjectRole | null> {
-    if (user.role === 'ADMIN') return null;
+    if (user.role === UserRole.ADMIN) return null;
     const membership = await this.prisma.projectMember.findUnique({
       where: { projectId_userId: { projectId, userId: user.id } },
       select: { role: true },

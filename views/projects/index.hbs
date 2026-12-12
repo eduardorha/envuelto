@@ -5,9 +5,7 @@
   </div>
   <div class="page-actions">
     <a class="button secondary" href="/workspaces">{{> icon name="layers"}}{{t "navigation.workspaces"}}</a>
-    {{#if (eq user.role "ADMIN")}}
-      <a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.create"}}</a>
-    {{/if}}
+    <a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.create"}}</a>
     <a class="button secondary" href="/reports/duplicate-variables">{{> icon name="chart"}}{{t "projects.duplicateVariablesLink"}}</a>
     <a class="button secondary" href="/variables/catalog">{{> icon name="book"}}{{t "navigation.catalog"}}</a>
   </div>
@@ -64,8 +62,6 @@
     <span class="empty-icon">{{> icon name="box"}}</span>
     <h3>{{t "projects.emptyTitle"}}</h3>
     <p>{{t "projects.emptySubtitle"}}</p>
-    {{#if (eq user.role "ADMIN")}}
-      <div class="actions"><a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.createFirst"}}</a></div>
-    {{/if}}
+    <div class="actions"><a class="button" href="/projects/new">{{> icon name="plus"}}{{t "projects.createFirst"}}</a></div>
   </div>
 {{/if}}

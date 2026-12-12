@@ -5,6 +5,7 @@ import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
+import { ProjectAccessService } from '../projects/project-access.service';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
 import { RequireProjectPermission } from '../projects/project-permissions.decorator';
@@ -18,12 +19,13 @@ const CANCELLABLE: ChangeRequestStatus[] = [ChangeRequestStatus.PENDING_APPROVAL
 export class ChangeRequestsController {
   constructor(
     private readonly changes: ChangeRequestService,
+    private readonly access: ProjectAccessService,
     private readonly sessions: SessionService,
     private readonly i18n: I18nService,
   ) {}
 
   @Get()
-  @RequireProjectPermission(ProjectPermissions.APPROVE_CHANGES)
+  @RequireProjectPermission(ProjectPermissions.READ_VARIABLES)
   @Render('change-requests/index')
   async index(
     @Param('projectId') projectId: string,
@@ -41,17 +43,23 @@ export class ChangeRequestsController {
   }
 
   @Get(':id')
-  @RequireProjectPermission(ProjectPermissions.APPROVE_CHANGES)
+  @RequireProjectPermission(ProjectPermissions.READ_VARIABLES)
   @Render('change-requests/detail')
   async detail(@Param('projectId') projectId: string, @Param('id') id: string, @Req() request: Request) {
-    const changeRequest = await this.changes.get(projectId, id);
+    const [changeRequest, permissions] = await Promise.all([
+      this.changes.get(projectId, id),
+      this.access.getPermissions(request.user!, projectId),
+    ]);
+    const canApprove = permissions.has(ProjectPermissions.APPROVE_CHANGES);
     return {
       title: this.i18n.translate(normalizeLanguage(request.lang), 'changeRequests.detailTitle'),
       projectId,
       user: request.user,
       changeRequest,
-      canApprove: changeRequest.status === ChangeRequestStatus.PENDING_APPROVAL,
-      canCancel: CANCELLABLE.includes(changeRequest.status),
+      canApprove: canApprove && changeRequest.status === ChangeRequestStatus.PENDING_APPROVAL,
+      canCancel:
+        CANCELLABLE.includes(changeRequest.status) &&
+        (canApprove || changeRequest.requestedById === request.user!.id),
     };
   }
 

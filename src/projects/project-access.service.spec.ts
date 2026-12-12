@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { ProjectRole, UserRole } from '../prisma/client';
 import { ProjectAccessService } from './project-access.service';
 import { ProjectPermissions } from './project-permissions';
@@ -41,10 +41,10 @@ describe('ProjectAccessService', () => {
       await expect(service.canAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBe(true);
     });
 
-    it('denies a user without membership', async () => {
+    it('allows a global EDITOR without membership', async () => {
       const { service } = createService({ membership: null });
 
-      await expect(service.canAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBe(false);
+      await expect(service.canAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBe(true);
     });
   });
 
@@ -55,10 +55,10 @@ describe('ProjectAccessService', () => {
       await expect(service.assertAccess(user(UserRole.ADMIN), 'missing')).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('throws Forbidden when the user has no membership', async () => {
+    it('resolves for a global EDITOR without membership', async () => {
       const { service } = createService({ membership: null });
 
-      await expect(service.assertAccess(user(UserRole.EDITOR), 'project-1')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.assertAccess(user(UserRole.EDITOR), 'project-1')).resolves.toBeUndefined();
     });
 
     it('resolves when the user has access', async () => {
@@ -99,12 +99,15 @@ describe('ProjectAccessService', () => {
       expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
     });
 
-    it('returns an empty set for a user without membership', async () => {
+    it('grants the global editor baseline without membership', async () => {
       const { service } = createService({ membership: null });
 
       const permissions = await service.getPermissions(user(UserRole.EDITOR), 'project-1');
 
-      expect(permissions.size).toBe(0);
+      expect(permissions.has(ProjectPermissions.READ_VARIABLES)).toBe(true);
+      expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
+      expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
+      expect(permissions.has(ProjectPermissions.EXPORT_VALUES)).toBe(false);
     });
   });
 
