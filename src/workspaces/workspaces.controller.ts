@@ -48,7 +48,14 @@ export class WorkspacesController {
   @Get(':workspaceId')
   @Render('workspaces/show')
   async show(@Param('workspaceId') workspaceId: string, @Req() request: Request) {
+    const userId = request.user!.id;
     const workspace = await this.workspaces.getForUser(request.user!, workspaceId);
+    const favoriteProjects = await this.favorites.getUserFavorites(userId);
+    const favoriteProjectIds = new Set(favoriteProjects.projects.map((p) => p.id));
+    workspace.projects = workspace.projects.map((project: any) => ({
+      ...project,
+      isFavorited: favoriteProjectIds.has(project.id),
+    }));
     return {
       title: 'Espacio de trabajo',
       user: request.user,

@@ -30,6 +30,7 @@
         <header class="project-card-head">
           <h2><a href="/projects/{{id}}">{{name}}</a></h2>
           <code class="slug">{{slug}}</code>
+          <button class="favorite-btn {{#if isFavorited}}is-active{{/if}}" data-type="project" data-id="{{id}}" aria-label="{{#if isFavorited}}Quitar de favoritos{{else}}Marcar como favorito{{/if}}">{{> icon name="star" class="icon-sm"}}</button>
         </header>
         <p class="project-desc">{{#if description}}{{description}}{{else}}<span class="muted">Sin descripción</span>{{/if}}</p>
         <div class="env-chips">
@@ -78,3 +79,5 @@
     </form>
   </section>
 {{/if}}
+
+<script src="/favorites.js" defer></script>
