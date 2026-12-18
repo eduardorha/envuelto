@@ -8,6 +8,7 @@ import nodemailer from 'nodemailer';
 import { Readable } from 'node:stream';
 import { createHmac, randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
+import { isUnsafeHostnameLiteral, UnsafeRemoteTargetError, assertSafeHost, assertSafeRemoteUrl } from '../common/url-safety';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -23,6 +24,16 @@ import {
 } from './integration.types';
 
 const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.file'];
+export const INTEGRATION_SECRET_MASK = '********';
+
+const SECRET_FIELDS: Record<IntegrationType, string[]> = {
+  [IntegrationType.S3]: ['secretAccessKey'],
+  [IntegrationType.GOOGLE_DRIVE]: ['clientSecret', 'refreshToken'],
+  [IntegrationType.SMTP]: ['password'],
+  [IntegrationType.WEBHOOK]: ['secret'],
+  [IntegrationType.SLACK]: [],
+  [IntegrationType.TEAMS]: [],
+};
 
 interface TargetInput {
   scopeType: string;
@@ -78,7 +89,9 @@ export class IntegrationsService {
 
   async update(id: string, name: string, rawConfig: unknown, description?: string) {
     const current = await this.get(id);
-    const config = this.validateAndNormalize(current.type, rawConfig);
+    const existing = this.parseConfig(current.encryptedConfig);
+    const merged = this.restoreSecrets(current.type, rawConfig, existing);
+    const config = this.validateAndNormalize(current.type, merged);
     return this.prisma.integrationConfig.update({
       where: { id },
       data: {
@@ -105,6 +118,125 @@ export class IntegrationsService {
     return JSON.parse(this.crypto.decrypt(record.encryptedConfig)) as T;
   }
 
+  /** Returns the integration configuration even when inactive, with secret fields masked. */
+  async getConfigForEdit<T extends IntegrationConfig>(integrationId: string): Promise<T> {
+    const record = await this.get(integrationId);
+    const config = this.parseConfig(record.encryptedConfig);
+    return this.maskSecrets(record.type, config) as T;
+  }
+
+  private parseConfig(encryptedConfig: string): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(this.crypto.decrypt(encryptedConfig)) as unknown;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private maskSecrets(type: IntegrationType, config: Record<string, unknown>): Record<string, unknown> {
+    const masked: Record<string, unknown> = { ...config };
+    for (const field of SECRET_FIELDS[type] ?? []) {
+      if (typeof masked[field] === 'string' && masked[field]) {
+        masked[field] = INTEGRATION_SECRET_MASK;
+      }
+    }
+    if (type === IntegrationType.GOOGLE_DRIVE && masked.serviceAccountJson !== undefined) {
+      masked.serviceAccountJson = this.maskServiceAccount(masked.serviceAccountJson);
+    }
+    return masked;
+  }
+
+  private maskServiceAccount(value: unknown): unknown {
+    const apply = (entry: Record<string, unknown>): Record<string, unknown> => ({
+      ...entry,
+      ...(typeof entry.private_key === 'string' && entry.private_key
+        ? { private_key: INTEGRATION_SECRET_MASK }
+        : {}),
+    });
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return JSON.stringify(apply(parsed as Record<string, unknown>));
+        }
+      } catch {
+        return value;
+      }
+      return value;
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return apply(value as Record<string, unknown>);
+    }
+    return value;
+  }
+
+  private restoreSecrets(type: IntegrationType, rawConfig: unknown, existing: Record<string, unknown>): unknown {
+    if (!rawConfig || typeof rawConfig !== 'object' || Array.isArray(rawConfig)) return rawConfig;
+    const incoming: Record<string, unknown> = { ...(rawConfig as Record<string, unknown>) };
+    for (const field of SECRET_FIELDS[type] ?? []) {
+      const value = incoming[field];
+      if (
+        (value === undefined || value === null || value === '' || value === INTEGRATION_SECRET_MASK) &&
+        typeof existing[field] === 'string' &&
+        existing[field]
+      ) {
+        incoming[field] = existing[field];
+      }
+    }
+    if (type === IntegrationType.GOOGLE_DRIVE) {
+      incoming.serviceAccountJson = this.restoreServiceAccount(incoming.serviceAccountJson, existing.serviceAccountJson);
+    }
+    return incoming;
+  }
+
+  private restoreServiceAccount(incoming: unknown, existing: unknown): unknown {
+    if (incoming === undefined || incoming === null) return existing ?? incoming;
+    const merge = (next: Record<string, unknown>, previous: Record<string, unknown>): Record<string, unknown> => {
+      const privateKey = next.private_key;
+      if (
+        (privateKey === undefined || privateKey === null || privateKey === '' || privateKey === INTEGRATION_SECRET_MASK) &&
+        typeof previous.private_key === 'string' &&
+        previous.private_key
+      ) {
+        return { ...next, private_key: previous.private_key };
+      }
+      return next;
+    };
+    if (typeof incoming === 'object' && !Array.isArray(incoming)) {
+      const previous = existing && typeof existing === 'object' && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {};
+      return merge(incoming as Record<string, unknown>, previous);
+    }
+    if (typeof incoming === 'string') {
+      try {
+        const parsed = JSON.parse(incoming) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          let previous: Record<string, unknown> = {};
+          if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
+            previous = existing as Record<string, unknown>;
+          } else if (typeof existing === 'string') {
+            try {
+              const prevParsed = JSON.parse(existing) as unknown;
+              if (prevParsed && typeof prevParsed === 'object' && !Array.isArray(prevParsed)) {
+                previous = prevParsed as Record<string, unknown>;
+              }
+            } catch {
+              previous = {};
+            }
+          }
+          return JSON.stringify(merge(parsed as Record<string, unknown>, previous));
+        }
+      } catch {
+        return incoming;
+      }
+    }
+    return incoming;
+  }
+
   async test(integrationId: string, requestedById?: string): Promise<string> {
     const record = await this.get(integrationId);
     const config = (await this.getConfig(integrationId)) as IntegrationConfig;
@@ -113,11 +245,13 @@ export class IntegrationsService {
     try {
       if (record.type === IntegrationType.S3) {
         const s3 = config as S3IntegrationConfig;
+        await this.assertS3Endpoint(s3);
         const client = this.createS3Client(s3);
         await client.send(new HeadBucketCommand({ Bucket: s3.bucket }));
         message = `S3 bucket ${s3.bucket} is reachable`;
       } else if (record.type === IntegrationType.SMTP) {
         const smtp = config as SmtpIntegrationConfig;
+        await this.assertSafeHostRuntime(smtp.host);
         const transporter = nodemailer.createTransport({
           host: smtp.host,
           port: smtp.port,
@@ -390,8 +524,12 @@ export class IntegrationsService {
   }
 
   createGoogleOAuthState(userId: string, integrationId: string): string {
+    const now = Date.now();
+    for (const [key, pending] of this.oauthStates) {
+      if (pending.expiresAt <= now) this.oauthStates.delete(key);
+    }
     const state = randomBytes(24).toString('base64url');
-    this.oauthStates.set(state, { userId, integrationId, expiresAt: Date.now() + 10 * 60 * 1000 });
+    this.oauthStates.set(state, { userId, integrationId, expiresAt: now + 10 * 60 * 1000 });
     return state;
   }
 
@@ -404,10 +542,13 @@ export class IntegrationsService {
     return client.generateAuthUrl({ access_type: 'offline', scope: DRIVE_SCOPES, state, prompt: 'consent' });
   }
 
-  async completeGoogleOAuth(code: string, state: string): Promise<void> {
+  async completeGoogleOAuth(code: string, state: string, actorUserId?: string): Promise<void> {
     const pending = this.oauthStates.get(state);
     this.oauthStates.delete(state);
     if (!pending || pending.expiresAt < Date.now()) throw new BadRequestException('Invalid or expired OAuth state');
+    if (actorUserId && pending.userId !== actorUserId) {
+      throw new BadRequestException('OAuth state does not belong to the current session');
+    }
     const record = await this.get(pending.integrationId);
     const config = (await this.getConfig(pending.integrationId)) as GoogleDriveIntegrationConfig;
     if (!config.clientId || !config.clientSecret || !config.redirectUri) {
@@ -469,9 +610,10 @@ export class IntegrationsService {
   ): Promise<void> {
     if (type === IntegrationType.WEBHOOK) {
       const webhook = config as WebhookIntegrationConfig;
+      const occurredAt = new Date().toISOString();
       const payload = {
         event: context.event,
-        occurredAt: new Date().toISOString(),
+        occurredAt,
         actor: context.actorEmail ? { email: context.actorEmail } : null,
         project: context.project,
         environment: context.environment,
@@ -482,8 +624,11 @@ export class IntegrationsService {
         'X-Envuelto-Event': context.event,
       };
       if (webhook.secret) {
-        headers['X-Envuelto-Signature'] = `sha256=${createHmac('sha256', webhook.secret).update(body).digest('hex')}`;
-        headers['X-Envuelto-Timestamp'] = new Date().toISOString();
+        const timestamp = occurredAt;
+        headers['X-Envuelto-Timestamp'] = timestamp;
+        headers['X-Envuelto-Signature'] = `sha256=${createHmac('sha256', webhook.secret)
+          .update(`${timestamp}.${body}`)
+          .digest('hex')}`;
       }
       await this.postJson(webhook.url, body, headers, webhook.timeoutMs ?? 5000);
       return;
@@ -564,17 +709,74 @@ export class IntegrationsService {
 
   private async postJson(url: string, body: string, headers: Record<string, string>, timeoutMs: number): Promise<void> {
     this.assertWebhookUrl(url);
+    const parsed = new URL(url);
+    await this.assertSafeHostRuntime(parsed.hostname);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(timeoutMs, 30_000)));
     try {
-      const response = await fetch(url, { method: 'POST', headers, body, signal: controller.signal });
+      const response = await fetch(parsed.toString(), {
+        method: 'POST',
+        headers,
+        body,
+        signal: controller.signal,
+        redirect: 'error',
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
     } finally {
       clearTimeout(timeout);
     }
   }
 
-  private assertWebhookUrl(value: string): void {
+  private allowPrivateTargets(): boolean {
+    return this.config.get<boolean>('app.allowPrivateTargets') === true;
+  }
+
+  private assertSafeHostSync(hostname: string, label = 'El destino'): void {
+    if (this.allowPrivateTargets()) return;
+    if (isUnsafeHostnameLiteral(hostname)) {
+      throw new BadRequestException(`${label} debe usar una dirección pública`);
+    }
+  }
+
+  private async assertSafeHostRuntime(hostname: string): Promise<void> {
+    try {
+      await assertSafeHost(hostname, { allowPrivate: this.allowPrivateTargets() });
+    } catch (error: unknown) {
+      if (error instanceof UnsafeRemoteTargetError) throw new BadRequestException(error.message);
+      throw error;
+    }
+  }
+
+  private async assertSafeUrlRuntime(url: string): Promise<URL> {
+    try {
+      return await assertSafeRemoteUrl(url, { allowPrivate: this.allowPrivateTargets() });
+    } catch (error: unknown) {
+      if (error instanceof UnsafeRemoteTargetError) throw new BadRequestException(error.message);
+      throw error;
+    }
+  }
+
+  private async assertS3Endpoint(config: S3IntegrationConfig): Promise<void> {
+    if (!config.endpoint) return;
+    this.validateEndpointUrl(config.endpoint);
+    await this.assertSafeUrlRuntime(config.endpoint);
+  }
+
+  private validateEndpointUrl(value: string): URL {
+    let url: URL;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new BadRequestException('El endpoint S3 no es una URL válida');
+    }
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      throw new BadRequestException('El endpoint S3 debe usar http o https');
+    }
+    this.assertSafeHostSync(url.hostname, 'El endpoint S3');
+    return url;
+  }
+
+  private assertWebhookUrl(value: string): URL {
     let url: URL;
     try {
       url = new URL(value);
@@ -587,6 +789,8 @@ export class IntegrationsService {
     if (this.config.get<string>('app.nodeEnv') === 'production' && url.protocol !== 'https:') {
       throw new BadRequestException('El webhook debe usar HTTPS en producción');
     }
+    this.assertSafeHostSync(url.hostname, 'El webhook');
+    return url;
   }
 
   private async recordRun(input: {
@@ -671,6 +875,7 @@ export class IntegrationsService {
   }
 
   private async deliverS3(content: string, filename: string, environment: string, config: S3IntegrationConfig): Promise<string> {
+    await this.assertS3Endpoint(config);
     const key = `${(config.prefix ?? 'environment-files').replace(/^\/+|\/+$/g, '')}/${environment.toLowerCase()}/${filename}`;
     const serverSideEncryption = this.resolveServerSideEncryption(config);
     const upload = new Upload({
@@ -698,7 +903,11 @@ export class IntegrationsService {
       const credentials = typeof config.serviceAccountJson === 'string'
         ? JSON.parse(config.serviceAccountJson)
         : config.serviceAccountJson;
-      const auth = new google.auth.GoogleAuth({ credentials: credentials as Record<string, string>, scopes: DRIVE_SCOPES });
+      const safeCredentials = {
+        ...(credentials as Record<string, unknown>),
+        token_uri: 'https://oauth2.googleapis.com/token',
+      };
+      const auth = new google.auth.GoogleAuth({ credentials: safeCredentials as Record<string, string>, scopes: DRIVE_SCOPES });
       return google.drive({ version: 'v3', auth });
     }
     if (!config.clientId || !config.clientSecret || !config.redirectUri || !config.refreshToken) {
@@ -720,6 +929,7 @@ export class IntegrationsService {
   }
 
   private async deliverEmail(content: string, filename: string, recipient: string, config: SmtpIntegrationConfig): Promise<string> {
+    await this.assertSafeHostRuntime(config.host);
     const transporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
@@ -751,6 +961,12 @@ export class IntegrationsService {
       if (typeof config.region !== 'string' || typeof config.bucket !== 'string') {
         throw new BadRequestException('S3 requiere region y bucket');
       }
+      if (config.endpoint !== undefined) {
+        if (typeof config.endpoint !== 'string' || !config.endpoint.trim()) {
+          throw new BadRequestException('S3 endpoint debe ser una URL válida');
+        }
+        this.validateEndpointUrl(config.endpoint);
+      }
       if ('serverSideEncryption' in config && config.serverSideEncryption !== false && !['AES256', 'aws:kms'].includes(String(config.serverSideEncryption))) {
         throw new BadRequestException('S3 serverSideEncryption debe ser AES256, aws:kms o false');
       }
@@ -773,6 +989,7 @@ export class IntegrationsService {
       ) {
         throw new BadRequestException('SMTP requiere host, port válido, secure, user, password y from');
       }
+      this.assertSafeHostSync(config.host.trim(), 'El host SMTP');
       return config as unknown as SmtpIntegrationConfig;
     }
     if (type === IntegrationType.WEBHOOK) {
@@ -796,11 +1013,7 @@ export class IntegrationsService {
 
   private validateWebhookUrl(value: unknown): void {
     if (typeof value !== 'string') throw new BadRequestException('La URL del webhook es obligatoria');
-    try {
-      new URL(value);
-    } catch {
-      throw new BadRequestException('La URL del webhook no es válida');
-    }
+    this.assertWebhookUrl(value);
   }
 
   private validateEvents(value: unknown): void {

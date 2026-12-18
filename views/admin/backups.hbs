@@ -34,15 +34,22 @@
   <form class="mt-1" method="post" action="/admin/backups/download">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <div class="form-grid">
-      <label>{{t "profile.currentPassword"}}
-        <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
-        <span class="hint">{{t "backups.currentPasswordHint"}}</span>
-      </label>
-      {{#if user.mfaEnabled}}
+      {{#if (eq user.authMethod "sso")}}
         <label>{{t "profile.mfaCode"}}
           <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
           <span class="hint">{{t "backups.mfaRequiredHint"}}</span>
         </label>
+      {{else}}
+        <label>{{t "profile.currentPassword"}}
+          <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
+          <span class="hint">{{t "backups.currentPasswordHint"}}</span>
+        </label>
+        {{#if user.mfaEnabled}}
+          <label>{{t "profile.mfaCode"}}
+            <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+            <span class="hint">{{t "backups.mfaRequiredHint"}}</span>
+          </label>
+        {{/if}}
       {{/if}}
       <label>{{t "backups.password"}}
         <input type="password" name="passphrase" required minlength="12" maxlength="256" autocomplete="new-password" placeholder="{{t "backups.min12"}}">

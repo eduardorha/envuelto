@@ -103,7 +103,7 @@ describe('TagsService', () => {
     fixture.client.environmentVariable.findFirst.mockResolvedValue({
       id: 'var-1',
       key: 'DATABASE_URL',
-      environment: { name: 'production', label: 'Production' },
+      environment: { name: 'production', label: 'Production', isProtected: true },
     });
 
     await expect(
@@ -117,7 +117,7 @@ describe('TagsService', () => {
     fixture.client.environmentVariable.findFirst.mockResolvedValue({
       id: 'var-1',
       key: 'DATABASE_URL',
-      environment: { name: 'production', label: 'Production' },
+      environment: { name: 'production', label: 'Production', isProtected: true },
     });
 
     await expect(

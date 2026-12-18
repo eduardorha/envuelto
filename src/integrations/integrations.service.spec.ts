@@ -2,7 +2,7 @@ import { BadGatewayException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { IntegrationType } from '../prisma/client';
 import { CryptoService } from '../security/crypto.service';
-import { IntegrationsService } from './integrations.service';
+import { INTEGRATION_SECRET_MASK, IntegrationsService } from './integrations.service';
 
 const KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -111,5 +111,55 @@ describe('IntegrationsService', () => {
 
     expect(message).toContain('response 530');
     expect(message).not.toContain('secret detail');
+  });
+
+  it('masks secrets when editing an inactive integration and preserves them on update', async () => {
+    const keyCrypto = crypto();
+    const stored = {
+      url: 'https://hooks.example.com/envuelto',
+      secret: 'hmac-secret-value',
+      events: ['change_request.created'],
+    };
+    const record = {
+      id: 'integration-1',
+      type: IntegrationType.WEBHOOK,
+      name: 'Hook',
+      description: null,
+      isActive: false,
+      encryptedConfig: keyCrypto.encrypt(JSON.stringify(stored)),
+    };
+    const update = jest.fn().mockResolvedValue({});
+    const prisma = {
+      integrationConfig: { findUnique: jest.fn().mockResolvedValue(record), update },
+    };
+    const instance = service(prisma);
+
+    const masked = await instance.getConfigForEdit<{ secret?: string; url: string }>('integration-1');
+    expect(masked.url).toBe(stored.url);
+    expect(masked.secret).toBe(INTEGRATION_SECRET_MASK);
+    expect(JSON.stringify(masked)).not.toContain(stored.secret);
+
+    await instance.update('integration-1', 'Hook', {
+      ...masked,
+      secret: masked.secret,
+    });
+
+    const saved = JSON.parse(keyCrypto.decrypt(update.mock.calls[0][0].data.encryptedConfig));
+    expect(saved.secret).toBe('hmac-secret-value');
+  });
+
+  it('rejects private or loopback webhook hosts and endpoints', async () => {
+    const instance = service({ integrationConfig: { create: jest.fn() } });
+
+    await expect(
+      instance.create(IntegrationType.WEBHOOK, 'Local', { url: 'http://127.0.0.1:8080/hook', events: [] }),
+    ).rejects.toThrow('pública');
+    await expect(
+      instance.create(IntegrationType.S3, 'Local S3', {
+        region: 'us-east-1',
+        bucket: 'bucket',
+        endpoint: 'http://169.254.169.254',
+      }),
+    ).rejects.toThrow('pública');
   });
 });

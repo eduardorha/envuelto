@@ -5,6 +5,7 @@ import argon2 from 'argon2';
 import type { Request } from 'express';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Issuer, generators } from 'openid-client';
+import { assertSafeRemoteUrl, UnsafeRemoteTargetError } from '../common/url-safety';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SsoConfigService } from './sso-config.service';
@@ -48,6 +49,8 @@ const DISCOVERY_TTL_MS = 60 * 60 * 1000;
 @Injectable()
 export class SsoService implements OnModuleInit {
   private readonly stateTtlMs: number;
+  private readonly allowPrivateTargets: boolean;
+  private readonly nodeEnv: string;
   private readonly issuerCache = new Map<string, IssuerCacheEntry>();
 
   constructor(
@@ -58,6 +61,24 @@ export class SsoService implements OnModuleInit {
   ) {
     this.stateTtlMs =
       configService.getOrThrow<number>('app.ssoStateTtlMinutes') * 60_000;
+    const read = (key: string): unknown => {
+      const service = configService as unknown as { get?: (path: string) => unknown };
+      if (typeof service.get === 'function') {
+        try {
+          const value = service.get(key);
+          if (value !== undefined) return value;
+        } catch {
+          /* usar getOrThrow como alternativa */
+        }
+      }
+      try {
+        return configService.getOrThrow(key);
+      } catch {
+        return undefined;
+      }
+    };
+    this.allowPrivateTargets = read('app.allowPrivateTargets') === true;
+    this.nodeEnv = typeof read('app.nodeEnv') === 'string' ? String(read('app.nodeEnv')) : 'development';
   }
 
   async onModuleInit(): Promise<void> {
@@ -146,9 +167,13 @@ export class SsoService implements OnModuleInit {
         code_verifier: payload.codeVerifier,
       });
       claims = tokenSet.claims() as Record<string, unknown>;
-      if (!claims.email) {
+      try {
         const userinfo = await client.userinfo(tokenSet);
-        claims = { ...claims, ...userinfo };
+        if (userinfo && typeof userinfo === 'object') {
+          claims = { ...claims, ...(userinfo as Record<string, unknown>) };
+        }
+      } catch {
+        /* el proveedor puede no exponer userinfo; se usan los claims del token */
       }
     } catch {
       throw new SsoLoginError('No se pudo validar la respuesta del proveedor de identidad.');
@@ -210,10 +235,11 @@ export class SsoService implements OnModuleInit {
     if (existingIdentity) {
       await this.touchIdentity(existingIdentity, email);
       if (!existingIdentity.user.isActive) return existingIdentity.user;
-      if (isAdminGroup && config.syncAdminRole && existingIdentity.user.role !== UserRole.ADMIN) {
+      const syncedRole = await this.syncedRole(config, existingIdentity.user, isAdminGroup);
+      if (syncedRole !== existingIdentity.user.role) {
         return this.prisma.user.update({
           where: { id: existingIdentity.user.id },
-          data: { role: UserRole.ADMIN },
+          data: { role: syncedRole },
         });
       }
       return existingIdentity.user;
@@ -230,10 +256,11 @@ export class SsoService implements OnModuleInit {
     if (localUser) {
       if (!localUser.isActive) return localUser;
       await this.linkIdentity(provider, subject, email, localUser.id);
-      if (isAdminGroup && config.syncAdminRole && localUser.role !== UserRole.ADMIN) {
+      const syncedRole = await this.syncedRole(config, localUser, isAdminGroup);
+      if (syncedRole !== localUser.role) {
         return this.prisma.user.update({
           where: { id: localUser.id },
-          data: { role: UserRole.ADMIN },
+          data: { role: syncedRole },
         });
       }
       return localUser;
@@ -294,6 +321,17 @@ export class SsoService implements OnModuleInit {
       .catch(() => undefined);
   }
 
+  private async syncedRole(
+    config: SsoConfig,
+    user: Pick<User, 'id' | 'role'>,
+    isAdminGroup: boolean,
+  ): Promise<UserRole> {
+    if (!config.syncAdminRole) return user.role;
+    if (isAdminGroup) return UserRole.ADMIN;
+    if (user.role !== UserRole.ADMIN) return user.role;
+    return config.defaultRole;
+  }
+
   private matchesAdminGroup(config: SsoConfig, claims: Record<string, unknown>): boolean {
     if (!config.adminGroupClaim || !config.adminGroupValue) return false;
     const value = claims[config.adminGroupClaim];
@@ -335,13 +373,20 @@ export class SsoService implements OnModuleInit {
     if (cached && cached.expiresAt > Date.now()) return cached.issuer;
 
     try {
+      await assertSafeRemoteUrl(issuerUrl, {
+        allowPrivate: this.allowPrivateTargets,
+        allowUnresolved: this.nodeEnv !== 'production',
+      });
       const issuer = await Issuer.discover(issuerUrl);
       this.issuerCache.set(issuerUrl, {
         issuer,
         expiresAt: Date.now() + DISCOVERY_TTL_MS,
       });
       return issuer;
-    } catch {
+    } catch (error) {
+      if (error instanceof UnsafeRemoteTargetError) {
+        throw new SsoLoginError('El Issuer debe ser una URL pública válida.');
+      }
       throw new SsoLoginError(
         'No se pudo contactar con el proveedor de identidad. Revisa el Issuer y la conectividad.',
       );

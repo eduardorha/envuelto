@@ -466,6 +466,8 @@
   "environments.position": "Posición",
   "environments.positionHint": "Orden en que aparece en las pestañas de ambientes.",
   "environments.preProduction": "pre-production",
+  "environments.protected": "Ambiente protegido",
+  "environments.protectedHint": "Los editores no pueden leer ni modificar variables en ambientes protegidos.",
   "environments.tabsLabel": "Ambientes",
   "environments.title": "Ambientes",
   "environments.workspaceAdminOnly": "Solo los administradores pueden añadir ambientes a este espacio.",

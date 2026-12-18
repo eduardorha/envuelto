@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { UserRole } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { DEFAULT_ENVIRONMENTS, humanizeEnvironmentName, normalizeEnvironmentName } from '../environments/environment-defaults';
-import type { CreateEnvironmentDto } from '../environments/dto/environment.dto';
+import { resolveNewEnvironmentProtection, type CreateEnvironmentDto } from '../environments/dto/environment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWorkspaceDto, UpdateWorkspaceDto } from './dto/workspace.dto';
 
@@ -73,7 +73,7 @@ export class WorkspacesService {
             slug: dto.slug.trim().toLowerCase(),
             description: dto.description?.trim() || null,
             environmentTemplates: {
-              create: DEFAULT_ENVIRONMENTS.map(({ name, label, position }) => ({ name, label, position })),
+              create: DEFAULT_ENVIRONMENTS.map(({ name, label, position, isProtected }) => ({ name, label, position, isProtected })),
             },
           },
         });
@@ -103,6 +103,7 @@ export class WorkspacesService {
     const name = normalizeEnvironmentName(dto.name);
     if (!name) throw new BadRequestException('Environment name is required');
     const label = dto.label?.trim() || humanizeEnvironmentName(name);
+    const isProtected = resolveNewEnvironmentProtection(name, label, dto.isProtected);
     const max = await this.prisma.workspaceEnvironment.aggregate({
       where: { workspaceId },
       _max: { position: true },
@@ -112,7 +113,7 @@ export class WorkspacesService {
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const template = await transaction.workspaceEnvironment.create({
-          data: { workspaceId, name, label, position },
+          data: { workspaceId, name, label, position, isProtected },
         });
 
         const projects = await transaction.project.findMany({
@@ -127,7 +128,7 @@ export class WorkspacesService {
           });
           if (existing) continue;
           await transaction.environment.create({
-            data: { projectId: project.id, name, label, position },
+            data: { projectId: project.id, name, label, position, isProtected },
           });
           createdCount += 1;
         }

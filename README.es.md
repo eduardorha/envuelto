@@ -101,6 +101,7 @@ Espacio de trabajo (Personal)
 - Cada proyecto nace con `develop`, `staging` y `production`. Desde la página del proyecto puedes crear ambientes adicionales con el identificador y la etiqueta que quieras (por ejemplo `pre-production`).
 - El identificador del ambiente se usa en URLs y reglas del catálogo; la etiqueta es solo para mostrar. Los ambientes se ordenan por su posición y las transferencias rápidas avanzan al siguiente ambiente.
 - Un ambiente solo se puede eliminar si no tiene variables y si el proyecto conserva al menos otro ambiente.
+- Cada ambiente tiene un indicador explícito **protegido** (`isProtected`), editable solo por `ADMIN`. Los usuarios `EDITOR` no pueden leer ni modificar variables, versiones, importaciones, comparaciones ni operaciones masivas en ambientes protegidos (por defecto: `production`). Ya no se infiere producción por el nombre o la etiqueta.
 - La comparación de variables usa los dos primeros ambientes del proyecto según su posición.
 - **Eliminar un proyecto** borra también sus ambientes, variables, historial de versiones, microservicios, etiquetas, miembros, importaciones y solicitudes de cambio.
 - **Eliminar un espacio de trabajo** borra en cascada todos sus proyectos y los datos asociados.
@@ -196,7 +197,8 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `CSRF_COOKIE_NAME` | Cookie httpOnly de binding para firmar el token CSRF | `env_csrf` | |
 | `COOKIE_SECURE` | Exige HTTPS para las cookies | `false` en desarrollo ✅ `true` en producción | |
 | `TRUST_PROXY` | Confianza en cabeceras del reverse proxy: `false`, número de saltos o lista de IP/CIDR | `false` en local; `1` con un proxy | |
-| `LOGIN_RATE_LIMIT_MAX` | Intentos de `POST /login` permitidos por IP y ventana | `10` | |
+| `ALLOW_PRIVATE_INTEGRATION_TARGETS` | Permite conexiones de integraciones a direcciones loopback/privadas/link-local (S3 local/LocalStack, SMTP local). Mantenlo en `false` en producción para bloquear SSRF | `false` | |
+| `LOGIN_RATE_LIMIT_MAX` | Intentos de `POST /login` y `POST /login/mfa` permitidos por IP y ventana | `10` | |
 | `LOGIN_RATE_LIMIT_WINDOW_MINUTES` | Ventana del rate limit de login, en minutos | `15` | |
 | `LOGIN_MAX_FAILURES` | Fallos por IP + correo antes del bloqueo progresivo | `5` | |
 | `LOGIN_FAILURE_WINDOW_MINUTES` | Ventana para contar fallos de login, en minutos | `15` | |
@@ -385,7 +387,7 @@ Un usuario `ADMIN` puede abrir <http://localhost:3020/admin/backups> para:
 
 La descarga se hace por `POST` y exige:
 
-- La contraseña actual de la cuenta, para re-autenticar la operación.
+- La contraseña actual de la cuenta (o un código MFA válido para cuentas iniciadas por SSO), para re-autenticar la operación.
 - Una contraseña de respaldo de al menos 12 caracteres, repetida para evitar errores.
 
 El archivo se cifra con AES-256-GCM y una clave derivada con scrypt. La contraseña del respaldo no se guarda en la base ni en la sesión; sin ella el archivo no se puede recuperar. El respaldo se crea con `VACUUM INTO`, se cifra y el archivo plano temporal se elimina inmediatamente.

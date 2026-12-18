@@ -2,7 +2,6 @@ import { Controller, ForbiddenException, Get, Query, Render, Req, Res, UseGuards
 import { UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard, EditorGuard, Roles, RolesGuard } from '../auth/auth.guards';
-import { isProductionEnvironment } from '../common/production-environment.helper';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -29,15 +28,16 @@ export class DuplicateVariablesController {
     @Query('page') page = '1',
   ) {
     const isEditor = request.user?.role === UserRole.EDITOR;
-    if (isEditor && isProductionEnvironment(environment)) {
-      throw new ForbiddenException('Editors cannot access production environment reports');
-    }
     const workspaces = await this.workspaceOptions();
     const selectedWorkspaceId = workspaces.some((item) => item.id === workspace) ? workspace : '';
     const allEnvironments = await this.environmentNames(selectedWorkspaceId);
-    const environments = isEditor
-      ? allEnvironments.filter((name) => !isProductionEnvironment(name))
+    const allowedEnvironments = isEditor
+      ? await this.environmentNames(selectedWorkspaceId, true)
       : allEnvironments;
+    if (isEditor && allEnvironments.includes(environment) && !allowedEnvironments.includes(environment)) {
+      throw new ForbiddenException('Editors cannot access production environment reports');
+    }
+    const environments = allowedEnvironments;
     const selectedEnvironment = environments.includes(environment)
       ? environment
       : environments.includes('develop')
@@ -50,6 +50,7 @@ export class DuplicateVariablesController {
       this.parsePage(page),
       50,
       selectedWorkspaceId,
+      isEditor,
     );
     await this.audit.record(this.prisma, {
       actorUserId: request.user!.id,
@@ -88,13 +89,23 @@ export class DuplicateVariablesController {
     @Query('workspace') workspace = '',
     @Res() response: Response,
   ): Promise<void> {
-    if (request.user?.role === UserRole.EDITOR && isProductionEnvironment(environment)) {
-      throw new ForbiddenException('Editors cannot export production environment reports');
-    }
     const selectedWorkspaceId = await this.validateWorkspaceId(workspace);
     const selectedEnvironment = this.reports.parseEnvironment(environment);
+    if (request.user?.role === UserRole.EDITOR) {
+      const allowedEnvironments = await this.environmentNames(selectedWorkspaceId, true);
+      if (!allowedEnvironments.includes(selectedEnvironment)) {
+        throw new ForbiddenException('Editors cannot export production environment reports');
+      }
+    }
     const normalizedSearch = search.trim().slice(0, 100);
-    const firstPage = await this.reports.list(selectedEnvironment, normalizedSearch, 1, 100, selectedWorkspaceId);
+    const firstPage = await this.reports.list(
+      selectedEnvironment,
+      normalizedSearch,
+      1,
+      100,
+      selectedWorkspaceId,
+      request.user?.role === UserRole.EDITOR,
+    );
     await this.audit.record(this.prisma, {
       actorUserId: request.user!.id,
       action: 'REPORT_EXPORTED',
@@ -129,14 +140,24 @@ export class DuplicateVariablesController {
         }
       }
       if (report.page >= report.totalPages) break;
-      report = await this.reports.list(selectedEnvironment, normalizedSearch, report.page + 1, 100, selectedWorkspaceId);
+      report = await this.reports.list(
+        selectedEnvironment,
+        normalizedSearch,
+        report.page + 1,
+        100,
+        selectedWorkspaceId,
+        request.user?.role === UserRole.EDITOR,
+      );
     }
     response.end();
   }
 
-  private async environmentNames(workspaceId = ''): Promise<string[]> {
+  private async environmentNames(workspaceId = '', onlyUnprotected = false): Promise<string[]> {
     const environments = await this.prisma.environment.findMany({
-      where: workspaceId ? { project: { workspaceId } } : undefined,
+      where: {
+        ...(workspaceId ? { project: { workspaceId } } : {}),
+        ...(onlyUnprotected ? { isProtected: false } : {}),
+      },
       distinct: ['name'],
       select: { name: true },
       orderBy: { name: 'asc' },

@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   for (const environment of DEFAULT_ENVIRONMENTS) {
     await prisma.workspaceEnvironment.upsert({
       where: { workspaceId_name: { workspaceId: workspace.id, name: environment.name } },
-      update: { label: environment.label, position: environment.position },
+      update: { label: environment.label, position: environment.position, isProtected: environment.isProtected },
       create: { workspaceId: workspace.id, ...environment },
     });
   }
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   for (const environment of DEFAULT_ENVIRONMENTS) {
     await prisma.environment.upsert({
       where: { projectId_name: { projectId: project.id, name: environment.name } },
-      update: { label: environment.label, position: environment.position },
+      update: { label: environment.label, position: environment.position, isProtected: environment.isProtected },
       create: { projectId: project.id, ...environment },
     });
   }

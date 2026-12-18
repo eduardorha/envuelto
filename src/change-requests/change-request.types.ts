@@ -1,4 +1,5 @@
 import { ChangeItemAction, ChangeOperationType, ChangeType, Prisma } from '../prisma/client';
+import type { AuditDbClient } from '../audit/audit.service';
 import type { ProjectPermission } from '../projects/project-permissions';
 
 export interface ChangeRequestItemInput {
@@ -20,6 +21,8 @@ export interface SubmitChangeInput {
   items: ChangeRequestItemInput[];
   summary?: Record<string, unknown>;
   comment?: string;
+  /** Optional hook executed inside the same transaction that creates the request. */
+  onRequestCreated?: (client: AuditDbClient, requestId: string) => Promise<void>;
 }
 
 export interface SubmitChangeResult {

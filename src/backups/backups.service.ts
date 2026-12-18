@@ -127,6 +127,7 @@ const ENCRYPTED_COLUMNS: Array<[string, string]> = [
   ['EnvironmentVersionItem', 'encryptedValue'],
   ['EnvImportEntry', 'encryptedValue'],
   ['EnvironmentVariableValue', 'encryptedValue'],
+  ['ChangeRequestItem', 'encryptedValue'],
   ['IntegrationConfig', 'encryptedConfig'],
   ['User', 'mfaSecretEncrypted'],
   ['User', 'mfaPendingSecretEncrypted'],

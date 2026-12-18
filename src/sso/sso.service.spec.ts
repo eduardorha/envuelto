@@ -202,6 +202,20 @@ describe('SSO OIDC', () => {
     await expect(startFlow()).rejects.toThrow('verificado');
   });
 
+  it('demotes an existing admin when syncAdminRole is enabled and the IdP group is removed', async () => {
+    const user = await client.user.create({
+      data: { email: 'demote@example.com', passwordHash: 'unused', role: UserRole.ADMIN },
+    });
+    claims = { sub: 'subject-demote', email: 'demote@example.com', email_verified: true, groups: [] };
+
+    const result = await startFlow();
+
+    expect(result.user.id).toBe(user.id);
+    expect(result.user.role).toBe(UserRole.EDITOR);
+    const stored = await client.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(stored.role).toBe(UserRole.EDITOR);
+  });
+
   it('rejects an unknown account when auto-provisioning is disabled', async () => {
     claims = { sub: 'subject-3', email: 'missing@example.com', email_verified: true };
 

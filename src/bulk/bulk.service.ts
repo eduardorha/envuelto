@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
-import { isProductionEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import { ChangeRequestItemInput, SubmitChangeResult } from '../change-requests/change-request.types';
@@ -123,11 +123,7 @@ export class BulkOperationsService {
       include: { project: { select: { name: true, slug: true } } },
     });
     if (!environment) throw new NotFoundException('Environment not found');
-    if (
-      actor.role === UserRole.EDITOR &&
-      (isProductionEnvironmentRecord(environment) ||
-        (input.targetEnvironment && isProductionEnvironment(input.targetEnvironment)))
-    ) {
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot perform bulk operations on production environments');
     }
 
@@ -152,7 +148,7 @@ export class BulkOperationsService {
       case 'DELETE':
         return this.planDelete(context, ordered, input);
       case 'COPY':
-        return this.planCopy(projectId, context, ordered, input);
+        return this.planCopy(projectId, context, ordered, input, actor);
     }
   }
 
@@ -280,11 +276,15 @@ export class BulkOperationsService {
     environment: BulkPreview['environment'],
     variables: VariableWithTags[],
     input: BulkInput,
+    actor: Express.User,
   ): Promise<BulkPlan> {
     if (!input.targetEnvironment) throw new BadRequestException('A target environment is required for this operation');
     if (input.targetEnvironment === environment.name) throw new BadRequestException('Source and target environments must be different');
     const target = await this.prisma.environment.findFirst({ where: { projectId, name: input.targetEnvironment } });
     if (!target) throw new NotFoundException('Target environment not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(target)) {
+      throw new ForbiddenException('Editors cannot perform bulk operations on production environments');
+    }
 
     const [targetVariables, contexts, targetCanonical] = await Promise.all([
       this.prisma.environmentVariable.findMany({ where: { environmentId: target.id }, select: { key: true } }),

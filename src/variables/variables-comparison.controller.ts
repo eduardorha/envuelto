@@ -1,9 +1,7 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Render, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { UserRole } from '../prisma/client';
 import { AuthGuard } from '../auth/auth.guards';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
-import { isProductionEnvironment } from '../common/production-environment.helper';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectPermissionGuard } from '../projects/project-permission.guard';
 import { ProjectPermissions } from '../projects/project-permissions';
@@ -27,7 +25,7 @@ export class VariablesComparisonController {
       title: this.i18n.translate(normalizeLanguage(request.lang), 'variables.compare'),
       projectId,
       user: request.user,
-      ...(await this.variables.compareEnvironments(projectId)),
+      ...(await this.variables.compareEnvironments(projectId, request.user!)),
     };
   }
 
@@ -39,13 +37,11 @@ export class VariablesComparisonController {
     @Body() dto: CopyVariableDto,
     @Res() response: Response,
   ): Promise<void> {
-    if (
-      request.user?.role === UserRole.EDITOR &&
-      (isProductionEnvironment(dto.sourceEnvironment) || isProductionEnvironment(dto.targetEnvironment))
-    ) {
-      throw new ForbiddenException('Editors cannot copy variables from or to production environments');
-    }
-    await this.variables.copyMissingVariable(projectId, request.user!, dto);
-    response.redirect(`/projects/${projectId}/variables/compare`);
+    const result = await this.variables.copyMissingVariable(projectId, request.user!, dto);
+    response.redirect(
+      result.applied
+        ? `/projects/${projectId}/variables/compare`
+        : `/projects/${projectId}/change-requests/${result.requestId}`,
+    );
   }
 }

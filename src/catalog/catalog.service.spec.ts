@@ -8,15 +8,17 @@ describe('CatalogService CRUD', () => {
   const definitionId = 'definition-1';
   const actorUserId = 'user-1';
 
-  it('creates the variable in the target environment and only adds missing keys to siblings', async () => {
+  it('creates the variable only in the target environment names across projects', async () => {
+    const allEnvironments = [
+      { id: 'env-develop-a', projectId: 'project-a', name: 'develop' },
+      { id: 'env-staging-a', projectId: 'project-a', name: 'staging' },
+      { id: 'env-production-a', projectId: 'project-a', name: 'production' },
+      { id: 'env-develop-b', projectId: 'project-b', name: 'develop' },
+    ];
     const transaction = {
       environment: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'env-develop-a', projectId: 'project-a', name: 'DEVELOP' },
-          { id: 'env-staging-a', projectId: 'project-a', name: 'STAGING' },
-          { id: 'env-production-a', projectId: 'project-a', name: 'PRODUCTION' },
-          { id: 'env-develop-b', projectId: 'project-b', name: 'DEVELOP' },
-        ]),
+        findMany: jest.fn(async ({ where }: { where?: { name?: string } }) =>
+          allEnvironments.filter((environment) => !where?.name || environment.name === where.name)),
       },
       environmentVariableDefinition: {
         create: jest.fn().mockResolvedValue({ id: definitionId, key: 'API_URL' }),
@@ -44,11 +46,11 @@ describe('CatalogService CRUD', () => {
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const versions = { createSnapshot: jest.fn().mockResolvedValue({ id: 'version-1' }) };
-    const service = new CatalogService(prisma as never, crypto as never, audit as never, versions as never);
+    const service = new CatalogService(prisma as never, crypto as never, audit as never, versions as never, {} as never);
 
     await service.createDefinition(actorUserId, {
       key: 'API_URL',
-      targetEnvironment: 'DEVELOP',
+      targetEnvironment: 'develop',
       value: 'https://develop.example.test',
       requiredMode: CatalogRequiredMode.NONE,
       isSensitive: true,
@@ -58,13 +60,13 @@ describe('CatalogService CRUD', () => {
       data: { environmentId: 'env-develop-a', key: 'API_URL', encryptedValue: 'encrypted:https://develop.example.test', valueFingerprint: 'fingerprint:https://develop.example.test' },
     });
     expect(transaction.environmentVariable.create).toHaveBeenNthCalledWith(2, {
-      data: { environmentId: 'env-production-a', key: 'API_URL', encryptedValue: 'encrypted:https://develop.example.test', valueFingerprint: 'fingerprint:https://develop.example.test' },
-    });
-    expect(transaction.environmentVariable.create).toHaveBeenNthCalledWith(3, {
       data: { environmentId: 'env-develop-b', key: 'API_URL', encryptedValue: 'encrypted:https://develop.example.test', valueFingerprint: 'fingerprint:https://develop.example.test' },
     });
-    expect(transaction.environmentVariable.create).toHaveBeenCalledTimes(3);
-    expect(transaction.environmentVariableValue.create).toHaveBeenCalledTimes(4);
+    expect(transaction.environmentVariable.create).toHaveBeenCalledTimes(2);
+    expect(transaction.environmentVariableValue.create).toHaveBeenCalledTimes(2);
+    expect(transaction.environmentVariable.create).not.toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ environmentId: 'env-production-a' }),
+    }));
     expect(transaction.environmentVariableValue.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         definitionId,
@@ -72,9 +74,9 @@ describe('CatalogService CRUD', () => {
         valueFingerprint: 'fingerprint:https://develop.example.test',
       }),
     });
-    expect(versions.createSnapshot).toHaveBeenCalledTimes(3);
+    expect(versions.createSnapshot).toHaveBeenCalledTimes(2);
     expect(audit.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-      metadata: expect.objectContaining({ propagatedEnvironmentIds: ['env-develop-a', 'env-production-a', 'env-develop-b'] }),
+      metadata: expect.objectContaining({ propagatedEnvironmentIds: ['env-develop-a', 'env-develop-b'] }),
     }));
   });
 
@@ -96,7 +98,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never);
+    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
 
     await service.updateDefinition(definitionId, actorUserId, {
       key: 'NEW_KEY', description: 'Updated', requiredMode: CatalogRequiredMode.ALL, isSensitive: false,
@@ -123,7 +125,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never);
+    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
 
     await service.removeDefinition(definitionId, actorUserId);
 
@@ -155,7 +157,7 @@ describe('CatalogService CRUD', () => {
       },
     };
     const crypto = { decrypt: jest.fn().mockReturnValue('https://api.example.test') };
-    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, {} as never);
 
     const result = await service.getDefinition(definitionId);
 
@@ -165,42 +167,69 @@ describe('CatalogService CRUD', () => {
     expect(crypto.decrypt).toHaveBeenCalledWith('cipher');
   });
 
-  it('updates a catalog value for one environment', async () => {
-    const transaction = {
+  it('routes catalog value updates through the approval workflow', async () => {
+    const prisma = {
       environmentVariableDefinition: {
         findUnique: jest.fn().mockResolvedValue({ id: definitionId, key: 'API_URL' }),
       },
       environment: {
         findUnique: jest.fn().mockResolvedValue({ id: environmentId, projectId }),
       },
-      environmentVariableValue: {
-        upsert: jest.fn().mockResolvedValue({ id: 'catalog-value-1' }),
-      },
-      environmentVariable: {
-        upsert: jest.fn().mockResolvedValue(undefined),
-      },
     };
-    const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const crypto = {
       encrypt: jest.fn().mockReturnValue('encrypted-new-value'),
-      fingerprint: jest.fn().mockReturnValue('fingerprint-new-value'),
     };
-    const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const versions = { createSnapshot: jest.fn().mockResolvedValue({ id: 'version-2' }) };
-    const service = new CatalogService(prisma as never, crypto as never, audit as never, versions as never);
+    const changeRequests = {
+      submit: jest.fn().mockResolvedValue({ requestId: 'cr-1', status: 'PENDING_APPROVAL', applied: false }),
+    };
+    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, changeRequests as never);
+    const actor = { id: actorUserId, email: 'admin@example.com', role: 'ADMIN' as const, isActive: true };
 
-    await service.updateCatalogValue(definitionId, environmentId, actorUserId, { value: 'new-value' });
+    const result = await service.updateCatalogValue(definitionId, environmentId, actor, { value: 'new-value' });
 
-    expect(transaction.environmentVariableValue.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { definitionId_environmentId: { definitionId, environmentId } },
-      update: { encryptedValue: 'encrypted-new-value', valueFingerprint: 'fingerprint-new-value' },
+    expect(result).toEqual({ requestId: 'cr-1', status: 'PENDING_APPROVAL', applied: false, projectId });
+    expect(changeRequests.submit).toHaveBeenCalledWith(expect.objectContaining({
+      projectId,
+      environmentId,
+      actor,
+      operationType: 'UPDATE',
+      changeType: 'UPDATE',
+      executionPermission: 'WRITE_VARIABLES',
+      items: [expect.objectContaining({
+        action: 'UPDATE',
+        key: 'API_URL',
+        encryptedValue: 'encrypted-new-value',
+      })],
+      summary: expect.objectContaining({ source: 'CATALOG_VALUE' }),
     }));
-    expect(transaction.environmentVariable.upsert).toHaveBeenCalledWith(expect.objectContaining({
-      where: { environmentId_key: { environmentId, key: 'API_URL' } },
-      update: { encryptedValue: 'encrypted-new-value', valueFingerprint: 'fingerprint-new-value' },
+  });
+
+  it('routes canonical value updates through the approval workflow', async () => {
+    const prisma = {
+      environmentVariableDefinition: {
+        findUnique: jest.fn().mockResolvedValue({ id: definitionId, key: 'API_URL' }),
+      },
+      environment: {
+        findFirst: jest.fn().mockResolvedValue({ id: environmentId, projectId }),
+      },
+    };
+    const crypto = { encrypt: jest.fn().mockReturnValue('encrypted-value') };
+    const changeRequests = {
+      submit: jest.fn().mockResolvedValue({ requestId: 'cr-2', status: 'APPLIED', applied: true, versionId: 'v-1' }),
+    };
+    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, changeRequests as never);
+    const actor = { id: actorUserId, email: 'editor@example.com', role: 'EDITOR' as const, isActive: true };
+
+    const result = await service.setValue(projectId, environmentId, actor, { definitionId, value: 'value' });
+
+    expect(result.applied).toBe(true);
+    expect(changeRequests.submit).toHaveBeenCalledWith(expect.objectContaining({
+      projectId,
+      environmentId,
+      actor,
+      executionPermission: 'WRITE_VARIABLES',
+      items: [expect.objectContaining({ action: 'UPDATE', key: 'API_URL', encryptedValue: 'encrypted-value' })],
     }));
-    expect(versions.createSnapshot).toHaveBeenCalledWith(expect.anything(), projectId, environmentId, actorUserId, 'UPDATE', ['API_URL'], expect.any(String));
-    expect(audit.record).toHaveBeenCalled();
   });
 
   it('removes a canonical value only from the selected environment', async () => {
@@ -216,7 +245,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never);
+    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
 
     await service.removeValue(projectId, environmentId, definitionId, actorUserId);
 
@@ -234,7 +263,7 @@ describe('CatalogService rules', () => {
   function createService(transaction: Record<string, any>) {
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never);
+    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
     return { service, audit };
   }
 

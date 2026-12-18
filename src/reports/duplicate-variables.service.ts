@@ -46,7 +46,14 @@ export class DuplicateVariablesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(environment: string, search = '', page = 1, pageSize = 50, workspaceId = ''): Promise<DuplicateVariableReport> {
+  async list(
+    environment: string,
+    search = '',
+    page = 1,
+    pageSize = 50,
+    workspaceId = '',
+    excludeProtected = false,
+  ): Promise<DuplicateVariableReport> {
     const selectedEnvironment = this.parseEnvironment(environment);
     const selectedWorkspaceId = workspaceId.trim();
     const normalizedSearch = search.trim().slice(0, 100);
@@ -62,6 +69,7 @@ export class DuplicateVariablesService {
     const searchCondition = normalizedSearch
       ? Prisma.sql`AND (p."name" LIKE ${searchPattern} OR p."slug" LIKE ${searchPattern} OR ev."key" LIKE ${searchPattern})`
       : Prisma.empty;
+    const protectionCondition = excludeProtected ? Prisma.sql`AND e."isProtected" = 0` : Prisma.empty;
     const matchingGroupCondition = normalizedSearch
       ? Prisma.sql`WHERE "fingerprint" IN (SELECT "fingerprint" FROM matching_fingerprints)`
       : Prisma.empty;
@@ -75,6 +83,7 @@ export class DuplicateVariablesService {
         WHERE e."name" = ${selectedEnvironment}
           AND ev."valueFingerprint" IS NOT NULL
           ${workspaceCondition}
+          ${protectionCondition}
           ${searchCondition}
       ),
       all_eligible AS (
@@ -91,6 +100,7 @@ export class DuplicateVariablesService {
         WHERE e."name" = ${selectedEnvironment}
           AND ev."valueFingerprint" IS NOT NULL
           ${workspaceCondition}
+          ${protectionCondition}
       ),
       eligible AS (
         SELECT * FROM all_eligible

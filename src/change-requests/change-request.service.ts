@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional, forwardRef } from '@nestjs/common';
 import {
   ChangeItemAction,
   ChangeOperationType,
@@ -31,6 +31,7 @@ export class ChangeRequestService {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     private readonly canonical: CanonicalValuesService,
+    @Inject(forwardRef(() => VersionsService))
     private readonly versions: VersionsService,
     private readonly audit: AuditService,
     private readonly access: ProjectAccessService,
@@ -86,6 +87,10 @@ export class ChangeRequestService {
         },
       });
 
+      if (input.onRequestCreated) {
+        await input.onRequestCreated(transaction, request.id);
+      }
+
       if (policy.requireApproval) {
         return { requestId: request.id, status: request.status, applied: false };
       }
@@ -113,7 +118,7 @@ export class ChangeRequestService {
     }
     const environment = await this.prisma.environment.findUnique({
       where: { id: request.environmentId },
-      select: { name: true, label: true },
+      select: { name: true, label: true, isProtected: true },
     });
     if (actor.role === UserRole.EDITOR && environment && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot approve changes in production environments');
@@ -152,6 +157,7 @@ export class ChangeRequestService {
       return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
     }).then(async (result) => {
       await this.notify('change_request.approved', projectId, request.environmentId, actor);
+      await this.notify('change_request.applied', projectId, request.environmentId, actor);
       return result;
     });
   }
@@ -162,6 +168,7 @@ export class ChangeRequestService {
     if (request.status !== ChangeRequestStatus.PENDING_APPROVAL) {
       throw new BadRequestException('Change request is not pending approval');
     }
+    await this.assertCanManageProduction(request.environmentId, actor);
     await this.prisma.$transaction(async (transaction) => {
       await transaction.changeRequest.update({
         where: { id },
@@ -198,6 +205,7 @@ export class ChangeRequestService {
     ) {
       throw new BadRequestException('Change request cannot be cancelled');
     }
+    await this.assertCanManageProduction(request.environmentId, actor);
     await this.prisma.$transaction(async (transaction) => {
       await transaction.changeRequest.update({ where: { id }, data: { status: ChangeRequestStatus.CANCELLED } });
       await this.audit.record(transaction, {
@@ -223,6 +231,7 @@ export class ChangeRequestService {
     if (request.status !== ChangeRequestStatus.APPROVED) {
       throw new BadRequestException('Change request is not approved');
     }
+    await this.assertCanManageProduction(request.environmentId, actor);
     const changeType = this.changeTypeFor(request.operationType);
     const result = await this.prisma.$transaction(async (transaction) => {
       const fresh = await transaction.changeRequest.findUnique({ where: { id }, include: { items: true } });
@@ -294,17 +303,33 @@ export class ChangeRequestService {
     return candidates.length;
   }
 
-  async list(projectId: string, filters: { status?: ChangeRequestStatus; environmentId?: string } = {}) {
+  private async assertCanManageProduction(environmentId: string, actor: Express.User): Promise<void> {
+    if (actor.role !== UserRole.EDITOR) return;
+    const environment = await this.prisma.environment.findUnique({
+      where: { id: environmentId },
+      select: { isProtected: true },
+    });
+    if (environment && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot manage changes in protected environments');
+    }
+  }
+
+  async list(
+    projectId: string,
+    filters: { status?: ChangeRequestStatus; environmentId?: string } = {},
+    options: { excludeProtected?: boolean } = {},
+  ) {
     return this.prisma.changeRequest.findMany({
       where: {
         projectId,
         ...(filters.status ? { status: filters.status } : {}),
         ...(filters.environmentId ? { environmentId: filters.environmentId } : {}),
+        ...(options.excludeProtected ? { environment: { isProtected: false } } : {}),
       },
       include: {
         requestedBy: { select: { email: true } },
         approvedBy: { select: { email: true } },
-        environment: { select: { name: true } },
+        environment: { select: { name: true, isProtected: true } },
         _count: { select: { items: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -319,7 +344,7 @@ export class ChangeRequestService {
         items: true,
         requestedBy: { select: { email: true } },
         approvedBy: { select: { email: true } },
-        environment: { select: { id: true, name: true } },
+        environment: { select: { id: true, name: true, isProtected: true } },
       },
     });
     if (!request) throw new NotFoundException('Change request not found');

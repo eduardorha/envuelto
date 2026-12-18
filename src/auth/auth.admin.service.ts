@@ -44,6 +44,7 @@ export interface CreateUserResult {
 @Injectable()
 export class AuthAdminService {
   private readonly publicBaseUrl: string;
+  private readonly nodeEnv: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -53,6 +54,18 @@ export class AuthAdminService {
     configService: ConfigService,
   ) {
     this.publicBaseUrl = configService.getOrThrow<string>('app.publicBaseUrl');
+    this.nodeEnv = configService.getOrThrow<string>('app.nodeEnv');
+  }
+
+  private resolveBaseUrl(requestBaseUrl: string): string {
+    if (this.publicBaseUrl) return this.publicBaseUrl;
+    if (this.nodeEnv === 'production') {
+      throw new BadRequestException('APP_BASE_URL must be configured to generate invitation links in production');
+    }
+    if (!requestBaseUrl) {
+      throw new BadRequestException('Could not determine the base URL for the invitation link');
+    }
+    return requestBaseUrl;
   }
 
   async listUsers(page = 1, pageSize = 25, search = '') {
@@ -238,11 +251,11 @@ export class AuthAdminService {
       return user;
     });
 
-    const baseUrl = this.publicBaseUrl || requestBaseUrl;
+    const baseUrl = rawToken || shouldSendEmail ? this.resolveBaseUrl(requestBaseUrl) : '';
     const invitationUrl = rawToken
       ? `${baseUrl}/signup-invitation?token=${encodeURIComponent(rawToken)}`
       : undefined;
-    const loginUrl = `${baseUrl}/login`;
+    const loginUrl = baseUrl ? `${baseUrl}/login` : '';
 
     let emailSent = false;
     if (shouldSendEmail) {
@@ -351,6 +364,9 @@ export class AuthAdminService {
   ): Promise<{ invitationUrl: string; emailSent: boolean }> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
+    if (!user.invitationTokenHash && !user.invitationExpiresAt) {
+      throw new BadRequestException('This user does not have a pending invitation');
+    }
 
     const rawToken = randomBytes(32).toString('base64url');
     const invitationTokenHash = this.hashToken(rawToken);
@@ -374,7 +390,7 @@ export class AuthAdminService {
       });
     });
 
-    const baseUrl = this.publicBaseUrl || requestBaseUrl;
+    const baseUrl = this.resolveBaseUrl(requestBaseUrl);
     const invitationUrl = `${baseUrl}/signup-invitation?token=${encodeURIComponent(rawToken)}`;
     const emailSent = await this.trySendInvitationEmail({
       to: user.email,
@@ -429,6 +445,7 @@ export class AuthAdminService {
           invitationExpiresAt: null,
         },
       });
+      await transaction.session.deleteMany({ where: { userId: user.id } });
       await this.audit.record(transaction, {
         actorUserId: user.id,
         action: 'USER_INVITATION_ACCEPTED',

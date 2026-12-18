@@ -105,7 +105,7 @@ describe('ProjectAccessService', () => {
       const permissions = await service.getPermissions(user(UserRole.EDITOR), 'project-1');
 
       expect(permissions.has(ProjectPermissions.READ_VARIABLES)).toBe(true);
-      expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
+      expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(false);
       expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
       expect(permissions.has(ProjectPermissions.EXPORT_VALUES)).toBe(false);
     });

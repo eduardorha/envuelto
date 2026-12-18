@@ -1,10 +1,10 @@
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class DownloadBackupDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(1024)
-  currentPassword!: string;
+  currentPassword?: string;
 
   @IsString()
   @MinLength(12, { message: 'La contraseña del respaldo debe tener al menos 12 caracteres.' })

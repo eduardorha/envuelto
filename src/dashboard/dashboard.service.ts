@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { UserRole } from '../prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { FavoritesService } from '../favorites/favorites.service';
 
@@ -13,8 +14,19 @@ export class DashboardService {
     return this.favorites.getUserFavorites(userId);
   }
 
-  async getRecentAuditLogs(limit = 10) {
+  async getRecentAuditLogs(limit = 10, viewer?: Pick<Express.User, 'id' | 'role'>) {
+    const isAdmin = viewer?.role === UserRole.ADMIN;
+    const where = isAdmin
+      ? {}
+      : {
+          projectId: { not: null },
+          OR: [
+            { environmentId: null },
+            { environment: { isProtected: false } },
+          ],
+        };
     return this.prisma.auditLog.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: {

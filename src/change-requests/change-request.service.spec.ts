@@ -36,6 +36,7 @@ function createFixture(options: {
       findUnique: jest.fn().mockResolvedValue({
         name: options.productionEnvironment ? 'production' : 'develop',
         label: options.productionEnvironment ? 'Production' : 'Develop',
+        isProtected: options.productionEnvironment ?? false,
       }),
     },
     changeRequest: {

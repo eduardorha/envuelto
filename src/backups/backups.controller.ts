@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { rm } from 'node:fs/promises';
 import type { Request, Response } from 'express';
 import { UserRole } from '../prisma/client';
 import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
@@ -76,36 +77,22 @@ export class BackupsController {
       return;
     }
 
-    const credentials = await this.auth.validateCredentials(request.user!.email, dto.currentPassword);
-    if (!credentials) {
+    const reauth = await this.verifyReauthentication(request, dto.currentPassword, dto.mfaCode);
+    if (!reauth.ok) {
       await this.audit
         .record(this.prisma, {
           actorUserId: request.user!.id,
           action: 'BACKUP_EXPORT_DENIED',
           resourceType: 'System',
           resourceId: 'database',
-          metadata: { reason: 'invalid_current_password' },
+          metadata: { reason: reauth.reason },
         })
         .catch(() => undefined);
-      await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.currentPasswordInvalid'));
+      const messageKey = reauth.reason === 'invalid_mfa'
+        ? 'backups.errors.mfaInvalid'
+        : 'backups.errors.currentPasswordInvalid';
+      await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), messageKey));
       return;
-    }
-
-    if (request.user!.mfaEnabled) {
-      const verification = await this.mfa.verifyForUser(request.user!.id, dto.mfaCode);
-      if (!verification.valid) {
-        await this.audit
-          .record(this.prisma, {
-            actorUserId: request.user!.id,
-            action: 'BACKUP_EXPORT_DENIED',
-            resourceType: 'System',
-            resourceId: 'database',
-            metadata: { reason: 'invalid_mfa' },
-          })
-          .catch(() => undefined);
-        await this.renderIndex(response, request, this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.mfaInvalid'));
-        return;
-      }
     }
 
     const snapshot = await this.backups.createExportSnapshot(dto.passphrase);
@@ -153,7 +140,13 @@ export class BackupsController {
     @Res() response: Response,
   ): Promise<void> {
     if (!file) throw new BadRequestException(this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.selectFile'));
-    const staged = await this.backups.stageUploadedFile(file, request.user!.id);
+    let staged;
+    try {
+      staged = await this.backups.stageUploadedFile(file, request.user!.id);
+    } catch (error: unknown) {
+      if (file.path) await rm(file.path, { force: true }).catch(() => undefined);
+      throw error;
+    }
 
     let inspection: BackupInspection;
     try {
@@ -226,30 +219,19 @@ export class BackupsController {
       return;
     }
 
-    const credentials = await this.auth.validateCredentials(request.user!.email, dto.currentPassword);
-    if (!credentials) {
+    const reauth = await this.verifyReauthentication(request, dto.currentPassword, dto.mfaCode);
+    if (!reauth.ok) {
       await this.renderPreviewError(
         response,
         request,
         dto.importId,
-        this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.currentPasswordInvalid'),
+        this.i18n.translate(
+          normalizeLanguage(request.lang),
+          reauth.reason === 'invalid_mfa' ? 'backups.errors.mfaInvalid' : 'backups.errors.currentPasswordInvalid',
+        ),
         dto.passphrase,
       );
       return;
-    }
-
-    if (request.user!.mfaEnabled) {
-      const verification = await this.mfa.verifyForUser(request.user!.id, dto.mfaCode);
-      if (!verification.valid) {
-        await this.renderPreviewError(
-          response,
-          request,
-          dto.importId,
-          this.i18n.translate(normalizeLanguage(request.lang), 'backups.errors.mfaInvalid'),
-          dto.passphrase,
-        );
-        return;
-      }
     }
 
     try {
@@ -273,6 +255,26 @@ export class BackupsController {
       path: '/',
     });
     response.redirect('/login?restored=1');
+  }
+
+  private async verifyReauthentication(
+    request: Request,
+    password: string | undefined,
+    mfaCode: string | undefined,
+  ): Promise<{ ok: true } | { ok: false; reason: 'invalid_current_password' | 'invalid_mfa' }> {
+    if (request.user!.authMethod === 'sso') {
+      if (!request.user!.mfaEnabled) return { ok: false, reason: 'invalid_mfa' };
+      const verification = await this.mfa.verifyForUser(request.user!.id, mfaCode);
+      return verification.valid ? { ok: true } : { ok: false, reason: 'invalid_mfa' };
+    }
+    if (!password || !(await this.auth.validateCredentials(request.user!.email, password))) {
+      return { ok: false, reason: 'invalid_current_password' };
+    }
+    if (request.user!.mfaEnabled) {
+      const verification = await this.mfa.verifyForUser(request.user!.id, mfaCode);
+      if (!verification.valid) return { ok: false, reason: 'invalid_mfa' };
+    }
+    return { ok: true };
   }
 
   private async renderIndex(response: Response, request: Request, error: string): Promise<void> {

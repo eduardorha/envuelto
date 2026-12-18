@@ -124,6 +124,8 @@ export class EnvFilesController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
+    const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     await this.imports.reject(projectId, environmentId, importId, request.user!);
     response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
   }
@@ -182,7 +184,7 @@ export class EnvFilesController {
 
   private assertNonProductionForEditor(
     user: Express.User,
-    environment: { name: string; label?: string | null },
+    environment: { name: string; label?: string | null; isProtected?: boolean | null },
   ): void {
     if (user.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot import variables into production environments');

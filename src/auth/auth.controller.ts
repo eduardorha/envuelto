@@ -2,6 +2,7 @@ import { Body, Controller, Get, Post, Query, Render, Req, Res } from '@nestjs/co
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import { setRequestActor } from '../common/request-context';
+import { decodeCookieValue } from '../common/cookies';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { SsoConfigService } from '../sso/sso-config.service';
 import { CsrfService } from '../security/csrf.service';
@@ -145,12 +146,31 @@ export class AuthController {
       return;
     }
 
+    const target: LoginTarget = {
+      email: challenge.email,
+      ipAddress: request.ip,
+      userAgent: request.get('user-agent'),
+    };
+    const lockState = await this.authEvents.lockState(target.email, target.ipAddress);
+    if (lockState.locked) {
+      await this.mfa.deleteChallenge(challenge.id);
+      this.clearMfaCookie(response);
+      const sso = await this.ssoConfig.getPublicConfig().catch(() => undefined);
+      this.renderLocked(response, challenge.email, lockState.retryAfterSeconds, sso, lang);
+      return;
+    }
+
     const verification = await this.mfa.verifyForUser(challenge.userId, dto.code);
     if (!verification.valid) {
       const state = await this.mfa.registerChallengeFailure(challenge.id);
-      if (state.locked) {
+      const failedState = await this.authEvents.registerFailure(target, 'invalid_mfa_code');
+      if (state.locked || failedState.locked) {
         this.clearMfaCookie(response);
         const sso = await this.ssoConfig.getPublicConfig().catch(() => undefined);
+        if (failedState.locked) {
+          this.renderLocked(response, challenge.email, failedState.retryAfterSeconds, sso, lang);
+          return;
+        }
         response.status(429).render('auth/login', {
           title: this.i18n.translate(lang, 'auth.loginPage'),
           error: this.i18n.translate(lang, 'auth.errors.mfaTooManyAttempts'),
@@ -170,14 +190,19 @@ export class AuthController {
       return;
     }
 
-    await this.mfa.deleteChallenge(challenge.id);
+    const consumed = await this.mfa.consumeChallenge(challenge.id);
     this.clearMfaCookie(response);
+    if (!consumed) {
+      response.status(401).render('auth/mfa', {
+        title: this.i18n.translate(lang, 'auth.mfaHeroTitle'),
+        user: undefined,
+        email: challenge.email,
+        error: this.i18n.translate(lang, 'auth.errors.invalidMfaCode'),
+        attemptsLeft: 0,
+      });
+      return;
+    }
 
-    const target: LoginTarget = {
-      email: challenge.email,
-      ipAddress: request.ip,
-      userAgent: request.get('user-agent'),
-    };
     await this.authEvents.registerSuccess(challenge.userId, target, {
       mfa: true,
       mfaMethod: verification.method,
@@ -251,6 +276,6 @@ export class AuthController {
 
   private readCookie(header: string, name: string): string | undefined {
     const item = header.split(';').find((part) => part.trim().startsWith(`${name}=`));
-    return item ? decodeURIComponent(item.trim().slice(name.length + 1)) : undefined;
+    return item ? decodeCookieValue(item.trim().slice(name.length + 1)) : undefined;
   }
 }

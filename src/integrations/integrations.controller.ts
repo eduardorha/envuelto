@@ -37,11 +37,13 @@ export class IntegrationsController {
 
   @Get('new')
   @Render('admin/integration-form')
-  newForm(@Req() request: Request) {
+  async newForm(@Req() request: Request) {
     const lang = normalizeLanguage(request.lang);
+    const flash = request.sessionId ? await this.sessions.consumeFlash(request.sessionId) : undefined;
     return {
       title: this.i18n.translate(lang, 'integrations.create'),
       user: request.user,
+      flash,
       editing: false,
       integration: null,
       configJson: JSON.stringify(this.exampleConfig(IntegrationType.WEBHOOK), null, 2),
@@ -53,11 +55,15 @@ export class IntegrationsController {
   @Render('admin/integration-form')
   async edit(@Param('id') id: string, @Req() request: Request) {
     const lang = normalizeLanguage(request.lang);
-    const integration = await this.integrations.get(id);
-    const config = await this.integrations.getConfig(id);
+    const [integration, config, flash] = await Promise.all([
+      this.integrations.get(id),
+      this.integrations.getConfigForEdit(id),
+      request.sessionId ? this.sessions.consumeFlash(request.sessionId) : Promise.resolve(undefined),
+    ]);
     return {
       title: this.i18n.translate(lang, 'integrations.editTitle'),
       user: request.user,
+      flash,
       editing: true,
       integration,
       configJson: JSON.stringify(config, null, 2),
@@ -118,14 +124,16 @@ export class IntegrationsController {
   @Render('admin/integration-targets')
   async targets(@Param('id') id: string, @Req() request: Request) {
     const lang = normalizeLanguage(request.lang);
-    const [integration, targets, projects] = await Promise.all([
+    const [integration, targets, projects, flash] = await Promise.all([
       this.integrations.get(id),
       this.integrations.listTargets(id),
       this.integrations.listProjectsWithEnvironments(),
+      request.sessionId ? this.sessions.consumeFlash(request.sessionId) : Promise.resolve(undefined),
     ]);
     return {
       title: this.i18n.translate(lang, 'integrations.targets'),
       user: request.user,
+      flash,
       integration,
       typeLabel: this.typeLabel(integration.type, lang),
       targets: targets.map((target) => ({
@@ -187,7 +195,7 @@ export class IntegrationsController {
 
   @Get('google-drive/oauth/callback')
   async oauthCallback(@Query('code') code: string, @Query('state') state: string, @Req() request: Request, @Res() response: Response): Promise<void> {
-    await this.integrations.completeGoogleOAuth(code, state);
+    await this.integrations.completeGoogleOAuth(code, state, request.user!.id);
     await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.googleOAuthCompleted'));
     response.redirect('/admin/integrations');
   }

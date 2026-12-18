@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FavoriteType } from '../prisma/client';
 
@@ -7,6 +7,8 @@ export class FavoritesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async toggleProject(userId: string, projectId: string) {
+    const project = await this.prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
+    if (!project) throw new NotFoundException('Project not found');
     const existing = await this.prisma.favorite.findUnique({
       where: {
         userId_type_projectId: { userId, type: FavoriteType.PROJECT, projectId },
@@ -29,6 +31,8 @@ export class FavoritesService {
   }
 
   async toggleWorkspace(userId: string, workspaceId: string) {
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { id: true } });
+    if (!workspace) throw new NotFoundException('Workspace not found');
     const existing = await this.prisma.favorite.findUnique({
       where: {
         userId_type_workspaceId: { userId, type: FavoriteType.WORKSPACE, workspaceId },

@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { AuthEventService } from '../auth/auth-event.service';
 import { SessionService } from '../auth/session.service';
 import { setRequestActor } from '../common/request-context';
+import { decodeCookieValue } from '../common/cookies';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CsrfService } from '../security/csrf.service';
@@ -118,6 +119,6 @@ export class SsoController {
 
   private readCookie(header: string, name: string): string | undefined {
     const item = header.split(';').find((part) => part.trim().startsWith(`${name}=`));
-    return item ? decodeURIComponent(item.trim().slice(name.length + 1)) : undefined;
+    return item ? decodeCookieValue(item.trim().slice(name.length + 1)) : undefined;
   }
 }

@@ -17,14 +17,32 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
  */
 @Injectable()
 export class CsrfService {
-  private readonly signingKey: Buffer;
   private readonly cookieName: string;
   private readonly sessionCookieName: string;
   private readonly secureCookie: boolean;
+  private readonly signingKey: Buffer;
 
   constructor(configService: ConfigService) {
-    const masterKey = configService.getOrThrow<string>('app.masterEncryptionKey');
-    this.signingKey = createHmac('sha256', Buffer.from(masterKey, 'hex'))
+    const read = (key: string): string => {
+      const service = configService as unknown as { get?: (path: string) => unknown };
+      if (typeof service.get === 'function') {
+        const value = service.get(key);
+        if (typeof value === 'string') return value;
+      }
+      try {
+        const value = configService.getOrThrow<string>(key);
+        return typeof value === 'string' ? value : '';
+      } catch {
+        return '';
+      }
+    };
+    const masterKey = read('app.masterEncryptionKey');
+    const fingerprintKey = read('app.fingerprintKey');
+    const secret = fingerprintKey || masterKey;
+    if (!/^[0-9a-fA-F]{64}$/.test(secret)) {
+      throw new Error('FINGERPRINT_KEY or MASTER_ENCRYPTION_KEY must be 64 hexadecimal characters');
+    }
+    this.signingKey = createHmac('sha256', Buffer.from(secret, 'hex'))
       .update('envuelto:csrf:v1')
       .digest();
     this.cookieName = configService.getOrThrow<string>('app.csrfCookieName');

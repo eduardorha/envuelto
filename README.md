@@ -101,6 +101,7 @@ Workspace (Personal)
 - Each project is born with `develop`, `staging` and `production`. From the project page you can create additional environments with the identifier and label you want (for example `pre-production`).
 - The environment identifier is used in URLs and catalog rules; the label is only for display. Environments are sorted by their position and quick transfers advance to the next environment.
 - An environment can only be deleted if it has no variables and if the project retains at least one other environment.
+- Each environment has an explicit **protected** flag (`isProtected`), editable only by `ADMIN`. `EDITOR` users cannot read or modify variables, versions, imports, comparisons or bulk operations in protected environments (default: `production`). Production is no longer inferred from the name or label.
 - Variable comparison uses the first two environments of the project according to their position.
 - **Deleting a project** also deletes its environments, variables, version history, microservices, tags, members, imports and change requests.
 - **Deleting a workspace** deletes in cascade all its projects and associated data.
@@ -196,7 +197,8 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `CSRF_COOKIE_NAME` | httpOnly CSRF binding cookie to sign the token | `env_csrf` | |
 | `COOKIE_SECURE` | Require HTTPS for cookies | `false` in development ✅ `true` in production | |
 | `TRUST_PROXY` | Trust in reverse proxy headers: `false`, number of hops or list of IP/CIDR | `false` in local; `1` with a proxy | |
-| `LOGIN_RATE_LIMIT_MAX` | `POST /login` attempts allowed per IP and window | `10` | |
+| `ALLOW_PRIVATE_INTEGRATION_TARGETS` | Allow integrations to connect to loopback/private/link-local addresses (S3 local/LocalStack, local SMTP). Keep `false` in production to block SSRF | `false` | |
+| `LOGIN_RATE_LIMIT_MAX` | `POST /login` and `POST /login/mfa` attempts allowed per IP and window | `10` | |
 | `LOGIN_RATE_LIMIT_WINDOW_MINUTES` | Login rate limit window, in minutes | `15` | |
 | `LOGIN_MAX_FAILURES` | Failures per IP + email before progressive lockout | `5` | |
 | `LOGIN_FAILURE_WINDOW_MINUTES` | Login failure counting window, in minutes | `15` | |
@@ -385,7 +387,7 @@ An `ADMIN` user can open <http://localhost:3020/admin/backups> to:
 
 The download is made by `POST` and requires:
 
-- The current account password, to re-authenticate the operation.
+- The current account password (or a valid MFA code for accounts signed in through SSO), to re-authenticate the operation.
 - A backup password of at least 12 characters, repeated to avoid errors.
 
 The file is encrypted with AES-256-GCM and a key derived with scrypt. The backup password is not saved in the base or in the session; without it the file cannot be recovered. The backup is created with `VACUUM INTO`, encrypted and the temporary plain file is immediately deleted.

@@ -37,6 +37,13 @@
       <input name="position" type="number" min="0" max="999" value="{{environment.position}}" placeholder="3">
       <span class="hint">{{t "environments.positionHint"}}</span>
     </label>
+    <label>{{t "environments.protected"}}
+      <select name="isProtected">
+        <option value="false" {{#unless environment.isProtected}}selected{{/unless}}>{{t "common.no"}}</option>
+        <option value="true" {{#if environment.isProtected}}selected{{/if}}>{{t "common.yes"}}</option>
+      </select>
+      <span class="hint">{{t "environments.protectedHint"}}</span>
+    </label>
     <div class="form-actions">
       <button type="submit">{{> icon name="check"}}{{#if isNew}}{{t "environments.create"}}{{else}}{{t "common.saveChanges"}}{{/if}}</button>
       <a class="button secondary" href="/projects/{{projectId}}">{{t "profile.cancel"}}</a>

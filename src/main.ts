@@ -13,15 +13,10 @@ import { ConfigService } from '@nestjs/config';
 import type { TrustProxySetting } from './config/configuration';
 import { isBackupRestoreActive } from './backups/backup-state';
 import { I18nService, LANGUAGE_COOKIE_NAME, normalizeLanguage } from './i18n/i18n.service';
+import { parseCookieHeader } from './common/cookies';
 
 function requestLanguage(request: Request): ReturnType<typeof normalizeLanguage> {
-  const cookies = (request.headers.cookie ?? '').split(';').reduce<Record<string, string>>((acc, part) => {
-    const separator = part.indexOf('=');
-    if (separator < 0) return acc;
-    const key = part.slice(0, separator).trim();
-    if (key) acc[key] = decodeURIComponent(part.slice(separator + 1).trim());
-    return acc;
-  }, {});
+  const cookies = parseCookieHeader(request.headers.cookie);
   return normalizeLanguage(cookies[LANGUAGE_COOKIE_NAME]);
 }
 
@@ -57,8 +52,11 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  app.use('/login', (request: Request, response: Response, next: NextFunction) => {
-    if (request.method !== 'POST') {
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    if (
+      request.method !== 'POST' ||
+      (request.path !== '/login' && request.path !== '/login/mfa')
+    ) {
       next();
       return;
     }

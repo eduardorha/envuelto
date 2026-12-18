@@ -53,7 +53,7 @@ export class ProjectsService {
             description: dto.description?.trim() || null,
             members: { create: { userId: ownerId, role: ProjectRole.PROJECT_ADMIN } },
             environments: {
-              create: environments.map(({ name, label, position }) => ({ name, label, position })),
+              create: environments.map(({ name, label, position, isProtected }) => ({ name, label, position, isProtected })),
             },
           },
           include: {
@@ -95,7 +95,7 @@ export class ProjectsService {
           const missing = workspaceEnvironments.filter((environment) => !existingNames.has(environment.name));
           if (missing.length) {
             await transaction.environment.createMany({
-              data: missing.map(({ name, label, position }) => ({ projectId, name, label, position })),
+              data: missing.map(({ name, label, position, isProtected }) => ({ projectId, name, label, position, isProtected })),
             });
           }
         }
@@ -158,20 +158,20 @@ export class ProjectsService {
     return { workspaceId: project.workspaceId };
   }
 
-  private async workspaceEnvironments(workspaceId: string): Promise<Array<{ name: string; label: string; position: number }>> {
+  private async workspaceEnvironments(workspaceId: string): Promise<Array<{ name: string; label: string; position: number; isProtected: boolean }>> {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
       select: {
         id: true,
         environmentTemplates: {
-          select: { name: true, label: true, position: true },
+          select: { name: true, label: true, position: true, isProtected: true },
           orderBy: [{ position: 'asc' }, { name: 'asc' }],
         },
       },
     });
     if (!workspace) throw new NotFoundException('Workspace not found');
     if (workspace.environmentTemplates.length) return workspace.environmentTemplates;
-    return DEFAULT_ENVIRONMENTS.map(({ name, label, position }) => ({ name, label, position }));
+    return DEFAULT_ENVIRONMENTS.map(({ name, label, position, isProtected }) => ({ name, label, position, isProtected }));
   }
 
   async listMembers(projectId: string) {

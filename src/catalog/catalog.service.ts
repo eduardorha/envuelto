@@ -1,6 +1,9 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { CatalogRequiredMode, CatalogRuleType, ChangeType, Prisma } from '../prisma/client';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { CatalogRequiredMode, CatalogRuleType, ChangeItemAction, ChangeOperationType, ChangeType, Prisma } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import type { SubmitChangeResult } from '../change-requests/change-request.types';
+import { ProjectPermissions } from '../projects/project-permissions';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { VersionsService } from '../versions/versions.service';
@@ -13,6 +16,8 @@ export class CatalogService {
     private readonly crypto: CryptoService,
     private readonly audit: AuditService,
     private readonly versions: VersionsService,
+    @Inject(forwardRef(() => ChangeRequestService))
+    private readonly changeRequests: ChangeRequestService,
   ) {}
 
   async listProjects() {
@@ -110,9 +115,10 @@ export class CatalogService {
     try {
       await this.prisma.$transaction(async (transaction) => {
         const environments = await transaction.environment.findMany({
+          where: { name: dto.targetEnvironment },
           select: { id: true, projectId: true, name: true },
         });
-        if (!environments.some((environment) => environment.name === dto.targetEnvironment)) {
+        if (!environments.length) {
           throw new NotFoundException('Target environment not found');
         }
 
@@ -241,53 +247,51 @@ export class CatalogService {
     });
   }
 
-  async updateCatalogValue(definitionId: string, environmentId: string, actorUserId: string, dto: UpdateCatalogValueDto): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      const definition = await transaction.environmentVariableDefinition.findUnique({ where: { id: definitionId } });
-      const environment = await transaction.environment.findUnique({ where: { id: environmentId }, select: { id: true, projectId: true } });
-      if (!definition || !environment) throw new NotFoundException('Definition or environment not found');
-
-      const encryptedValue = this.crypto.encrypt(dto.value);
-      const value = await transaction.environmentVariableValue.upsert({
-        where: { definitionId_environmentId: { definitionId, environmentId } },
-        update: { encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-        create: { definitionId, environmentId, encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-      });
-      await transaction.environmentVariable.upsert({
-        where: { environmentId_key: { environmentId, key: definition.key } },
-        update: { encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-        create: { environmentId, key: definition.key, encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-      });
-      await this.versions.createSnapshot(transaction, environment.projectId, environment.id, actorUserId, ChangeType.UPDATE, [definition.key], `Catalog value ${definition.key} updated`);
-      await this.audit.record(transaction, {
-        actorUserId,
-        projectId: environment.projectId,
-        environmentId,
-        action: 'UPDATE_CATALOG_VALUE',
-        resourceType: 'EnvironmentVariableValue',
-        resourceId: value.id,
-        metadata: { key: definition.key },
-      });
+  async updateCatalogValue(
+    definitionId: string,
+    environmentId: string,
+    actor: Express.User,
+    dto: UpdateCatalogValueDto,
+  ): Promise<SubmitChangeResult & { projectId: string }> {
+    const [definition, environment] = await Promise.all([
+      this.prisma.environmentVariableDefinition.findUnique({ where: { id: definitionId } }),
+      this.prisma.environment.findUnique({ where: { id: environmentId }, select: { id: true, projectId: true } }),
+    ]);
+    if (!definition || !environment) throw new NotFoundException('Definition or environment not found');
+    const result = await this.changeRequests.submit({
+      projectId: environment.projectId,
+      environmentId,
+      actor,
+      operationType: ChangeOperationType.UPDATE,
+      changeType: ChangeType.UPDATE,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items: [{
+        action: ChangeItemAction.UPDATE,
+        key: definition.key,
+        encryptedValue: this.crypto.encrypt(dto.value),
+      }],
+      summary: { key: definition.key, source: 'CATALOG_VALUE' },
     });
+    return { ...result, projectId: environment.projectId };
   }
 
-  async setValue(projectId: string, environmentId: string, actorUserId: string, dto: SetCanonicalValueDto): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      const definition = await transaction.environmentVariableDefinition.findUnique({ where: { id: dto.definitionId } });
-      const environment = await transaction.environment.findFirst({ where: { id: environmentId, projectId } });
-      if (!definition || !environment) throw new NotFoundException('Definition or environment not found');
-      const encryptedValue = this.crypto.encrypt(dto.value);
-      await transaction.environmentVariableValue.upsert({
-        where: { definitionId_environmentId: { definitionId: definition.id, environmentId } },
-        update: { encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-        create: { definitionId: definition.id, environmentId, encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-      });
-      await transaction.environmentVariable.upsert({
-        where: { environmentId_key: { environmentId, key: definition.key } },
-        update: { encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-        create: { environmentId, key: definition.key, encryptedValue, valueFingerprint: this.crypto.fingerprint(dto.value) },
-      });
-      await this.audit.record(transaction, { actorUserId, projectId, environmentId, action: 'SET_CANONICAL_VALUE', resourceType: 'EnvironmentVariableValue', resourceId: definition.id, metadata: { key: definition.key } });
+  async setValue(projectId: string, environmentId: string, actor: Express.User, dto: SetCanonicalValueDto): Promise<SubmitChangeResult> {
+    const definition = await this.prisma.environmentVariableDefinition.findUnique({ where: { id: dto.definitionId } });
+    const environment = await this.prisma.environment.findFirst({ where: { id: environmentId, projectId } });
+    if (!definition || !environment) throw new NotFoundException('Definition or environment not found');
+    return this.changeRequests.submit({
+      projectId,
+      environmentId,
+      actor,
+      operationType: ChangeOperationType.UPDATE,
+      changeType: ChangeType.UPDATE,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items: [{
+        action: ChangeItemAction.UPDATE,
+        key: definition.key,
+        encryptedValue: this.crypto.encrypt(dto.value),
+      }],
+      summary: { key: definition.key, source: 'CATALOG_VALUE' },
     });
   }
 

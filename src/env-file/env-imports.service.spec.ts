@@ -64,8 +64,12 @@ describe('EnvImportsService diff, selection and change requests', () => {
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const validation = options.validation ?? createValidationMock();
+    const hookClient = { envImport: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
     const changeRequests = {
-      submit: jest.fn().mockResolvedValue({ requestId: 'request-1', status: 'APPLIED', applied: true, versionId: 'version-1' }),
+      submit: jest.fn(async (input: Record<string, any>) => {
+        if (input.onRequestCreated) await input.onRequestCreated(hookClient, 'request-1');
+        return { requestId: 'request-1', status: 'APPLIED', applied: true, versionId: 'version-1' };
+      }),
     };
     const service = new EnvImportsService(
       prisma as never,
@@ -96,11 +100,9 @@ describe('EnvImportsService diff, selection and change requests', () => {
       executionPermission: 'WRITE_VARIABLES',
       items: [expect.objectContaining({ action: 'CREATE', key, encryptedValue: 'catalog-cipher' })],
       summary: expect.objectContaining({ catalogOverrides: 1, importId }),
+      onRequestCreated: expect.any(Function),
     }));
-    expect(fixture.prisma.envImport.update).toHaveBeenCalledWith({
-      where: { id: importId },
-      data: { changeRequestId: 'request-1' },
-    });
+    expect(fixture.prisma.envImport.update).not.toHaveBeenCalled();
   });
 
   it('submits the incoming .env value when the environment has no catalog value', async () => {

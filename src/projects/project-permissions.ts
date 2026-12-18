@@ -47,16 +47,12 @@ const PROJECT_ADMIN_PERMISSIONS: ProjectPermission[] = ALL_PERMISSIONS;
 
 /**
  * Baseline permissions for a global EDITOR on projects where they have no
- * explicit membership. Production environments are still blocked by the
- * variable/import/bulk services.
+ * explicit membership. It is intentionally read-only (same as VIEWER) so that
+ * assigning or removing a project membership can never escalate privileges.
+ * Write and bulk permissions require an explicit project role.
  */
 export const GLOBAL_EDITOR_PERMISSIONS: readonly ProjectPermission[] = [
-  ProjectPermissions.READ_VARIABLES,
-  ProjectPermissions.READ_VALUES,
-  ProjectPermissions.WRITE_VARIABLES,
-  ProjectPermissions.SUBMIT_CHANGES,
-  ProjectPermissions.MANAGE_TAGS,
-  ProjectPermissions.EXECUTE_BULK_OPERATIONS,
+  ...VIEWER_PERMISSIONS,
 ];
 
 export const PROJECT_ROLE_PERMISSIONS: Record<ProjectRole, readonly ProjectPermission[]> = {

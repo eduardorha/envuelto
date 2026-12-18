@@ -282,6 +282,7 @@ model WorkspaceEnvironment {
   name        String
   label       String
   position    Int       @default(0)
+  isProtected Boolean   @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
@@ -354,6 +355,7 @@ model Environment {
   name         String
   label        String
   position     Int                 @default(0)
+  isProtected  Boolean             @default(false)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)

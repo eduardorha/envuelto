@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeItemAction, ChangeOperationType, ChangeType, ImportStatus, Prisma } from '../prisma/client';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ChangeItemAction, ChangeOperationType, ChangeType, ImportStatus, Prisma, UserRole } from '../prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { CatalogValidationService, CatalogWarning, DefinitionContext } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import { ChangeRequestItemInput, SubmitChangeResult } from '../change-requests/change-request.types';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -76,6 +77,9 @@ export class EnvImportsService {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.SUBMIT_CHANGES]);
     const environment = await this.prisma.environment.findFirst({ where: { id: environmentId, projectId } });
     if (!environment) throw new NotFoundException('Environment not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot import variables into production environments');
+    }
     const parsed = this.parser.parse(content.toString('utf8'));
     if (parsed.errors.length) throw new BadRequestException(parsed.errors.join('; '));
     if (!parsed.entries.length) throw new BadRequestException('The .env file has no variables');
@@ -143,8 +147,11 @@ export class EnvImportsService {
       await this.prisma.envImport.update({ where: { id: importId }, data: { status: ImportStatus.EXPIRED } });
       throw new BadRequestException('Import has expired');
     }
-    const environment = await this.prisma.environment.findUnique({ where: { id: environmentId }, select: { name: true } });
+    const environment = await this.prisma.environment.findUnique({ where: { id: environmentId }, select: { name: true, isProtected: true } });
     if (!environment) throw new NotFoundException('Environment not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
+      throw new ForbiddenException('Editors cannot import variables into production environments');
+    }
 
     const diff = await this.buildDiff(this.prisma, projectId, environmentId, environment.name, submission.entries);
     const applyRows = this.resolveApplyRows(diff, options);
@@ -192,16 +199,29 @@ export class EnvImportsService {
       items,
       summary,
       comment: options.comment ?? `Imported ${submission.originalFilename}`,
+      onRequestCreated: async (client, requestId) => {
+        const claimed = await client.envImport.updateMany({
+          where: { id: importId, status: ImportStatus.PENDING, changeRequestId: null },
+          data: { changeRequestId: requestId },
+        });
+        if (claimed.count !== 1) {
+          throw new ConflictException('Import already has a change request');
+        }
+      },
     });
-
-    await this.prisma.envImport.update({ where: { id: importId }, data: { changeRequestId: result.requestId } });
     return result;
   }
 
   async reject(projectId: string, environmentId: string, importId: string, actor: Express.User): Promise<void> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.SUBMIT_CHANGES]);
-    const submission = await this.prisma.envImport.findFirst({ where: { id: importId, projectId, environmentId } });
+    const submission = await this.prisma.envImport.findFirst({
+      where: { id: importId, projectId, environmentId },
+      include: { environment: { select: { isProtected: true } } },
+    });
     if (!submission) throw new NotFoundException('Import not found');
+    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(submission.environment)) {
+      throw new ForbiddenException('Editors cannot reject imports in production environments');
+    }
     if (submission.status !== ImportStatus.PENDING) throw new BadRequestException('Import is no longer pending');
     await this.prisma.$transaction(async (transaction) => {
       await transaction.envImport.update({ where: { id: importId }, data: { status: ImportStatus.REJECTED } });

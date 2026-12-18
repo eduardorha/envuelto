@@ -1,7 +1,7 @@
 import { DEFAULT_ENVIRONMENTS } from '../environments/environment-defaults';
 import { ProjectsService } from './projects.service';
 
-function createFixture(templates: Array<{ name: string; label: string; position: number }>) {
+function createFixture(templates: Array<{ name: string; label: string; position: number; isProtected?: boolean }>) {
   const transaction = {
     project: {
       create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
@@ -38,8 +38,8 @@ function createFixture(templates: Array<{ name: string; label: string; position:
 describe('ProjectsService workspace environments', () => {
   it('creates a project with the workspace environment templates', async () => {
     const templates = [
-      { name: 'develop', label: 'Develop', position: 0 },
-      { name: 'qa', label: 'QA', position: 3 },
+      { name: 'develop', label: 'Develop', position: 0, isProtected: false },
+      { name: 'qa', label: 'QA', position: 3, isProtected: false },
     ];
     const fixture = createFixture(templates);
 
@@ -53,8 +53,8 @@ describe('ProjectsService workspace environments', () => {
         data: expect.objectContaining({
           environments: {
             create: [
-              { name: 'develop', label: 'Develop', position: 0 },
-              { name: 'qa', label: 'QA', position: 3 },
+              { name: 'develop', label: 'Develop', position: 0, isProtected: false },
+              { name: 'qa', label: 'QA', position: 3, isProtected: false },
             ],
           },
         }),
@@ -74,7 +74,7 @@ describe('ProjectsService workspace environments', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           environments: {
-            create: DEFAULT_ENVIRONMENTS.map(({ name, label, position }) => ({ name, label, position })),
+            create: DEFAULT_ENVIRONMENTS.map(({ name, label, position, isProtected }) => ({ name, label, position, isProtected })),
           },
         }),
       }),
@@ -83,8 +83,8 @@ describe('ProjectsService workspace environments', () => {
 
   it('applies missing workspace templates when a project moves to another workspace', async () => {
     const fixture = createFixture([
-      { name: 'develop', label: 'Develop', position: 0 },
-      { name: 'qa', label: 'QA', position: 3 },
+      { name: 'develop', label: 'Develop', position: 0, isProtected: false },
+      { name: 'qa', label: 'QA', position: 3, isProtected: false },
     ]);
     fixture.transaction.environment.findMany.mockResolvedValue([{ name: 'develop' }]);
 
@@ -95,7 +95,7 @@ describe('ProjectsService workspace environments', () => {
     );
 
     expect(fixture.transaction.environment.createMany).toHaveBeenCalledWith({
-      data: [{ projectId: 'project-1', name: 'qa', label: 'QA', position: 3 }],
+      data: [{ projectId: 'project-1', name: 'qa', label: 'QA', position: 3, isProtected: false }],
     });
     expect(fixture.audit.record).toHaveBeenCalledWith(
       expect.anything(),

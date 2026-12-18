@@ -19,7 +19,7 @@ export class DashboardController {
 
     const [favorites, recentAuditLogs] = await Promise.all([
       this.dashboard.getUserFavorites(userId),
-      this.dashboard.getRecentAuditLogs(10),
+      this.dashboard.getRecentAuditLogs(10, request.user!),
     ]);
 
     return {

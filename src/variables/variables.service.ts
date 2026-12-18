@@ -1,10 +1,11 @@
 import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { isProductionEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService } from '../audit/audit.service';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
+import { SubmitChangeInput, SubmitChangeResult } from '../change-requests/change-request.types';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -14,7 +15,6 @@ import { CopyVariableDto, CreateVariableDto, UpdateVariableDto } from './dto/var
 import { VariableQueryDto } from './dto/variable-query.dto';
 
 export const MAX_PAGE_SIZE = 100;
-export { isProductionEnvironment };
 
 export interface ManualChangeResult {
   applied: boolean;
@@ -59,7 +59,7 @@ export class VariablesService {
       }),
       this.prisma.environment.findMany({
         where: { projectId },
-        select: { id: true, name: true, label: true, position: true },
+        select: { id: true, name: true, label: true, position: true, isProtected: true },
         orderBy: [{ position: 'asc' }, { name: 'asc' }],
       }),
     ]);
@@ -229,7 +229,7 @@ export class VariablesService {
     return this.validation.validateValue(projectId, environmentName, context, key, value);
   }
 
-  async compareEnvironments(projectId: string) {
+  async compareEnvironments(projectId: string, actor?: Express.User) {
     const environments = await this.prisma.environment.findMany({
       where: { projectId },
       include: {
@@ -240,6 +240,12 @@ export class VariablesService {
     });
     if (environments.length < 2) {
       throw new NotFoundException('El proyecto necesita al menos dos ambientes para comparar');
+    }
+    if (
+      actor?.role === UserRole.EDITOR &&
+      environments.some((environment) => isProductionEnvironmentRecord(environment))
+    ) {
+      throw new ForbiddenException('Editors cannot access protected environment comparisons');
     }
     const [source, target] = environments;
 
@@ -265,45 +271,45 @@ export class VariablesService {
   async copyMissingVariable(projectId: string, actor: Express.User, dto: CopyVariableDto) {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     if (dto.sourceEnvironment === dto.targetEnvironment) throw new BadRequestException('Source and target environments must be different');
-    return this.prisma.$transaction(async (transaction) => {
-      const environments = await transaction.environment.findMany({
-        where: { projectId, name: { in: [dto.sourceEnvironment, dto.targetEnvironment] } },
-      });
-      const source = environments.find((environment) => environment.name === dto.sourceEnvironment);
-      const target = environments.find((environment) => environment.name === dto.targetEnvironment);
-      if (!source || !target) throw new NotFoundException('Source or target environment not found');
-      if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
-        throw new ForbiddenException('Editors cannot copy or modify production environment variables');
-      }
-
-      const sourceVariable = await transaction.environmentVariable.findFirst({ where: { environmentId: source.id, key: dto.key } });
-      if (!sourceVariable) throw new NotFoundException('Variable not found in source environment');
-      const existingTarget = await transaction.environmentVariable.findFirst({ where: { environmentId: target.id, key: dto.key } });
-      if (existingTarget) throw new ConflictException('Variable already exists in target environment');
-
-      const definition = await transaction.environmentVariableDefinition.findUnique({
-        where: { key: dto.key },
-        include: { values: { where: { environmentId: target.id }, select: { encryptedValue: true } } },
-      });
-      const catalogValue = definition?.values[0];
-      const usesCatalog = Boolean(catalogValue && this.hasConfiguredCatalogValue(catalogValue.encryptedValue));
-      const encryptedValue = usesCatalog ? catalogValue!.encryptedValue : sourceVariable.encryptedValue;
-      const plainValue = this.crypto.decrypt(encryptedValue);
-
-      await this.canonical.upsert(transaction, projectId, target.id, dto.key, encryptedValue, this.crypto.fingerprint(plainValue));
-      await transaction.environmentVariable.create({ data: { environmentId: target.id, key: dto.key, encryptedValue, valueFingerprint: this.crypto.fingerprint(plainValue) } });
-      const version = await this.versions.createSnapshot(transaction, projectId, target.id, actor.id, ChangeType.IMPORT, [dto.key], `Copied ${dto.key} from ${source.name} to ${target.name}`);
-      await this.audit.record(transaction, {
-        actorUserId: actor.id,
-        projectId,
-        environmentId: target.id,
-        action: 'VARIABLE_COPIED',
-        resourceType: 'EnvironmentVariable',
-        resourceId: target.id,
-        metadata: { key: dto.key, sourceEnvironment: source.name, targetEnvironment: target.name, catalogValueUsed: usesCatalog },
-      });
-      return { target, version, catalogValueUsed: usesCatalog };
+    const environments = await this.prisma.environment.findMany({
+      where: { projectId, name: { in: [dto.sourceEnvironment, dto.targetEnvironment] } },
     });
+    const source = environments.find((environment) => environment.name === dto.sourceEnvironment);
+    const target = environments.find((environment) => environment.name === dto.targetEnvironment);
+    if (!source || !target) throw new NotFoundException('Source or target environment not found');
+    if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
+      throw new ForbiddenException('Editors cannot copy or modify production environment variables');
+    }
+
+    const sourceVariable = await this.prisma.environmentVariable.findFirst({ where: { environmentId: source.id, key: dto.key } });
+    if (!sourceVariable) throw new NotFoundException('Variable not found in source environment');
+    const existingTarget = await this.prisma.environmentVariable.findFirst({ where: { environmentId: target.id, key: dto.key } });
+    if (existingTarget) throw new ConflictException('Variable already exists in target environment');
+
+    const definition = await this.prisma.environmentVariableDefinition.findUnique({
+      where: { key: dto.key },
+      include: { values: { where: { environmentId: target.id }, select: { encryptedValue: true } } },
+    });
+    const catalogValue = definition?.values[0];
+    const usesCatalog = Boolean(catalogValue && this.hasConfiguredCatalogValue(catalogValue.encryptedValue));
+    const encryptedValue = usesCatalog ? catalogValue!.encryptedValue : sourceVariable.encryptedValue;
+
+    const result = await this.changeRequests.submit({
+      projectId,
+      environmentId: target.id,
+      actor,
+      operationType: ChangeOperationType.BULK_COPY,
+      changeType: ChangeType.IMPORT,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items: [{ action: ChangeItemAction.COPY, key: dto.key, encryptedValue, sourceEnvironmentId: source.id }],
+      summary: {
+        key: dto.key,
+        sourceEnvironment: source.name,
+        targetEnvironment: target.name,
+        catalogValueUsed: usesCatalog,
+      },
+    });
+    return { ...result, target, catalogValueUsed: usesCatalog };
   }
   async getTransferPreview(projectId: string, sourceEnvironmentId: string, targetEnvironmentName: string) {
     const source = await this.getEnvironment(projectId, sourceEnvironmentId);
@@ -345,59 +351,61 @@ export class VariablesService {
 
   async applyTransfer(projectId: string, sourceEnvironmentId: string, targetEnvironmentName: string, actor: Express.User) {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.EXECUTE_BULK_OPERATIONS]);
-    return this.prisma.$transaction(async (transaction) => {
-      const source = await transaction.environment.findFirst({ where: { id: sourceEnvironmentId, projectId } });
-      if (!source) throw new NotFoundException('Source environment not found');
-      const target = await transaction.environment.findFirst({ where: { projectId, name: targetEnvironmentName } });
-      if (!target) throw new NotFoundException('Target environment not found');
-      if (source.id === target.id) throw new BadRequestException('Source and target environments must be different');
-      if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
-        throw new ForbiddenException('Editors cannot transfer production environment variables');
-      }
+    const source = await this.prisma.environment.findFirst({ where: { id: sourceEnvironmentId, projectId } });
+    if (!source) throw new NotFoundException('Source environment not found');
+    const target = await this.findTransferTarget(projectId, source, targetEnvironmentName);
+    if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
+      throw new ForbiddenException('Editors cannot transfer production environment variables');
+    }
 
-      const sourceVariables = await transaction.environmentVariable.findMany({ where: { environmentId: source.id }, orderBy: { key: 'asc' } });
-      if (!sourceVariables.length) throw new BadRequestException('Source environment has no variables');
-      const keys = sourceVariables.map((variable) => variable.key);
-      const definitions = await transaction.environmentVariableDefinition.findMany({
-        where: { isActive: true, key: { in: keys } },
-        include: { values: { where: { environmentId: target.id }, select: { encryptedValue: true } } },
-      });
-      const definitionsByKey = new Map(definitions.map((definition) => [definition.key, definition]));
-      let catalogValues = 0;
-      for (const sourceVariable of sourceVariables) {
-        const definition = definitionsByKey.get(sourceVariable.key);
-        const catalogValue = definition?.values[0];
-        const usesCatalog = Boolean(catalogValue && this.hasConfiguredCatalogValue(catalogValue.encryptedValue));
-        const encryptedValue = usesCatalog ? catalogValue!.encryptedValue : sourceVariable.encryptedValue;
-        if (usesCatalog) catalogValues += 1;
-        const plainValue = this.crypto.decrypt(encryptedValue);
-        await this.canonical.upsert(transaction, projectId, target.id, sourceVariable.key, encryptedValue, this.crypto.fingerprint(plainValue));
-        await transaction.environmentVariable.upsert({
-          where: { environmentId_key: { environmentId: target.id, key: sourceVariable.key } },
-          update: { encryptedValue, valueFingerprint: this.crypto.fingerprint(plainValue) },
-          create: { environmentId: target.id, key: sourceVariable.key, encryptedValue, valueFingerprint: this.crypto.fingerprint(plainValue) },
-        });
-      }
-      const version = await this.versions.createSnapshot(
-        transaction,
-        projectId,
-        target.id,
-        actor.id,
-        ChangeType.IMPORT,
-        keys,
-        `Transferred variables from ${source.name} to ${target.name}`,
-      );
-      await this.audit.record(transaction, {
-        actorUserId: actor.id,
-        projectId,
-        environmentId: target.id,
-        action: 'VARIABLES_TRANSFERRED',
-        resourceType: 'EnvironmentVariable',
-        resourceId: target.id,
-        metadata: { sourceEnvironmentId: source.id, targetEnvironmentId: target.id, entryCount: keys.length, catalogValues },
-      });
-      return { version, entryCount: keys.length, catalogValues, source, target };
+    const sourceVariables = await this.prisma.environmentVariable.findMany({ where: { environmentId: source.id }, orderBy: { key: 'asc' } });
+    if (!sourceVariables.length) throw new BadRequestException('Source environment has no variables');
+    const keys = sourceVariables.map((variable) => variable.key);
+    const definitions = await this.prisma.environmentVariableDefinition.findMany({
+      where: { isActive: true, key: { in: keys } },
+      include: { values: { where: { environmentId: target.id }, select: { encryptedValue: true } } },
     });
+    const definitionsByKey = new Map(definitions.map((definition) => [definition.key, definition]));
+    const items: SubmitChangeInput['items'] = [];
+    let catalogValues = 0;
+    for (const sourceVariable of sourceVariables) {
+      const definition = definitionsByKey.get(sourceVariable.key);
+      const catalogValue = definition?.values[0];
+      const usesCatalog = Boolean(catalogValue && this.hasConfiguredCatalogValue(catalogValue.encryptedValue));
+      const encryptedValue = usesCatalog ? catalogValue!.encryptedValue : sourceVariable.encryptedValue;
+      if (usesCatalog) catalogValues += 1;
+      items.push({
+        action: ChangeItemAction.COPY,
+        key: sourceVariable.key,
+        encryptedValue,
+        sourceEnvironmentId: source.id,
+        metadata: { targetEnvironment: target.name },
+      });
+    }
+
+    const result = await this.changeRequests.submit({
+      projectId,
+      environmentId: target.id,
+      actor,
+      operationType: ChangeOperationType.BULK_COPY,
+      changeType: ChangeType.IMPORT,
+      executionPermission: ProjectPermissions.EXECUTE_BULK_OPERATIONS,
+      items,
+      summary: {
+        sourceEnvironmentId: source.id,
+        targetEnvironmentId: target.id,
+        entryCount: keys.length,
+        catalogValues,
+      },
+    });
+    return {
+      ...result,
+      version: result.versionId ?? null,
+      entryCount: keys.length,
+      catalogValues,
+      source,
+      target,
+    };
   }
 
   private async findTransferTarget(projectId: string, source: { id: string; name: string }, targetEnvironmentName: string) {
@@ -414,18 +422,23 @@ export class VariablesService {
     return this.crypto.decrypt(encryptedValue).trim().length > 0;
   }
 
-  async remove(projectId: string, environmentId: string, variableId: string, actor: Express.User): Promise<void> {
+  async remove(projectId: string, environmentId: string, variableId: string, actor: Express.User): Promise<SubmitChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
     if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot modify production environment variables');
     }
-    await this.prisma.$transaction(async (transaction) => {
-      const variable = await transaction.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
-      if (!variable) throw new NotFoundException('Variable not found');
-      await transaction.environmentVariable.delete({ where: { id: variableId } });
-      await transaction.environmentVariableValue.deleteMany({ where: { environmentId, definition: { key: variable.key } } });
-      await this.versions.createSnapshot(transaction, projectId, environmentId, actor.id, ChangeType.DELETE, [variable.key]);
+    const variable = await this.prisma.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
+    if (!variable) throw new NotFoundException('Variable not found');
+    return this.changeRequests.submit({
+      projectId,
+      environmentId,
+      actor,
+      operationType: ChangeOperationType.DELETE,
+      changeType: ChangeType.DELETE,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items: [{ action: ChangeItemAction.DELETE, key: variable.key, variableId }],
+      summary: { key: variable.key },
     });
   }
 }

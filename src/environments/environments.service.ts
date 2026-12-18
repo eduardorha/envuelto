@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateEnvironmentDto, UpdateEnvironmentDto } from './dto/environment.dto';
 import { humanizeEnvironmentName, normalizeEnvironmentName } from './environment-defaults';
+import { CreateEnvironmentDto, resolveNewEnvironmentProtection, UpdateEnvironmentDto } from './dto/environment.dto';
 
 @Injectable()
 export class EnvironmentsService {
@@ -39,6 +39,7 @@ export class EnvironmentsService {
         name: true,
         label: true,
         position: true,
+        isProtected: true,
         _count: { select: { variables: true, microservices: true } },
       },
       orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -72,11 +73,12 @@ export class EnvironmentsService {
     if (!name) throw new BadRequestException('Environment name is required');
     const label = dto.label?.trim() || humanizeEnvironmentName(name);
     const position = dto.position ?? (await this.nextPosition(projectId));
+    const isProtected = resolveNewEnvironmentProtection(name, label, dto.isProtected);
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
         const environment = await transaction.environment.create({
-          data: { projectId, name, label, position },
+          data: { projectId, name, label, position, isProtected },
         });
         await this.audit.record(transaction, {
           actorUserId: actor.id,
@@ -84,7 +86,7 @@ export class EnvironmentsService {
           action: 'ENVIRONMENT_CREATED',
           resourceType: 'Environment',
           resourceId: environment.id,
-          metadata: { name, label, position },
+          metadata: { name, label, position, isProtected },
         });
         return environment;
       });
@@ -99,7 +101,7 @@ export class EnvironmentsService {
   async update(projectId: string, environmentId: string, dto: UpdateEnvironmentDto, actor: Express.User) {
     const current = await this.get(projectId, environmentId);
     const label = dto.label === undefined ? undefined : dto.label.trim() || humanizeEnvironmentName(current.name);
-    if (label === undefined && dto.position === undefined) return current;
+    if (label === undefined && dto.position === undefined && dto.isProtected === undefined) return current;
 
     return this.prisma.$transaction(async (transaction) => {
       const environment = await transaction.environment.update({
@@ -107,6 +109,7 @@ export class EnvironmentsService {
         data: {
           ...(label === undefined ? {} : { label }),
           ...(dto.position === undefined ? {} : { position: dto.position }),
+          ...(dto.isProtected === undefined ? {} : { isProtected: dto.isProtected }),
         },
       });
       await this.audit.record(transaction, {
@@ -122,6 +125,8 @@ export class EnvironmentsService {
           label: environment.label,
           previousPosition: current.position,
           position: environment.position,
+          previousProtected: current.isProtected,
+          isProtected: environment.isProtected,
         },
       });
       return environment;

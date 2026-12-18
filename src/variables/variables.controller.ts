@@ -2,7 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Param, Post, Query, Render, 
 import type { Request, Response } from 'express';
 import { UserRole } from '../prisma/client';
 import { AuthGuard } from '../auth/auth.guards';
-import { isProductionEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { SessionService } from '../auth/session.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
@@ -114,11 +114,9 @@ export class VariablesController {
     @Param('targetEnvironmentName') targetEnvironmentName: string,
     @Req() request: Request,
   ) {
-    if (request.user?.role === UserRole.EDITOR && isProductionEnvironment(targetEnvironmentName)) {
-      throw new ForbiddenException('Editors cannot transfer variables to production environments');
-    }
     const data = await this.variables.getTransferPreview(projectId, environmentId, targetEnvironmentName);
     this.assertNonProductionForEditor(request.user!, data.source);
+    this.assertNonProductionForEditor(request.user!, data.target);
     return {
       title: `${data.source.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'variables.transferTitle')} · ${data.source.label}`,
       projectId,
@@ -138,6 +136,11 @@ export class VariablesController {
     @Res() response: Response,
   ): Promise<void> {
     const result = await this.variables.applyTransfer(projectId, environmentId, targetEnvironmentName, request.user!);
+    if (!result.applied) {
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.approvalRequested'));
+      response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
+      return;
+    }
     response.redirect(`/projects/${projectId}/environments/${result.target.id}/variables`);
   }
 
@@ -150,8 +153,9 @@ export class VariablesController {
     @Param('variableId') variableId: string,
     @Req() request: Request,
   ) {
+    const environment = await this.variables.getEnvironment(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     const data = await this.variables.findForEdit(projectId, environmentId, variableId);
-    this.assertNonProductionForEditor(request.user!, data.environment);
     return {
       title: `${data.environment.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'variables.editTitle')} · ${data.environment.label}`,
       projectId, environmentId, user: request.user, isNew: false,
@@ -169,6 +173,8 @@ export class VariablesController {
     @Body() dto: UpdateVariableDto,
     @Res() response: Response,
   ): Promise<void> {
+    const environment = await this.variables.getEnvironment(projectId, environmentId);
+    this.assertNonProductionForEditor(request.user!, environment);
     if (!dto.confirmed) {
       const data = await this.variables.findForEdit(projectId, environmentId, variableId);
       const warnings = await this.variables.getWarnings(projectId, environmentId, data.variable.key, dto.value);
@@ -217,13 +223,18 @@ export class VariablesController {
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
-    await this.variables.remove(projectId, environmentId, variableId, request.user!);
+    const result = await this.variables.remove(projectId, environmentId, variableId, request.user!);
+    if (!result.applied) {
+      await this.sessions.setFlash(request.sessionId!, this.i18n.translate(normalizeLanguage(request.lang), 'flash.approvalRequested'));
+      response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
+      return;
+    }
     response.redirect(`/projects/${projectId}/environments/${environmentId}/variables`);
   }
 
   private assertNonProductionForEditor(
     user: Express.User,
-    environment: { name: string; label?: string | null },
+    environment: { name: string; label?: string | null; isProtected?: boolean | null },
   ): void {
     if (user.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot access or modify production environment variables');

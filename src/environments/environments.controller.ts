@@ -27,7 +27,7 @@ export class EnvironmentsController {
       title: this.i18n.translate(normalizeLanguage(request.lang), 'environments.newTitle'),
       projectId,
       project: await this.environments.getProject(projectId),
-      environment: { name: '', label: '', position: '' },
+      environment: { name: '', label: '', position: '', isProtected: false },
       isNew: true,
       user: request.user,
     };
@@ -47,6 +47,7 @@ export class EnvironmentsController {
   }
 
   @Get(':environmentId/edit')
+  @Roles(UserRole.ADMIN)
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   @Render('environments/form')
   async editPage(
@@ -65,6 +66,7 @@ export class EnvironmentsController {
   }
 
   @Post(':environmentId')
+  @Roles(UserRole.ADMIN)
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   async update(
     @Param('projectId') projectId: string,
@@ -78,6 +80,7 @@ export class EnvironmentsController {
   }
 
   @Post(':environmentId/delete')
+  @Roles(UserRole.ADMIN)
   @RequireProjectPermission(ProjectPermissions.MANAGE_ENVIRONMENTS)
   async remove(
     @Param('projectId') projectId: string,

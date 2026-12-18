@@ -64,15 +64,26 @@ describe('project permission matrix', () => {
     }
   });
 
-  it('grants the global editor baseline when the user has no project membership', () => {
+  it('grants the global editor a read-only baseline when the user has no project membership', () => {
     const permissions = permissionsFor(user(UserRole.EDITOR), null);
 
     expect(permissions.has(ProjectPermissions.READ_VARIABLES)).toBe(true);
-    expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(true);
-    expect(permissions.has(ProjectPermissions.MANAGE_TAGS)).toBe(true);
+    expect(permissions.has(ProjectPermissions.WRITE_VARIABLES)).toBe(false);
+    expect(permissions.has(ProjectPermissions.MANAGE_TAGS)).toBe(false);
+    expect(permissions.has(ProjectPermissions.EXECUTE_BULK_OPERATIONS)).toBe(false);
     expect(permissions.has(ProjectPermissions.APPROVE_CHANGES)).toBe(false);
     expect(permissions.has(ProjectPermissions.EXPORT_VALUES)).toBe(false);
     expect(permissions.has(ProjectPermissions.MANAGE_ENVIRONMENTS)).toBe(false);
+  });
+
+  it('does not escalate permissions when an explicit VIEWER membership is removed', () => {
+    const viewer = permissionsFor(user(UserRole.EDITOR), ProjectRole.VIEWER);
+    const nonMember = permissionsFor(user(UserRole.EDITOR), null);
+    for (const permission of Object.values(ProjectPermissions)) {
+      if (nonMember.has(permission)) {
+        expect(viewer.has(permission)).toBe(true);
+      }
+    }
   });
 
   it('exposes a permission set for every project role', () => {

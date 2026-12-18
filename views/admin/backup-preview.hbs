@@ -133,15 +133,22 @@
             <input name="confirmation" required maxlength="50" autocomplete="off" placeholder="REEMPLAZAR">
             <span class="hint">{{t "backups.requireReplacer"}}</span>
           </label>
-          <label>{{t "profile.currentPassword"}}
-            <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
-            <span class="hint">{{t "backups.identityConfirmHint"}}</span>
-          </label>
-          {{#if user.mfaEnabled}}
+          {{#if (eq user.authMethod "sso")}}
             <label>{{t "profile.mfaCode"}}
               <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
               <span class="hint">{{t "backups.mfaRequiredHint"}}</span>
             </label>
+          {{else}}
+            <label>{{t "profile.currentPassword"}}
+              <input type="password" name="currentPassword" required maxlength="1024" autocomplete="current-password" placeholder="{{t "profile.currentPasswordPlaceholder"}}">
+              <span class="hint">{{t "backups.identityConfirmHint"}}</span>
+            </label>
+            {{#if user.mfaEnabled}}
+              <label>{{t "profile.mfaCode"}}
+                <input name="mfaCode" required maxlength="64" inputmode="numeric" autocomplete="one-time-code" placeholder="123456">
+                <span class="hint">{{t "backups.mfaRequiredHint"}}</span>
+              </label>
+            {{/if}}
           {{/if}}
           {{#if inspection.encrypted}}
             <label>{{t "backups.password"}}

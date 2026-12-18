@@ -98,7 +98,7 @@ export class TagsService {
       this.prisma.projectTag.findFirst({ where: { id: tagId, projectId }, select: { id: true, name: true } }),
       this.prisma.environmentVariable.findFirst({
         where: { id: variableId, environmentId, environment: { projectId } },
-        select: { id: true, key: true, environment: { select: { name: true, label: true } } },
+        select: { id: true, key: true, environment: { select: { name: true, label: true, isProtected: true } } },
       }),
     ]);
     if (!tag) throw new NotFoundException('Tag not found');
@@ -131,7 +131,7 @@ export class TagsService {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.MANAGE_TAGS]);
     const variable = await this.prisma.environmentVariable.findFirst({
       where: { id: variableId, environmentId, environment: { projectId } },
-      select: { id: true, key: true, environment: { select: { name: true, label: true } } },
+      select: { id: true, key: true, environment: { select: { name: true, label: true, isProtected: true } } },
     });
     if (!variable) throw new NotFoundException('Variable not found');
     if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(variable.environment)) {

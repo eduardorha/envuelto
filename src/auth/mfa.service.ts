@@ -316,18 +316,30 @@ export class MfaService implements OnModuleInit {
   async registerChallengeFailure(
     challengeId: string,
   ): Promise<{ attempts: number; locked: boolean }> {
-    const updated = await this.prisma.mfaChallenge.update({
-      where: { id: challengeId },
+    const updated = await this.prisma.mfaChallenge.updateMany({
+      where: { id: challengeId, attempts: { lt: this.maxAttempts } },
       data: { attempts: { increment: 1 } },
+    });
+    const challenge = await this.prisma.mfaChallenge.findUnique({
+      where: { id: challengeId },
       select: { attempts: true },
     });
-    const locked = updated.attempts >= this.maxAttempts;
-    if (locked) await this.deleteChallenge(challengeId);
-    return { attempts: updated.attempts, locked };
+    if (!challenge) return { attempts: this.maxAttempts, locked: true };
+    if (updated.count === 0 || challenge.attempts >= this.maxAttempts) {
+      await this.deleteChallenge(challengeId);
+      return { attempts: challenge.attempts, locked: true };
+    }
+    return { attempts: challenge.attempts, locked: false };
+  }
+
+  /** Atomically consumes a challenge so concurrent logins cannot reuse it. */
+  async consumeChallenge(challengeId: string): Promise<boolean> {
+    const deleted = await this.prisma.mfaChallenge.deleteMany({ where: { id: challengeId } });
+    return deleted.count === 1;
   }
 
   async deleteChallenge(id: string): Promise<void> {
-    await this.prisma.mfaChallenge.delete({ where: { id } }).catch(() => undefined);
+    await this.prisma.mfaChallenge.deleteMany({ where: { id } }).catch(() => undefined);
   }
 
   private enrollmentFor(email: string, secret: string): Promise<MfaEnrollment> {

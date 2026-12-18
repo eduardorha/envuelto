@@ -146,6 +146,7 @@ export default registerAs('app', () => ({
   awsRegion: process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? '',
   backupMaxSizeMb: Number(process.env.BACKUP_MAX_SIZE_MB ?? DEFAULT_BACKUP_MAX_SIZE_MB),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  allowPrivateTargets: process.env.ALLOW_PRIVATE_INTEGRATION_TARGETS === 'true',
   loginRateLimitMax: Number(process.env.LOGIN_RATE_LIMIT_MAX ?? DEFAULT_LOGIN_RATE_LIMIT_MAX),
   loginRateLimitWindowMs:
     Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MINUTES ?? DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MINUTES) *
@@ -323,8 +324,8 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
     throw new Error('FINGERPRINT_KEY cannot use the example key in production');
   }
 
-  if (nodeEnv === 'production' && (!seedPassword || seedPassword === EXAMPLE_SEED_ADMIN_PASSWORD)) {
-    throw new Error('SEED_ADMIN_PASSWORD must be changed before running in production');
+  if (nodeEnv === 'production' && seedPassword === EXAMPLE_SEED_ADMIN_PASSWORD) {
+    throw new Error('SEED_ADMIN_PASSWORD cannot use the example password in production');
   }
 
   return config;

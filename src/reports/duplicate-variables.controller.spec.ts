@@ -36,8 +36,8 @@ describe('DuplicateVariablesController', () => {
 
     const csv = chunks.join('');
     expect(Reflect.getMetadata(ROLES_KEY, DuplicateVariablesController)).toEqual([UserRole.ADMIN, UserRole.EDITOR]);
-    expect(list).toHaveBeenNthCalledWith(1, 'STAGING', '', 1, 100, '');
-    expect(list).toHaveBeenNthCalledWith(2, 'STAGING', '', 2, 100, '');
+    expect(list).toHaveBeenNthCalledWith(1, 'STAGING', '', 1, 100, '', false);
+    expect(list).toHaveBeenNthCalledWith(2, 'STAGING', '', 2, 100, '', false);
     expect(csv).toContain('"\'=FORMULA"');
     expect(csv).toContain('"API,""URL"""');
     expect(csv).toContain('"Wallet"');
@@ -51,7 +51,25 @@ describe('DuplicateVariablesController', () => {
 
   it('blocks EDITOR from viewing or exporting production reports', async () => {
     const i18n = { translate: (_lang: string, key: string) => key };
-    const controller = new DuplicateVariablesController({} as never, {} as never, {} as never, i18n as never);
+    const prisma = {
+      workspace: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findUnique: jest.fn().mockResolvedValue({ id: 'workspace-1' }),
+      },
+      environment: {
+        findMany: jest.fn().mockImplementation(({ where }: { where?: { isProtected?: boolean; project?: unknown } }) =>
+          Promise.resolve(where?.isProtected === false
+            ? [{ name: 'develop' }]
+            : [{ name: 'develop' }, { name: 'production' }]),
+        ),
+      },
+    };
+    const controller = new DuplicateVariablesController(
+      { parseEnvironment: jest.fn((value: string) => value.trim().toLowerCase()) } as never,
+      {} as never,
+      prisma as never,
+      i18n as never,
+    );
 
     await expect(
       controller.index({ user: { id: 'ed-1', role: UserRole.EDITOR } } as never, 'production', '', '', '1'),

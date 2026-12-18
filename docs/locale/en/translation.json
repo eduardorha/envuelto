@@ -466,6 +466,8 @@
   "environments.position": "Position",
   "environments.positionHint": "Order in which it appears in the environment tabs.",
   "environments.preProduction": "pre-production",
+  "environments.protected": "Protected environment",
+  "environments.protectedHint": "Editors cannot read or modify variables in protected environments.",
   "environments.tabsLabel": "Environments",
   "environments.title": "Environments",
   "environments.workspaceAdminOnly": "Only administrators can add environments to this workspace.",

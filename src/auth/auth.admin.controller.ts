@@ -196,7 +196,8 @@ export class AuthAdminController {
   }
 
   private requestBaseUrl(request: Request): string {
-    const host = request.get('host');
-    return host ? `${request.protocol}://${host}` : '';
+    const host = request.get('host')?.trim() ?? '';
+    if (!host || !/^[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(host)) return '';
+    return `${request.protocol}://${host}`;
   }
 }

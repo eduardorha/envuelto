@@ -10,10 +10,10 @@ export class ApplyBackupDto {
   @MaxLength(50)
   confirmation!: string;
 
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(1024)
-  currentPassword!: string;
+  currentPassword?: string;
 
   @IsOptional()
   @IsString()

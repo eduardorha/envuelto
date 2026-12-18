@@ -45,7 +45,15 @@ export class I18nController {
   private safeRedirect(value?: string): string {
     if (!value) return '/login';
     const trimmed = value.trim();
-    if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/login';
+    if (
+      !trimmed.startsWith('/') ||
+      trimmed.startsWith('//') ||
+      trimmed.includes('\\') ||
+      /[\u0000-\u001f\u007f]/.test(trimmed) ||
+      /%2f|%5c/i.test(trimmed)
+    ) {
+      return '/login';
+    }
     return trimmed;
   }
 }

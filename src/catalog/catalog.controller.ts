@@ -79,7 +79,11 @@ export class CatalogController {
     @Body() dto: UpdateCatalogValueDto,
     @Res() response: Response,
   ): Promise<void> {
-    await this.catalog.updateCatalogValue(definitionId, environmentId, request.user!.id, dto);
+    const result = await this.catalog.updateCatalogValue(definitionId, environmentId, request.user!, dto);
+    if (!result.applied) {
+      response.redirect(`/projects/${result.projectId}/change-requests/${result.requestId}`);
+      return;
+    }
     response.redirect(`/variables/catalog/${definitionId}/edit`);
   }
 
@@ -160,7 +164,11 @@ export class CatalogController {
         throw new ForbiddenException('Editors cannot modify production environment values');
       }
     }
-    await this.catalog.setValue(projectId, environmentId, request.user!.id, dto);
+    const result = await this.catalog.setValue(projectId, environmentId, request.user!, dto);
+    if (!result.applied) {
+      response.redirect(`/projects/${projectId}/change-requests/${result.requestId}`);
+      return;
+    }
     response.redirect(`/projects/${projectId}/environments/${environmentId}/values?definitionId=${encodeURIComponent(dto.definitionId)}`);
   }
 

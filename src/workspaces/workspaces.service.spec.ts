@@ -51,11 +51,11 @@ describe('WorkspacesService workspace environments', () => {
       createdCount: 1,
     });
     expect(fixture.transaction.workspaceEnvironment.create).toHaveBeenCalledWith({
-      data: { workspaceId: 'workspace-1', name: 'qa', label: 'QA', position: 3 },
+      data: { workspaceId: 'workspace-1', name: 'qa', label: 'QA', position: 3, isProtected: false },
     });
     expect(fixture.transaction.environment.create).toHaveBeenCalledTimes(1);
     expect(fixture.transaction.environment.create).toHaveBeenCalledWith({
-      data: { projectId: 'project-1', name: 'qa', label: 'QA', position: 3 },
+      data: { projectId: 'project-1', name: 'qa', label: 'QA', position: 3, isProtected: false },
     });
     expect(fixture.audit.record).toHaveBeenCalledWith(
       expect.anything(),
@@ -69,7 +69,7 @@ describe('WorkspacesService workspace environments', () => {
     await fixture.service.createEnvironment('workspace-1', { name: 'Pre Production' }, admin);
 
     expect(fixture.transaction.workspaceEnvironment.create).toHaveBeenCalledWith({
-      data: { workspaceId: 'workspace-1', name: 'pre-production', label: 'Pre Production', position: 3 },
+      data: { workspaceId: 'workspace-1', name: 'pre-production', label: 'Pre Production', position: 3, isProtected: false },
     });
   });
 

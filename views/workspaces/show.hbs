@@ -54,6 +54,13 @@
           <input name="position" type="number" min="0" max="999" placeholder="3">
           <span class="hint">{{t "environments.positionHint"}}</span>
         </label>
+        <label>{{t "environments.protected"}}
+          <select name="isProtected">
+            <option value="false" selected>{{t "common.no"}}</option>
+            <option value="true">{{t "common.yes"}}</option>
+          </select>
+          <span class="hint">{{t "environments.protectedHint"}}</span>
+        </label>
       </div>
       <div class="form-actions">
         <button type="submit">{{> icon name="plus"}}{{t "environments.create"}}</button>

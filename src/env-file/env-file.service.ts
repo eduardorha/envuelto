@@ -62,7 +62,11 @@ export class EnvFileService {
     if (value.startsWith('"')) {
       if (!value.endsWith('"') || value.length < 2) errors.push(`Line ${lineNumber}: unterminated double quote`);
       const inner = value.slice(1, value.endsWith('"') ? -1 : undefined);
-      return inner.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+      return inner.replace(/\\([nr"\\])/g, (_match, escape: string) => {
+        if (escape === 'n') return '\n';
+        if (escape === 'r') return '\r';
+        return escape;
+      });
     }
 
     const commentIndex = value.search(/\s+#/);

@@ -1,7 +1,15 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ChangeType, Prisma, UserRole } from '../prisma/client';
+import { ForbiddenException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import {
+  ChangeItemAction,
+  ChangeOperationType,
+  ChangeType,
+  UserRole,
+} from '../prisma/client';
 import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService, type AuditDbClient } from '../audit/audit.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import type { SubmitChangeInput, SubmitChangeResult } from '../change-requests/change-request.types';
+import { ProjectPermissions } from '../projects/project-permissions';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -11,6 +19,8 @@ export class VersionsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly crypto: CryptoService,
+    @Inject(forwardRef(() => ChangeRequestService))
+    private readonly changeRequests: ChangeRequestService,
   ) {}
 
   async createSnapshot(
@@ -86,50 +96,50 @@ export class VersionsService {
     environmentId: string,
     versionId: string,
     actor: Express.User,
-  ) {
+  ): Promise<SubmitChangeResult> {
     const environment = await this.prisma.environment.findFirst({
       where: { id: environmentId, projectId },
-      select: { name: true, label: true },
+      select: { name: true, label: true, isProtected: true },
     });
     if (!environment) throw new NotFoundException('Environment not found');
     if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
       throw new ForbiddenException('Editors cannot restore versions in production environments');
     }
 
-    return this.prisma.$transaction(async (transaction) => {
-      const source = await transaction.environmentVersion.findFirst({
-        where: { id: versionId, environmentId, environment: { projectId } },
-        include: { items: true },
-      });
-      if (!source) throw new NotFoundException('Version not found');
+    const source = await this.prisma.environmentVersion.findFirst({
+      where: { id: versionId, environmentId, environment: { projectId } },
+      include: { items: true },
+    });
+    if (!source) throw new NotFoundException('Version not found');
+    const current = await this.prisma.environmentVariable.findMany({
+      where: { environmentId },
+      select: { key: true },
+    });
+    const sourceKeys = new Set(source.items.map((item) => item.key));
+    const items: SubmitChangeInput['items'] = [
+      ...current
+        .filter((item) => !sourceKeys.has(item.key))
+        .map((item) => ({ action: ChangeItemAction.DELETE, key: item.key })),
+      ...source.items.map((item) => ({
+        action: ChangeItemAction.UPDATE,
+        key: item.key,
+        encryptedValue: item.encryptedValue,
+      })),
+    ];
+    if (!items.length) {
+      throw new NotFoundException('Version has no changes to restore');
+    }
 
-      const current = await transaction.environmentVariable.findMany({
-        where: { environmentId },
-        select: { key: true },
-      });
-      const keys = [...new Set([...current.map((item) => item.key), ...source.items.map((item) => item.key)])];
-
-      await transaction.environmentVariable.deleteMany({ where: { environmentId } });
-      if (source.items.length) {
-        await transaction.environmentVariable.createMany({
-          data: source.items.map((item) => ({
-            environmentId,
-            key: item.key,
-            encryptedValue: item.encryptedValue,
-            valueFingerprint: this.crypto.fingerprint(this.crypto.decrypt(item.encryptedValue)),
-          })),
-        });
-      }
-
-      return this.createSnapshot(
-        transaction,
-        projectId,
-        environmentId,
-        actor.id,
-        ChangeType.RESTORE,
-        keys,
-        `Restored version ${source.versionNumber}`,
-      );
+    return this.changeRequests.submit({
+      projectId,
+      environmentId,
+      actor,
+      operationType: ChangeOperationType.BULK_UPDATE,
+      changeType: ChangeType.RESTORE,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items,
+      summary: { versionId, versionNumber: source.versionNumber },
+      comment: `Restored version ${source.versionNumber}`,
     });
   }
 }
