@@ -2,7 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Param, Post, Query, Render, 
 import type { Request, Response } from 'express';
 import { UserRole } from '../prisma/client';
 import { AuthGuard } from '../auth/auth.guards';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { SessionService } from '../auth/session.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
@@ -236,8 +236,6 @@ export class VariablesController {
     user: Express.User,
     environment: { name: string; label?: string | null; isProtected?: boolean | null },
   ): void {
-    if (user.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot access or modify production environment variables');
-    }
+    assertEditorMayAccessEnvironment(user, environment, 'Editors cannot access or modify production environment variables');
   }
 }

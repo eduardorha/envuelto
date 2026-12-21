@@ -5,7 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { CatalogValidationService, CatalogWarning, DefinitionContext } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import { ChangeRequestItemInput, SubmitChangeResult } from '../change-requests/change-request.types';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { isProductionEnvironmentRecord, assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -77,9 +77,7 @@ export class EnvImportsService {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.SUBMIT_CHANGES]);
     const environment = await this.prisma.environment.findFirst({ where: { id: environmentId, projectId } });
     if (!environment) throw new NotFoundException('Environment not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot import variables into production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot import variables into production environments');
     const parsed = this.parser.parse(content.toString('utf8'));
     if (parsed.errors.length) throw new BadRequestException(parsed.errors.join('; '));
     if (!parsed.entries.length) throw new BadRequestException('The .env file has no variables');
@@ -149,9 +147,7 @@ export class EnvImportsService {
     }
     const environment = await this.prisma.environment.findUnique({ where: { id: environmentId }, select: { name: true, isProtected: true } });
     if (!environment) throw new NotFoundException('Environment not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot import variables into production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot import variables into production environments');
 
     const diff = await this.buildDiff(this.prisma, projectId, environmentId, environment.name, submission.entries);
     const applyRows = this.resolveApplyRows(diff, options);
@@ -219,9 +215,7 @@ export class EnvImportsService {
       include: { environment: { select: { isProtected: true } } },
     });
     if (!submission) throw new NotFoundException('Import not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(submission.environment)) {
-      throw new ForbiddenException('Editors cannot reject imports in production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, submission.environment, 'Editors cannot reject imports in production environments');
     if (submission.status !== ImportStatus.PENDING) throw new BadRequestException('Import is no longer pending');
     await this.prisma.$transaction(async (transaction) => {
       await transaction.envImport.update({ where: { id: importId }, data: { status: ImportStatus.REJECTED } });

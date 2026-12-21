@@ -3,7 +3,7 @@ import { ChangeRequestStatus, UserRole } from '../prisma/client';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { ProjectAccessGuard } from '../projects/project-access.guard';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -55,12 +55,8 @@ export class ChangeRequestsController {
       this.changes.get(projectId, id),
       this.access.getPermissions(request.user!, projectId),
     ]);
-    if (
-      request.user?.role === UserRole.EDITOR &&
-      changeRequest.environment &&
-      isProductionEnvironmentRecord(changeRequest.environment)
-    ) {
-      throw new ForbiddenException('Editors cannot access change requests in protected environments');
+    if (request.user && changeRequest.environment) {
+      assertEditorMayAccessEnvironment(request.user, changeRequest.environment, 'Editors cannot access change requests in protected environments');
     }
     const flash = request.sessionId ? await this.sessions.consumeFlash(request.sessionId) : undefined;
     const canApprove = permissions.has(ProjectPermissions.APPROVE_CHANGES);

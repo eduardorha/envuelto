@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -103,9 +103,7 @@ export class TagsService {
     ]);
     if (!tag) throw new NotFoundException('Tag not found');
     if (!variable) throw new NotFoundException('Variable not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(variable.environment)) {
-      throw new ForbiddenException('Editors cannot modify tags on production environment variables');
-    }
+    assertEditorMayAccessEnvironment(actor, variable.environment, 'Editors cannot modify tags on production environment variables');
     try {
       await this.prisma.$transaction(async (transaction) => {
         await transaction.environmentVariableTag.create({
@@ -134,9 +132,7 @@ export class TagsService {
       select: { id: true, key: true, environment: { select: { name: true, label: true, isProtected: true } } },
     });
     if (!variable) throw new NotFoundException('Variable not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(variable.environment)) {
-      throw new ForbiddenException('Editors cannot modify tags on production environment variables');
-    }
+    assertEditorMayAccessEnvironment(actor, variable.environment, 'Editors cannot modify tags on production environment variables');
     const link = await this.prisma.environmentVariableTag.findUnique({
       where: { variableId_tagId: { variableId, tagId } },
     });

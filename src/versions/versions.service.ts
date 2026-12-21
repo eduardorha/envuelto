@@ -5,7 +5,7 @@ import {
   ChangeType,
   UserRole,
 } from '../prisma/client';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { AuditService, type AuditDbClient } from '../audit/audit.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import type { SubmitChangeInput, SubmitChangeResult } from '../change-requests/change-request.types';
@@ -102,9 +102,7 @@ export class VersionsService {
       select: { name: true, label: true, isProtected: true },
     });
     if (!environment) throw new NotFoundException('Environment not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot restore versions in production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot restore versions in production environments');
 
     const source = await this.prisma.environmentVersion.findFirst({
       where: { id: versionId, environmentId, environment: { projectId } },

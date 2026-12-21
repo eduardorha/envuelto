@@ -1,6 +1,6 @@
 import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment, assertEditorMayAccessEnvironments, isProductionEnvironmentRecord } from '../common/production-environment.helper';
 import { AuditService } from '../audit/audit.service';
 import { CanonicalValuesService } from '../catalog/canonical-values.service';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
@@ -169,9 +169,7 @@ export class VariablesService {
   async create(projectId: string, environmentId: string, actor: Express.User, dto: CreateVariableDto): Promise<ManualChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot modify production environment variables');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot modify production environment variables');
     const key = dto.key.trim();
     const existing = await this.prisma.environmentVariable.findFirst({ where: { environmentId, key } });
     if (existing) throw new ConflictException('Variable key already exists in this environment');
@@ -193,9 +191,7 @@ export class VariablesService {
   async update(projectId: string, environmentId: string, variableId: string, actor: Express.User, dto: UpdateVariableDto): Promise<ManualChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot modify production environment variables');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot modify production environment variables');
     const variable = await this.prisma.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
     if (!variable) throw new NotFoundException('Variable not found');
     const warnings = await this.evaluateWarnings(projectId, environment.name, variable.key, dto.value);
@@ -241,11 +237,8 @@ export class VariablesService {
     if (environments.length < 2) {
       throw new NotFoundException('El proyecto necesita al menos dos ambientes para comparar');
     }
-    if (
-      actor?.role === UserRole.EDITOR &&
-      environments.some((environment) => isProductionEnvironmentRecord(environment))
-    ) {
-      throw new ForbiddenException('Editors cannot access protected environment comparisons');
+    if (actor) {
+      assertEditorMayAccessEnvironments(actor, environments, 'Editors cannot access protected environment comparisons');
     }
     const [source, target] = environments;
 
@@ -277,9 +270,7 @@ export class VariablesService {
     const source = environments.find((environment) => environment.name === dto.sourceEnvironment);
     const target = environments.find((environment) => environment.name === dto.targetEnvironment);
     if (!source || !target) throw new NotFoundException('Source or target environment not found');
-    if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
-      throw new ForbiddenException('Editors cannot copy or modify production environment variables');
-    }
+    assertEditorMayAccessEnvironments(actor, [source, target], 'Editors cannot copy or modify production environment variables');
 
     const sourceVariable = await this.prisma.environmentVariable.findFirst({ where: { environmentId: source.id, key: dto.key } });
     if (!sourceVariable) throw new NotFoundException('Variable not found in source environment');
@@ -354,9 +345,7 @@ export class VariablesService {
     const source = await this.prisma.environment.findFirst({ where: { id: sourceEnvironmentId, projectId } });
     if (!source) throw new NotFoundException('Source environment not found');
     const target = await this.findTransferTarget(projectId, source, targetEnvironmentName);
-    if (actor.role === UserRole.EDITOR && (isProductionEnvironmentRecord(source) || isProductionEnvironmentRecord(target))) {
-      throw new ForbiddenException('Editors cannot transfer production environment variables');
-    }
+    assertEditorMayAccessEnvironments(actor, [source, target], 'Editors cannot transfer production environment variables');
 
     const sourceVariables = await this.prisma.environmentVariable.findMany({ where: { environmentId: source.id }, orderBy: { key: 'asc' } });
     if (!sourceVariables.length) throw new BadRequestException('Source environment has no variables');
@@ -425,9 +414,7 @@ export class VariablesService {
   async remove(projectId: string, environmentId: string, variableId: string, actor: Express.User): Promise<SubmitChangeResult> {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.WRITE_VARIABLES]);
     const environment = await this.getEnvironment(projectId, environmentId);
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot modify production environment variables');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot modify production environment variables');
     const variable = await this.prisma.environmentVariable.findFirst({ where: { id: variableId, environmentId } });
     if (!variable) throw new NotFoundException('Variable not found');
     return this.changeRequests.submit({

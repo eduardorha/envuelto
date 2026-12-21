@@ -2,7 +2,7 @@ import { Controller, ForbiddenException, Get, Param, Post, Render, Req, Res, Use
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { SessionService } from '../auth/session.service';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { EnvironmentsService } from '../environments/environments.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { UserRole } from '../prisma/client';
@@ -37,12 +37,8 @@ export class VersionsController {
       this.environments.getContext(projectId, environmentId),
       this.access.getPermissions(request.user!, projectId),
     ]);
-    if (
-      request.user?.role === UserRole.EDITOR &&
-      context.active &&
-      isProductionEnvironmentRecord(context.active)
-    ) {
-      throw new ForbiddenException('Editors cannot access versions of protected environments');
+    if (request.user && context.active) {
+      assertEditorMayAccessEnvironment(request.user, context.active, 'Editors cannot access versions of protected environments');
     }
     return {
       title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'versions.subtitle')} · ${context.active?.label ?? ''}`.trim(),
@@ -71,12 +67,8 @@ export class VersionsController {
       this.environments.getContext(projectId, environmentId),
       this.access.getPermissions(request.user!, projectId),
     ]);
-    if (
-      request.user?.role === UserRole.EDITOR &&
-      context.active &&
-      isProductionEnvironmentRecord(context.active)
-    ) {
-      throw new ForbiddenException('Editors cannot access versions of protected environments');
+    if (request.user && context.active) {
+      assertEditorMayAccessEnvironment(request.user, context.active, 'Editors cannot access versions of protected environments');
     }
     return {
       title: `${context.project.name} · ${this.i18n.translate(normalizeLanguage(request.lang), 'versions.versionCol')} v${version.versionNumber}`,

@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { SessionService } from '../auth/session.service';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { AuditService } from '../audit/audit.service';
@@ -188,9 +188,7 @@ export class EnvFilesController {
     user: Express.User,
     environment: { name: string; label?: string | null; isProtected?: boolean | null },
   ): void {
-    if (user.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot import variables into production environments');
-    }
+    assertEditorMayAccessEnvironment(user, environment, 'Editors cannot import variables into production environments');
   }
 
   private assertCanExport(user: Express.User): void {

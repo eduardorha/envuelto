@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ChangeItemAction, ChangeOperationType, ChangeType, UserRole } from '../prisma/client';
-import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
+import { isProductionEnvironmentRecord, assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
 import { CatalogValidationService, CatalogWarning } from '../catalog/catalog-validation.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import { ChangeRequestItemInput, SubmitChangeResult } from '../change-requests/change-request.types';
@@ -123,9 +123,7 @@ export class BulkOperationsService {
       include: { project: { select: { name: true, slug: true } } },
     });
     if (!environment) throw new NotFoundException('Environment not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(environment)) {
-      throw new ForbiddenException('Editors cannot perform bulk operations on production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, environment, 'Editors cannot perform bulk operations on production environments');
 
     const variables = await this.prisma.environmentVariable.findMany({
       where: { environmentId, id: { in: variableIds } },
@@ -282,9 +280,7 @@ export class BulkOperationsService {
     if (input.targetEnvironment === environment.name) throw new BadRequestException('Source and target environments must be different');
     const target = await this.prisma.environment.findFirst({ where: { projectId, name: input.targetEnvironment } });
     if (!target) throw new NotFoundException('Target environment not found');
-    if (actor.role === UserRole.EDITOR && isProductionEnvironmentRecord(target)) {
-      throw new ForbiddenException('Editors cannot perform bulk operations on production environments');
-    }
+    assertEditorMayAccessEnvironment(actor, target, 'Editors cannot perform bulk operations on production environments');
 
     const [targetVariables, contexts, targetCanonical] = await Promise.all([
       this.prisma.environmentVariable.findMany({ where: { environmentId: target.id }, select: { key: true } }),
