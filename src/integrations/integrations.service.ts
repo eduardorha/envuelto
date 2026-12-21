@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, HttpException, Injectable, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { IntegrationOperation, IntegrationRunStatus, IntegrationType, Prisma } from '../prisma/client';
 import { S3Client, HeadBucketCommand } from '@aws-sdk/client-s3';
@@ -25,6 +25,8 @@ import {
 
 const DRIVE_SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 export const INTEGRATION_SECRET_MASK = '********';
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const OAUTH_CLEANUP_INTERVAL_MS = 10 * 60 * 1000;
 
 const SECRET_FIELDS: Record<IntegrationType, string[]> = {
   [IntegrationType.S3]: ['secretAccessKey'],
@@ -43,8 +45,9 @@ interface TargetInput {
 }
 
 @Injectable()
-export class IntegrationsService {
+export class IntegrationsService implements OnModuleInit, OnModuleDestroy {
   private readonly oauthStates = new Map<string, { expiresAt: number; userId: string; integrationId: string }>();
+  private cleanupTimer?: ReturnType<typeof setInterval>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,6 +55,30 @@ export class IntegrationsService {
     private readonly audit: AuditService,
     private readonly config: ConfigService,
   ) {}
+
+  onModuleInit(): void {
+    // Purgar estados OAuth expirados para que el mapa no crezca sin límite.
+    this.cleanupTimer = setInterval(
+      () => this.purgeExpiredOAuthStates(),
+      OAUTH_CLEANUP_INTERVAL_MS,
+    );
+    this.cleanupTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
+  }
+
+  purgeExpiredOAuthStates(now = Date.now()): number {
+    let removed = 0;
+    for (const [state, pending] of this.oauthStates) {
+      if (pending.expiresAt <= now) {
+        this.oauthStates.delete(state);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
 
   async list() {
     return this.prisma.integrationConfig.findMany({
@@ -524,12 +551,9 @@ export class IntegrationsService {
   }
 
   createGoogleOAuthState(userId: string, integrationId: string): string {
-    const now = Date.now();
-    for (const [key, pending] of this.oauthStates) {
-      if (pending.expiresAt <= now) this.oauthStates.delete(key);
-    }
+    this.purgeExpiredOAuthStates();
     const state = randomBytes(24).toString('base64url');
-    this.oauthStates.set(state, { userId, integrationId, expiresAt: now + 10 * 60 * 1000 });
+    this.oauthStates.set(state, { userId, integrationId, expiresAt: Date.now() + OAUTH_STATE_TTL_MS });
     return state;
   }
 

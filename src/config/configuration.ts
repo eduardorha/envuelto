@@ -160,6 +160,7 @@ export default registerAs('app', () => ({
   authEventRetentionDays: Number(
     process.env.AUTH_EVENT_RETENTION_DAYS ?? DEFAULT_AUTH_EVENT_RETENTION_DAYS,
   ),
+  auditLogRetentionDays: Number(process.env.AUDIT_LOG_RETENTION_DAYS ?? 0),
 }));
 
 function requireInteger(name: string, value: unknown, min: number, max: number): number {
@@ -273,6 +274,12 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
   requireInteger(
     'AUTH_EVENT_RETENTION_DAYS',
     config.AUTH_EVENT_RETENTION_DAYS ?? DEFAULT_AUTH_EVENT_RETENTION_DAYS,
+    0,
+    3_650,
+  );
+  requireInteger(
+    'AUDIT_LOG_RETENTION_DAYS',
+    config.AUDIT_LOG_RETENTION_DAYS ?? 0,
     0,
     3_650,
   );

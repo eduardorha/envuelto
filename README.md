@@ -209,6 +209,7 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `LOGIN_MAX_FAILURES` | Failures per IP + email before progressive lockout | `5` | |
 | `LOGIN_FAILURE_WINDOW_MINUTES` | Login failure counting window, in minutes | `15` | |
 | `AUTH_EVENT_RETENTION_DAYS` | `AuthEvent` retention days; `0` disables cleanup | `90` | |
+| `AUDIT_LOG_RETENTION_DAYS` | `AuditLog` retention days; `0` disables pruning. Chain verification tolerates a pruned prefix | `0` | |
 | `MFA_COOKIE_NAME` | httpOnly MFA challenge cookie | `env_mfa` | |
 | `MFA_CHALLENGE_TTL_MINUTES` | MFA challenge validity when logging in | `10` | |
 | `MFA_PENDING_TTL_MINUTES` | MFA pending configuration validity | `15` | |

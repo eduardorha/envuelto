@@ -53,7 +53,8 @@ function createFixture(options: {
     },
     environmentVariable: {
       findMany: jest.fn().mockResolvedValue([]),
-      upsert: jest.fn().mockResolvedValue(undefined),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      update: jest.fn().mockResolvedValue(undefined),
       deleteMany: jest.fn().mockResolvedValue(undefined),
     },
     environmentVariableValue: {
@@ -71,7 +72,7 @@ function createFixture(options: {
     decrypt: jest.fn().mockReturnValue('plain-value'),
     fingerprint: jest.fn().mockReturnValue('fp-value'),
   };
-  const canonical = { upsert: jest.fn().mockResolvedValue(undefined) };
+  const canonical = { upsert: jest.fn().mockResolvedValue(undefined), upsertMany: jest.fn().mockResolvedValue(undefined) };
   const versions = { createSnapshot: jest.fn().mockResolvedValue({ id: 'version-1' }) };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const access = {
@@ -117,10 +118,14 @@ describe('ChangeRequestService', () => {
       const result = await fixture.service.submit(submitInput());
 
       expect(result).toEqual({ requestId: 'cr-1', status: 'APPLIED', applied: true, versionId: 'version-1' });
-      expect(fixture.client.environmentVariable.upsert).toHaveBeenCalledWith(expect.objectContaining({
-        where: { environmentId_key: { environmentId, key: 'API_KEY' } },
-        update: { encryptedValue: 'cipher', valueFingerprint: 'fp-value' },
-      }));
+      expect(fixture.client.environmentVariable.createMany).toHaveBeenCalledWith({
+        data: [{ environmentId, key: 'API_KEY', encryptedValue: 'cipher', valueFingerprint: 'fp-value' }],
+      });
+      expect(fixture.canonical.upsertMany).toHaveBeenCalledWith(
+        expect.anything(),
+        environmentId,
+        [{ key: 'API_KEY', encryptedValue: 'cipher', fingerprint: 'fp-value' }],
+      );
       expect(fixture.versions.createSnapshot).toHaveBeenCalledWith(
         expect.anything(), projectId, environmentId, 'user-1', 'UPDATE', ['API_KEY'], undefined,
       );
@@ -135,7 +140,7 @@ describe('ChangeRequestService', () => {
       const result = await fixture.service.submit(submitInput());
 
       expect(result).toEqual({ requestId: 'cr-1', status: 'PENDING_APPROVAL', applied: false });
-      expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
+      expect(fixture.client.environmentVariable.createMany).not.toHaveBeenCalled();
       expect(fixture.versions.createSnapshot).not.toHaveBeenCalled();
     });
 
@@ -224,7 +229,7 @@ describe('ChangeRequestService', () => {
       expect(fixture.client.changeRequest.update).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({ status: 'REJECTED', rejectionReason: null }),
       }));
-      expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
+      expect(fixture.client.environmentVariable.createMany).not.toHaveBeenCalled();
     });
   });
 
@@ -268,7 +273,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
       await expect(fixture.service.apply(projectId, 'cr-1', actor('EDITOR', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
-      expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
+      expect(fixture.client.environmentVariable.createMany).not.toHaveBeenCalled();
     });
 
     it('rolls back the approval when the concurrent change is detected during approve', async () => {
@@ -282,7 +287,7 @@ describe('ChangeRequestService', () => {
       fixture.client.changeRequest.findUnique.mockResolvedValue(request);
 
       await expect(fixture.service.approve(projectId, 'cr-1', actor('EDITOR', 'approver-1'))).rejects.toBeInstanceOf(ConflictException);
-      expect(fixture.client.environmentVariable.upsert).not.toHaveBeenCalled();
+      expect(fixture.client.environmentVariable.createMany).not.toHaveBeenCalled();
     });
   });
 

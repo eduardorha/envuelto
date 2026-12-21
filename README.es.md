@@ -203,6 +203,7 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `LOGIN_MAX_FAILURES` | Fallos por IP + correo antes del bloqueo progresivo | `5` | |
 | `LOGIN_FAILURE_WINDOW_MINUTES` | Ventana para contar fallos de login, en minutos | `15` | |
 | `AUTH_EVENT_RETENTION_DAYS` | Días de retención de `AuthEvent`; `0` desactiva la limpieza | `90` | |
+| `AUDIT_LOG_RETENTION_DAYS` | Días de retención de `AuditLog`; `0` desactiva la poda. La verificación de la cadena tolera un prefijo podado | `0` | |
 | `MFA_COOKIE_NAME` | Cookie httpOnly del desafío MFA | `env_mfa` | |
 | `MFA_CHALLENGE_TTL_MINUTES` | Vigencia del desafío MFA al iniciar sesión | `10` | |
 | `MFA_PENDING_TTL_MINUTES` | Vigencia de la configuración MFA pendiente | `15` | |

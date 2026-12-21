@@ -67,7 +67,7 @@ export interface AuditChainVerification {
 
 const CHAIN_HASH_SECRET = 'audit-chain-v1';
 
-function computeChainHash(
+export function computeChainHash(
   id: string,
   createdAt: Date | string,
   actorUserId: string,
@@ -208,60 +208,74 @@ export class AuditService {
   }
 
   async verifyAuditChain(projectId?: string): Promise<AuditChainVerification> {
-    const records = await this.prisma.auditLog.findMany({
-      where: projectId ? { projectId } : {},
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        createdAt: true,
-        actorUserId: true,
-        action: true,
-        resourceType: true,
-        resourceId: true,
-        previousHash: true,
-        chainHash: true,
-        metadata: true,
-      },
-    });
+    const batchSize = 500;
+    let cursor: string | undefined;
+    let expectedPrevious: string | null | undefined;
+    let totalRecords = 0;
 
-    if (records.length === 0) {
-      return { valid: true, totalRecords: 0 };
-    }
+    for (;;) {
+      const records = await this.prisma.auditLog.findMany({
+        where: projectId ? { projectId } : {},
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: batchSize,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: {
+          id: true,
+          createdAt: true,
+          actorUserId: true,
+          action: true,
+          resourceType: true,
+          resourceId: true,
+          previousHash: true,
+          chainHash: true,
+          metadata: true,
+        },
+      });
+      if (!records.length) break;
 
-    let expectedPrevious: string | null = null;
-    for (const record of records) {
-      const expectedHash = computeChainHash(
-        record.id,
-        record.createdAt,
-        record.actorUserId,
-        record.action,
-        record.resourceType,
-        record.resourceId,
-        expectedPrevious,
-        record.metadata ?? undefined,
-      );
+      for (const record of records) {
+        if (expectedPrevious === undefined) {
+          // Si la retención podó el inicio, la cadena verificable comienza en el
+          // registro más antiguo disponible.
+          expectedPrevious = record.previousHash;
+        }
+        const expectedHash = computeChainHash(
+          record.id,
+          record.createdAt,
+          record.actorUserId,
+          record.action,
+          record.resourceType,
+          record.resourceId,
+          expectedPrevious,
+          record.metadata ?? undefined,
+        );
 
-      if (record.previousHash !== expectedPrevious) {
-        return {
-          valid: false,
-          totalRecords: records.length,
-          brokenAt: record.id,
-          brokenReason: `previousHash mismatch: expected ${expectedPrevious}, got ${record.previousHash}`,
-        };
+        if (record.previousHash !== expectedPrevious) {
+          return {
+            valid: false,
+            totalRecords,
+            brokenAt: record.id,
+            brokenReason: `previousHash mismatch: expected ${expectedPrevious}, got ${record.previousHash}`,
+          };
+        }
+
+        if (record.chainHash !== expectedHash) {
+          return {
+            valid: false,
+            totalRecords,
+            brokenAt: record.id,
+            brokenReason: `chainHash mismatch: expected ${expectedHash}, got ${record.chainHash}`,
+          };
+        }
+
+        expectedPrevious = record.chainHash;
       }
 
-      if (record.chainHash !== expectedHash) {
-        return {
-          valid: false,
-          totalRecords: records.length,
-          brokenAt: record.id,
-          brokenReason: `chainHash mismatch: expected ${expectedHash}, got ${record.chainHash}`,
-        };
-      }
-
-      expectedPrevious = record.chainHash;
+      totalRecords += records.length;
+      cursor = records[records.length - 1].id;
+      if (records.length < batchSize) break;
     }
 
-    return { valid: true, totalRecords: records.length };
+    return { valid: true, totalRecords };
   }
 }

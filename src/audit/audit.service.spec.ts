@@ -1,5 +1,5 @@
 import { AuthEventType } from '../prisma/client';
-import { AuditService } from './audit.service';
+import { AuditService, computeChainHash } from './audit.service';
 
 function createService(total = 0) {
   const count = jest.fn().mockResolvedValue(total);
@@ -63,5 +63,109 @@ describe('AuditService auth event queries', () => {
 
     await expect(service.purgeAuthEventsBefore(cutoff)).resolves.toBe(2);
     expect(deleteMany).toHaveBeenCalledWith({ where: { createdAt: { lt: cutoff } } });
+  });
+});
+
+function chainRecord(index: number, previousHash: string | null, overrides: Record<string, unknown> = {}) {
+  const base = {
+    id: `log-${index}`,
+    createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+    actorUserId: 'user-1',
+    action: 'ACTION',
+    resourceType: 'Resource',
+    resourceId: `res-${index}`,
+    previousHash,
+    metadata: null,
+  };
+  return {
+    ...base,
+    chainHash: computeChainHash(
+      base.id,
+      base.createdAt,
+      base.actorUserId,
+      base.action,
+      base.resourceType,
+      base.resourceId,
+      base.previousHash,
+      undefined,
+    ),
+    ...overrides,
+  };
+}
+
+function createChainService(batches: Array<Array<Record<string, unknown>>>) {
+  const findMany = jest.fn();
+  for (const batch of batches) findMany.mockResolvedValueOnce(batch);
+  findMany.mockResolvedValue([]);
+  const service = new AuditService({ auditLog: { findMany } } as never);
+  return { service, findMany };
+}
+
+describe('AuditService chain verification', () => {
+  it('returns valid for an empty audit log', async () => {
+    const { service } = createChainService([[]]);
+
+    await expect(service.verifyAuditChain()).resolves.toEqual({ valid: true, totalRecords: 0 });
+  });
+
+  it('verifies a valid chain', async () => {
+    const first = chainRecord(1, null);
+    const second = chainRecord(2, first.chainHash as string);
+    const { service } = createChainService([[first, second]]);
+
+    await expect(service.verifyAuditChain()).resolves.toEqual({ valid: true, totalRecords: 2 });
+  });
+
+  it('tolerates a prefix pruned by retention', async () => {
+    const first = chainRecord(1, 'pruned-previous-hash');
+    const second = chainRecord(2, first.chainHash as string);
+    const { service } = createChainService([[first, second]]);
+
+    await expect(service.verifyAuditChain()).resolves.toEqual({ valid: true, totalRecords: 2 });
+  });
+
+  it('detects a tampered record', async () => {
+    const first = chainRecord(1, null);
+    const second = chainRecord(2, first.chainHash as string, { action: 'TAMPERED' });
+    const { service } = createChainService([[first, second]]);
+
+    const result = await service.verifyAuditChain();
+
+    expect(result.valid).toBe(false);
+    expect(result.brokenAt).toBe('log-2');
+  });
+
+  it('reads the chain in batches with a cursor', async () => {
+    const records = Array.from({ length: 500 }, (_, index) => {
+      const previous = index === 0 ? null : `placeholder-${index}`;
+      return chainRecord(index, previous);
+    });
+    // Recompute each chainHash from the actual previous record hash.
+    let previousHash: string | null = null;
+    for (const record of records) {
+      record.previousHash = previousHash;
+      record.chainHash = computeChainHash(
+        record.id as string,
+        record.createdAt as Date,
+        record.actorUserId as string,
+        record.action as string,
+        record.resourceType as string,
+        record.resourceId as string,
+        previousHash,
+        undefined,
+      );
+      previousHash = record.chainHash as string;
+    }
+    const tail = chainRecord(501, previousHash);
+    const { service, findMany } = createChainService([records, [tail]]);
+
+    const result = await service.verifyAuditChain();
+
+    expect(result).toEqual({ valid: true, totalRecords: 501 });
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ cursor: { id: records[records.length - 1].id }, skip: 1 }),
+    );
   });
 });

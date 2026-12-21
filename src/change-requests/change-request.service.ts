@@ -392,56 +392,99 @@ export class ChangeRequestService {
     let appliedCount = 0;
     let deletedCount = 0;
     let taggedCount = 0;
-    for (const item of request.items) {
-      if (item.action === ChangeItemAction.DELETE) {
-        await client.environmentVariable.deleteMany({
-          where: { environmentId: request.environmentId, key: item.key },
-        });
-        await client.environmentVariableValue.deleteMany({
-          where: { environmentId: request.environmentId, definition: { key: item.key } },
-        });
-        changedKeys.push(item.key);
-        deletedCount += 1;
-      } else if (
+
+    const deleteItems = request.items.filter((item) => item.action === ChangeItemAction.DELETE);
+    const valueItems = request.items.filter(
+      (item) =>
         item.action === ChangeItemAction.CREATE ||
         item.action === ChangeItemAction.UPDATE ||
-        item.action === ChangeItemAction.COPY
-      ) {
+        item.action === ChangeItemAction.COPY,
+    );
+    const tagItems = request.items.filter(
+      (item) => item.action === ChangeItemAction.TAG_ADD || item.action === ChangeItemAction.TAG_REMOVE,
+    );
+
+    // Borrados agrupados: una sola operación por tabla en lugar de una por variable.
+    if (deleteItems.length) {
+      const keys = deleteItems.map((item) => item.key);
+      await client.environmentVariable.deleteMany({
+        where: { environmentId: request.environmentId, key: { in: keys } },
+      });
+      await client.environmentVariableValue.deleteMany({
+        where: { environmentId: request.environmentId, definition: { key: { in: keys } } },
+      });
+      changedKeys.push(...keys);
+      deletedCount += keys.length;
+    }
+
+    // Altas/actualizaciones: precalcular valores y agrupar la escritura.
+    if (valueItems.length) {
+      const prepared = valueItems.map((item) => {
         if (!item.encryptedValue) throw new BadRequestException(`Change item ${item.key} has no value`);
         const value = this.crypto.decrypt(item.encryptedValue);
-        const fingerprint = this.crypto.fingerprint(value);
-        await this.canonical.upsert(client, request.projectId, request.environmentId, item.key, item.encryptedValue, fingerprint);
-        await client.environmentVariable.upsert({
-          where: { environmentId_key: { environmentId: request.environmentId, key: item.key } },
-          update: { encryptedValue: item.encryptedValue, valueFingerprint: fingerprint },
-          create: {
+        return { key: item.key, encryptedValue: item.encryptedValue, fingerprint: this.crypto.fingerprint(value) };
+      });
+
+      const existing = await client.environmentVariable.findMany({
+        where: { environmentId: request.environmentId, key: { in: prepared.map((entry) => entry.key) } },
+        select: { key: true },
+      });
+      const existingKeys = new Set(existing.map((entry) => entry.key));
+      const toCreate = prepared.filter((entry) => !existingKeys.has(entry.key));
+
+      if (toCreate.length) {
+        await client.environmentVariable.createMany({
+          data: toCreate.map((entry) => ({
             environmentId: request.environmentId,
-            key: item.key,
-            encryptedValue: item.encryptedValue,
-            valueFingerprint: fingerprint,
-          },
+            key: entry.key,
+            encryptedValue: entry.encryptedValue,
+            valueFingerprint: entry.fingerprint,
+          })),
         });
-        changedKeys.push(item.key);
-        appliedCount += 1;
-      } else if (item.action === ChangeItemAction.TAG_ADD) {
-        const tagId = this.tagIdOf(item.metadata);
-        if (!item.variableId || !tagId) throw new BadRequestException(`Change item ${item.key} has no tag reference`);
+      }
+      for (const entry of prepared) {
+        if (!existingKeys.has(entry.key)) continue;
+        await client.environmentVariable.update({
+          where: { environmentId_key: { environmentId: request.environmentId, key: entry.key } },
+          data: { encryptedValue: entry.encryptedValue, valueFingerprint: entry.fingerprint },
+        });
+      }
+
+      await this.canonical.upsertMany(client, request.environmentId, prepared);
+      changedKeys.push(...prepared.map((entry) => entry.key));
+      appliedCount += prepared.length;
+    }
+
+    for (const item of tagItems) {
+      const tagId = this.tagIdOf(item.metadata);
+      if (!item.variableId || !tagId) throw new BadRequestException(`Change item ${item.key} has no tag reference`);
+      if (item.action === ChangeItemAction.TAG_ADD) {
         await client.environmentVariableTag.upsert({
           where: { variableId_tagId: { variableId: item.variableId, tagId } },
           update: {},
           create: { variableId: item.variableId, tagId, createdById: actor.id },
         });
-        taggedCount += 1;
-      } else if (item.action === ChangeItemAction.TAG_REMOVE) {
-        const tagId = this.tagIdOf(item.metadata);
-        if (!item.variableId || !tagId) throw new BadRequestException(`Change item ${item.key} has no tag reference`);
+      } else {
         await client.environmentVariableTag.deleteMany({
           where: { variableId: item.variableId, tagId },
         });
-        taggedCount += 1;
-      } else {
-        throw new BadRequestException(`Unsupported change action: ${item.action}`);
       }
+      taggedCount += 1;
+    }
+
+    const unsupported = request.items.find(
+      (item) =>
+        ![
+          ChangeItemAction.DELETE,
+          ChangeItemAction.CREATE,
+          ChangeItemAction.UPDATE,
+          ChangeItemAction.COPY,
+          ChangeItemAction.TAG_ADD,
+          ChangeItemAction.TAG_REMOVE,
+        ].includes(item.action),
+    );
+    if (unsupported) {
+      throw new BadRequestException(`Unsupported change action: ${unsupported.action}`);
     }
 
     let versionId: string | undefined;

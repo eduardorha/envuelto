@@ -162,4 +162,17 @@ describe('IntegrationsService', () => {
       }),
     ).rejects.toThrow('pública');
   });
+
+  it('purges expired OAuth states', () => {
+    const instance = service({});
+    const states = (
+      instance as unknown as { oauthStates: Map<string, { expiresAt: number; userId: string; integrationId: string }> }
+    ).oauthStates;
+    states.set('expired', { userId: 'u', integrationId: 'i', expiresAt: Date.now() - 1_000 });
+    states.set('valid', { userId: 'u', integrationId: 'i', expiresAt: Date.now() + 60_000 });
+
+    expect(instance.purgeExpiredOAuthStates()).toBe(1);
+    expect(states.has('expired')).toBe(false);
+    expect(states.has('valid')).toBe(true);
+  });
 });
