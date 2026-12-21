@@ -11,6 +11,13 @@ import { CreateCatalogRuleDto, CreateDefinitionDto, SetCanonicalValueDto, Update
 
 @Injectable()
 export class CatalogService {
+  /**
+   * Las definiciones del catálogo se leen en casi cada vista y cambian poco.
+   * Se cachean con TTL corto y se invalidan en las mutaciones del catálogo.
+   */
+  private definitionsCache?: { expiresAt: number; value: Awaited<ReturnType<CatalogService['loadDefinitions']>> };
+  private static readonly DEFINITIONS_CACHE_TTL_MS = 60_000;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
@@ -36,6 +43,20 @@ export class CatalogService {
   }
 
   async listDefinitions() {
+    const now = Date.now();
+    if (this.definitionsCache && this.definitionsCache.expiresAt > now) {
+      return this.definitionsCache.value;
+    }
+    const value = await this.loadDefinitions();
+    this.definitionsCache = { expiresAt: now + CatalogService.DEFINITIONS_CACHE_TTL_MS, value };
+    return value;
+  }
+
+  private invalidateDefinitionsCache(): void {
+    this.definitionsCache = undefined;
+  }
+
+  private async loadDefinitions() {
     const definitions = await this.prisma.environmentVariableDefinition.findMany({
       include: { requiredProjects: { include: { project: { select: { id: true, name: true, slug: true } } } } },
       orderBy: { key: 'asc' },
@@ -192,6 +213,7 @@ export class CatalogService {
           },
         });
       });
+      this.invalidateDefinitionsCache();
     } catch (error: unknown) {
       if (this.isUniqueError(error)) throw new ConflictException('Definition key already exists in global catalog');
       throw error;
@@ -231,6 +253,7 @@ export class CatalogService {
           metadata: { previousKey: current.key, key: updated.key, requiredMode, requiredProjectIds },
         });
       });
+      this.invalidateDefinitionsCache();
     } catch (error: unknown) {
       if (this.isUniqueError(error)) throw new ConflictException('Definition key already exists in global catalog');
       throw error;
@@ -245,6 +268,7 @@ export class CatalogService {
       await transaction.environmentVariableDefinition.delete({ where: { id: definitionId } });
       await this.audit.record(transaction, { actorUserId, action: 'DELETE', resourceType: 'EnvironmentVariableDefinition', resourceId: definitionId, metadata: { key: definition.key } });
     });
+    this.invalidateDefinitionsCache();
   }
 
   async updateCatalogValue(

@@ -394,3 +394,39 @@ describe('CatalogService rules', () => {
     expect(audit.record).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'CATALOG_RULE_DELETED' }));
   });
 });
+
+describe('CatalogService definitions cache', () => {
+  it('reuses the cached definition list and invalidates it after a mutation', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { id: 'definition-1', key: 'API_URL', requiredProjects: [] },
+    ]);
+    const transaction = {
+      environmentVariableDefinition: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'definition-1', key: 'API_URL' }),
+        delete: jest.fn().mockResolvedValue(undefined),
+      },
+      environmentVariable: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const prisma = {
+      environmentVariableDefinition: { findMany },
+      $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) =>
+        callback(transaction),
+      ),
+    };
+    const service = new CatalogService(
+      prisma as never,
+      {} as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.listDefinitions();
+    await service.listDefinitions();
+    expect(findMany).toHaveBeenCalledTimes(1);
+
+    await service.removeDefinition('definition-1', 'user-1');
+    await service.listDefinitions();
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
+});
