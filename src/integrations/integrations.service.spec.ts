@@ -175,4 +175,65 @@ describe('IntegrationsService', () => {
     expect(states.has('expired')).toBe(false);
     expect(states.has('valid')).toBe(true);
   });
+
+  it('validates configuration per integration type', async () => {
+    const instance = service({ integrationConfig: { create: jest.fn() } });
+
+    await expect(
+      instance.create(IntegrationType.SMTP, 'SMTP', { host: 'smtp.example.com' }),
+    ).rejects.toThrow('SMTP requiere');
+    await expect(
+      instance.create(IntegrationType.GOOGLE_DRIVE, 'Drive', { mode: 'invalid', folderId: 'x' }),
+    ).rejects.toThrow('Google Drive');
+    await expect(
+      instance.create(IntegrationType.WEBHOOK, 'Hook', { url: 'https://example.com', secret: 5 }),
+    ).rejects.toThrow('secret');
+  });
+
+  it('resolves target config with environment > project > global priority', async () => {
+    const findFirst = jest
+      .fn()
+      .mockResolvedValueOnce({ config: { prefix: 'env-prefix' } })
+      .mockResolvedValueOnce({ config: { prefix: 'project-prefix' } });
+    const instance = service({ integrationTarget: { findFirst } });
+
+    const result = await (
+      instance as unknown as { targetConfig: (i: string, p: string, e: string) => Promise<Record<string, unknown>> }
+    ).targetConfig('integration-1', 'project-1', 'env-1');
+
+    expect(result).toEqual({ prefix: 'env-prefix' });
+    expect(findFirst).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: expect.objectContaining({ scopeType: 'ENVIRONMENT', environmentId: 'env-1', isActive: true }),
+      }),
+    );
+  });
+
+  it('notifies only integrations subscribed to the event', async () => {
+    const keyCrypto = crypto();
+    const integration = {
+      id: 'integration-1',
+      type: IntegrationType.WEBHOOK,
+      encryptedConfig: keyCrypto.encrypt(
+        JSON.stringify({ url: 'https://hooks.example.com', events: ['change_request.created'] }),
+      ),
+    };
+    const prisma = {
+      integrationConfig: { findMany: jest.fn().mockResolvedValue([integration]) },
+      project: { findUnique: jest.fn().mockResolvedValue({ id: 'project-1', name: 'P', slug: 'p' }) },
+      environment: { findUnique: jest.fn().mockResolvedValue({ id: 'env-1', name: 'staging', label: 'Staging' }) },
+      integrationRun: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const instance = service(prisma);
+    const send = jest
+      .spyOn(instance as unknown as { sendNotification: (...args: unknown[]) => Promise<void> }, 'sendNotification')
+      .mockResolvedValue(undefined);
+
+    await instance.notifyEvent('change_request.applied', 'project-1', 'env-1', 'user-1', 'a@example.com');
+    expect(send).not.toHaveBeenCalled();
+
+    await instance.notifyEvent('change_request.created', 'project-1', 'env-1', 'user-1', 'a@example.com');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });

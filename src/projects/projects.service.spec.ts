@@ -1,3 +1,4 @@
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DEFAULT_ENVIRONMENTS } from '../environments/environment-defaults';
 import { ProjectsService } from './projects.service';
 
@@ -101,5 +102,120 @@ describe('ProjectsService workspace environments', () => {
       expect.anything(),
       expect.objectContaining({ action: 'PROJECT_UPDATED' }),
     );
+  });
+});
+
+function createMemberFixture() {
+  const prisma: Record<string, any> = {
+    project: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 'project-1',
+        members: [{ userId: 'user-2', role: 'VIEWER', user: { email: 'viewer@example.com' } }],
+      }),
+    },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-2', email: 'viewer@example.com' }) },
+    projectMember: {
+      create: jest.fn().mockResolvedValue(undefined),
+      findUnique: jest.fn(),
+      count: jest.fn().mockResolvedValue(1),
+      update: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+    },
+  };
+  prisma.$transaction = jest.fn(async (callback: (client: typeof prisma) => Promise<unknown>) =>
+    callback(prisma),
+  );
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  return { service: new ProjectsService(prisma as never, audit as never), prisma, audit };
+}
+
+const actor = { id: 'admin-1', email: 'admin@example.com', role: 'ADMIN' as const, isActive: true };
+
+describe('ProjectsService member management', () => {
+  it('lists members and throws for a missing project', async () => {
+    const { service, prisma } = createMemberFixture();
+
+    await expect(service.listMembers('project-1')).resolves.toEqual(expect.any(Array));
+
+    prisma.project.findUnique.mockResolvedValue(null);
+    await expect(service.listMembers('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('adds a member as VIEWER with a normalized email', async () => {
+    const { service, prisma } = createMemberFixture();
+
+    await service.addMember('project-1', ' Viewer@Example.com ');
+
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'viewer@example.com' } });
+    expect(prisma.projectMember.create).toHaveBeenCalledWith({
+      data: { projectId: 'project-1', userId: 'user-2', role: 'VIEWER' },
+    });
+  });
+
+  it('rejects adding an unknown user and maps duplicates to conflict', async () => {
+    const { service, prisma } = createMemberFixture();
+    prisma.user.findUnique.mockResolvedValue(null);
+    await expect(service.addMember('project-1', 'ghost@example.com')).rejects.toBeInstanceOf(NotFoundException);
+
+    prisma.user.findUnique.mockResolvedValue({ id: 'user-2' });
+    prisma.projectMember.create.mockRejectedValue({ code: 'P2002' });
+    await expect(service.addMember('project-1', 'viewer@example.com')).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('updates a member role and audits the change', async () => {
+    const { service, prisma, audit } = createMemberFixture();
+    prisma.projectMember.findUnique.mockResolvedValue({ role: 'VIEWER' });
+
+    await service.updateMemberRole('project-1', 'user-2', 'EDITOR' as never, actor);
+
+    expect(prisma.projectMember.update).toHaveBeenCalledWith({
+      where: { projectId_userId: { projectId: 'project-1', userId: 'user-2' } },
+      data: { role: 'EDITOR' },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'MEMBER_ROLE_UPDATED', metadata: expect.objectContaining({ previousRole: 'VIEWER', role: 'EDITOR' }) }),
+    );
+  });
+
+  it('skips the update when the role is unchanged', async () => {
+    const { service, prisma } = createMemberFixture();
+    prisma.projectMember.findUnique.mockResolvedValue({ role: 'EDITOR' });
+
+    await service.updateMemberRole('project-1', 'user-2', 'EDITOR' as never, actor);
+
+    expect(prisma.projectMember.update).not.toHaveBeenCalled();
+  });
+
+  it('prevents demoting or removing the last PROJECT_ADMIN', async () => {
+    const { service, prisma } = createMemberFixture();
+    prisma.projectMember.findUnique.mockResolvedValue({ role: 'PROJECT_ADMIN', user: { email: 'a@example.com' } });
+    prisma.projectMember.count.mockResolvedValue(0);
+
+    await expect(service.updateMemberRole('project-1', 'user-2', 'VIEWER' as never, actor)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.removeMember('project-1', 'user-2', actor)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.projectMember.delete).not.toHaveBeenCalled();
+  });
+
+  it('removes a member and audits it', async () => {
+    const { service, prisma, audit } = createMemberFixture();
+    prisma.projectMember.findUnique.mockResolvedValue({ role: 'VIEWER', user: { email: 'viewer@example.com' } });
+
+    await service.removeMember('project-1', 'user-2', actor);
+
+    expect(prisma.projectMember.delete).toHaveBeenCalledWith({
+      where: { projectId_userId: { projectId: 'project-1', userId: 'user-2' } },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'MEMBER_REMOVED' }),
+    );
+  });
+
+  it('throws when the member does not exist', async () => {
+    const { service, prisma } = createMemberFixture();
+    prisma.projectMember.findUnique.mockResolvedValue(null);
+
+    await expect(service.removeMember('project-1', 'missing', actor)).rejects.toBeInstanceOf(NotFoundException);
   });
 });
