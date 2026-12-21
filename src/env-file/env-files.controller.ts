@@ -1,6 +1,8 @@
 import { IntegrationType, UserRole } from '../prisma/client';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, Render, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guards';
 import { isProductionEnvironmentRecord } from '../common/production-environment.helper';
@@ -139,8 +141,8 @@ export class EnvFilesController {
     @Res() response: Response,
   ): Promise<void> {
     this.assertCanExport(request.user!);
-    const current = await this.imports.getCurrentValues(projectId, environmentId);
-    const content = this.files.generate(current.variables);
+    const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    const variableCount = await this.imports.countVariables(environmentId);
     await this.audit.record(this.prisma, {
       actorUserId: request.user!.id,
       projectId,
@@ -148,11 +150,11 @@ export class EnvFilesController {
       action: 'EXPORT',
       resourceType: 'Environment',
       resourceId: environmentId,
-      metadata: { variableCount: current.variables.length, format: 'dotenv' },
+      metadata: { variableCount, format: 'dotenv', streamed: true },
     });
     response.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    response.setHeader('Content-Disposition', `attachment; filename="${current.environment.project.slug}.${current.environment.name.toLowerCase()}.env"`);
-    response.send(content);
+    response.setHeader('Content-Disposition', `attachment; filename="${environment.project.slug}.${environment.name.toLowerCase()}.env"`);
+    await pipeline(Readable.from(this.envTextStream(projectId, environmentId)), response);
   }
 
   @Post('variables/export/s3')
@@ -198,8 +200,15 @@ export class EnvFilesController {
   }
 
   private async deliver(type: IntegrationType, projectId: string, environmentId: string, userId: string, recipient?: string): Promise<void> {
-    const current = await this.imports.getCurrentValues(projectId, environmentId);
-    const filename = `${current.environment.project.slug}.${current.environment.name.toLowerCase()}.env`;
-    await this.integrations.deliver(type, projectId, environmentId, userId, this.files.generate(current.variables), filename, recipient);
+    const environment = await this.imports.getEnvironmentContext(projectId, environmentId);
+    const filename = `${environment.project.slug}.${environment.name.toLowerCase()}.env`;
+    const stream = Readable.from(this.envTextStream(projectId, environmentId));
+    await this.integrations.deliver(type, projectId, environmentId, userId, stream, filename, recipient);
+  }
+
+  private async *envTextStream(projectId: string, environmentId: string): AsyncGenerator<string> {
+    for await (const entry of this.imports.streamCurrentEntries(projectId, environmentId)) {
+      yield `${this.files.generateLine(entry.key, entry.value)}\n`;
+    }
   }
 }

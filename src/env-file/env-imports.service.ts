@@ -395,4 +395,42 @@ export class EnvImportsService {
     const variables = await this.prisma.environmentVariable.findMany({ where: { environmentId }, orderBy: { key: 'asc' } });
     return { environment, variables: variables.map((variable) => ({ key: variable.key, value: this.crypto.decrypt(variable.encryptedValue) })) };
   }
+
+  /**
+   * Itera las variables del entorno página a página (ordenadas por clave),
+   * descifrando cada valor solo al emitirlo. Evita cargar el entorno completo
+   * en memoria al exportar.
+   */
+  async *streamCurrentEntries(
+    projectId: string,
+    environmentId: string,
+  ): AsyncGenerator<{ key: string; value: string }> {
+    const environment = await this.prisma.environment.findFirst({
+      where: { id: environmentId, projectId },
+      select: { id: true },
+    });
+    if (!environment) throw new NotFoundException('Environment not found');
+
+    const pageSize = 200;
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.environmentVariable.findMany({
+        where: { environmentId },
+        orderBy: [{ key: 'asc' }, { id: 'asc' }],
+        take: pageSize,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        select: { id: true, key: true, encryptedValue: true },
+      });
+      if (!page.length) return;
+      for (const variable of page) {
+        yield { key: variable.key, value: this.crypto.decrypt(variable.encryptedValue) };
+      }
+      cursor = page[page.length - 1].id;
+      if (page.length < pageSize) return;
+    }
+  }
+
+  countVariables(environmentId: string): Promise<number> {
+    return this.prisma.environmentVariable.count({ where: { environmentId } });
+  }
 }

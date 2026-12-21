@@ -43,4 +43,12 @@ describe('EnvFileService', () => {
       { key: 'C', value: 'line 1\nline 2' },
     ]);
   });
+
+  it('serializes a single line with the same quoting rules as generate()', () => {
+    const service = new EnvFileService();
+
+    expect(service.generateLine('A', 'simple')).toBe('A=simple');
+    expect(service.generateLine('B', 'with space')).toBe('B="with space"');
+    expect(service.generateLine('C', 'line 1\nline 2')).toBe('C="line 1\\nline 2"');
+  });
 });

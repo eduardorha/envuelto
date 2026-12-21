@@ -303,4 +303,43 @@ describe('EnvImportsService diff, selection and change requests', () => {
       summary: expect.objectContaining({ warnings: 1 }),
     }));
   });
+
+  it('streams current entries page by page without loading the whole environment', async () => {
+    const prisma = {
+      environment: { findFirst: jest.fn().mockResolvedValue({ id: environmentId }) },
+      environmentVariable: {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'v1', key: 'A', encryptedValue: 'cipher-a' },
+          { id: 'v2', key: 'B', encryptedValue: 'cipher-b' },
+        ]),
+      },
+    };
+    const crypto = { decrypt: jest.fn((cipher: string) => cipher.replace('cipher-', 'value-')) };
+    const service = new EnvImportsService(
+      prisma as never,
+      crypto as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const entries: Array<{ key: string; value: string }> = [];
+    for await (const entry of service.streamCurrentEntries(projectId, environmentId)) {
+      entries.push(entry);
+    }
+
+    expect(entries).toEqual([
+      { key: 'A', value: 'value-a' },
+      { key: 'B', value: 'value-b' },
+    ]);
+    expect(prisma.environmentVariable.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { environmentId },
+        orderBy: [{ key: 'asc' }, { id: 'asc' }],
+        take: 200,
+      }),
+    );
+  });
 });

@@ -333,7 +333,7 @@ export class IntegrationsService implements OnModuleInit, OnModuleDestroy {
     projectId: string,
     environmentId: string,
     requestedById: string,
-    content: string,
+    content: string | Readable,
     filename: string,
     recipient?: string,
   ): Promise<{ destination: string; deliveryId: string }> {
@@ -898,7 +898,7 @@ export class IntegrationsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async deliverS3(content: string, filename: string, environment: string, config: S3IntegrationConfig): Promise<string> {
+  private async deliverS3(content: string | Readable, filename: string, environment: string, config: S3IntegrationConfig): Promise<string> {
     await this.assertS3Endpoint(config);
     const key = `${(config.prefix ?? 'environment-files').replace(/^\/+|\/+$/g, '')}/${environment.toLowerCase()}/${filename}`;
     const serverSideEncryption = this.resolveServerSideEncryption(config);
@@ -907,7 +907,7 @@ export class IntegrationsService implements OnModuleInit, OnModuleDestroy {
       params: {
         Bucket: config.bucket,
         Key: key,
-        Body: Buffer.from(content, 'utf8'),
+        Body: typeof content === 'string' ? Buffer.from(content, 'utf8') : content,
         ContentType: 'text/plain; charset=utf-8',
         ...(serverSideEncryption ? { ServerSideEncryption: serverSideEncryption } : {}),
       },
@@ -942,17 +942,20 @@ export class IntegrationsService implements OnModuleInit, OnModuleDestroy {
     return google.drive({ version: 'v3', auth });
   }
 
-  private async deliverDrive(content: string, filename: string, config: GoogleDriveIntegrationConfig): Promise<string> {
+  private async deliverDrive(content: string | Readable, filename: string, config: GoogleDriveIntegrationConfig): Promise<string> {
     const drive = this.createDriveClient(config);
     const response = await drive.files.create({
       requestBody: { name: filename, parents: [config.folderId], mimeType: 'text/plain' },
-      media: { mimeType: 'text/plain', body: Readable.from([content]) },
+      media: {
+        mimeType: 'text/plain',
+        body: typeof content === 'string' ? Readable.from([content]) : content,
+      },
       fields: 'id,webViewLink',
     });
     return response.data.webViewLink ?? `drive:${response.data.id}`;
   }
 
-  private async deliverEmail(content: string, filename: string, recipient: string, config: SmtpIntegrationConfig): Promise<string> {
+  private async deliverEmail(content: string | Readable, filename: string, recipient: string, config: SmtpIntegrationConfig): Promise<string> {
     await this.assertSafeHostRuntime(config.host);
     const transporter = nodemailer.createTransport({
       host: config.host,

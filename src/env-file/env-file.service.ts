@@ -49,8 +49,13 @@ export class EnvFileService {
   generate(entries: Array<{ key: string; value: string }>): string {
     return [...entries]
       .sort((left, right) => left.key.localeCompare(right.key))
-      .map(({ key, value }) => `${key}=${this.serializeValue(value)}`)
+      .map(({ key, value }) => this.generateLine(key, value))
       .join('\n') + '\n';
+  }
+
+  /** Serializa una sola línea `KEY=value` con el mismo formato que `generate()`. */
+  generateLine(key: string, value: string): string {
+    return `${key}=${this.serializeValue(value)}`;
   }
 
   private parseValue(rawValue: string, lineNumber: number, errors: string[]): string {
