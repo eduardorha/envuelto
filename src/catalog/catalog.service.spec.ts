@@ -1,5 +1,10 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { CatalogRequiredMode, CatalogRuleType } from '../prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { CryptoService } from '../security/crypto.service';
+import { VersionsService } from '../versions/versions.service';
 import { CatalogService } from './catalog.service';
 
 describe('CatalogService CRUD', () => {
@@ -46,7 +51,7 @@ describe('CatalogService CRUD', () => {
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const versions = { createSnapshot: jest.fn().mockResolvedValue({ id: 'version-1' }) };
-    const service = new CatalogService(prisma as never, crypto as never, audit as never, versions as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, crypto as unknown as CryptoService, audit as unknown as AuditService, versions as unknown as VersionsService, {} as unknown as ChangeRequestService);
 
     await service.createDefinition(actorUserId, {
       key: 'API_URL',
@@ -98,7 +103,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as CryptoService, audit as unknown as AuditService, {} as unknown as VersionsService, {} as unknown as ChangeRequestService);
 
     await service.updateDefinition(definitionId, actorUserId, {
       key: 'NEW_KEY', description: 'Updated', requiredMode: CatalogRequiredMode.ALL, isSensitive: false,
@@ -125,7 +130,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as CryptoService, audit as unknown as AuditService, {} as unknown as VersionsService, {} as unknown as ChangeRequestService);
 
     await service.removeDefinition(definitionId, actorUserId);
 
@@ -157,7 +162,7 @@ describe('CatalogService CRUD', () => {
       },
     };
     const crypto = { decrypt: jest.fn().mockReturnValue('https://api.example.test') };
-    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, crypto as unknown as CryptoService, {} as unknown as AuditService, {} as unknown as VersionsService, {} as unknown as ChangeRequestService);
 
     const result = await service.getDefinition(definitionId);
 
@@ -182,7 +187,7 @@ describe('CatalogService CRUD', () => {
     const changeRequests = {
       submit: jest.fn().mockResolvedValue({ requestId: 'cr-1', status: 'PENDING_APPROVAL', applied: false }),
     };
-    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, changeRequests as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, crypto as unknown as CryptoService, {} as unknown as AuditService, {} as unknown as VersionsService, changeRequests as unknown as ChangeRequestService);
     const actor = { id: actorUserId, email: 'admin@example.com', role: 'ADMIN' as const, isActive: true };
 
     const result = await service.updateCatalogValue(definitionId, environmentId, actor, { value: 'new-value' });
@@ -217,7 +222,7 @@ describe('CatalogService CRUD', () => {
     const changeRequests = {
       submit: jest.fn().mockResolvedValue({ requestId: 'cr-2', status: 'APPLIED', applied: true, versionId: 'v-1' }),
     };
-    const service = new CatalogService(prisma as never, crypto as never, {} as never, {} as never, changeRequests as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, crypto as unknown as CryptoService, {} as unknown as AuditService, {} as unknown as VersionsService, changeRequests as unknown as ChangeRequestService);
     const actor = { id: actorUserId, email: 'editor@example.com', role: 'EDITOR' as const, isActive: true };
 
     const result = await service.setValue(projectId, environmentId, actor, { definitionId, value: 'value' });
@@ -245,7 +250,7 @@ describe('CatalogService CRUD', () => {
     };
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as CryptoService, audit as unknown as AuditService, {} as unknown as VersionsService, {} as unknown as ChangeRequestService);
 
     await service.removeValue(projectId, environmentId, definitionId, actorUserId);
 
@@ -263,7 +268,7 @@ describe('CatalogService rules', () => {
   function createService(transaction: Record<string, any>) {
     const prisma = { $transaction: jest.fn(async (callback: (client: typeof transaction) => Promise<unknown>) => callback(transaction)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const service = new CatalogService(prisma as never, {} as never, audit as never, {} as never, {} as never);
+    const service = new CatalogService(prisma as unknown as PrismaService, {} as unknown as CryptoService, audit as unknown as AuditService, {} as unknown as VersionsService, {} as unknown as ChangeRequestService);
     return { service, audit };
   }
 
@@ -414,11 +419,11 @@ describe('CatalogService definitions cache', () => {
       ),
     };
     const service = new CatalogService(
-      prisma as never,
-      {} as never,
-      { record: jest.fn().mockResolvedValue(undefined) } as never,
-      {} as never,
-      {} as never,
+      prisma as unknown as PrismaService,
+      {} as unknown as CryptoService,
+      { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService,
+      {} as unknown as VersionsService,
+      {} as unknown as ChangeRequestService,
     );
 
     await service.listDefinitions();

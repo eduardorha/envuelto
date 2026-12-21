@@ -1,4 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import { CatalogValidationService } from '../catalog/catalog-validation.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectAccessService } from '../projects/project-access.service';
+import { CryptoService } from '../security/crypto.service';
+import { EnvFileService } from './env-file.service';
 import { EnvImportsService } from './env-imports.service';
 
 describe('EnvImportsService diff, selection and change requests', () => {
@@ -72,13 +79,13 @@ describe('EnvImportsService diff, selection and change requests', () => {
       }),
     };
     const service = new EnvImportsService(
-      prisma as never,
-      crypto as never,
-      {} as never,
-      audit as never,
-      validation as never,
-      { assertPermissions: jest.fn().mockResolvedValue(undefined) } as never,
-      changeRequests as never,
+      prisma as unknown as PrismaService,
+      crypto as unknown as CryptoService,
+      {} as unknown as EnvFileService,
+      audit as unknown as AuditService,
+      validation as unknown as CatalogValidationService,
+      { assertPermissions: jest.fn().mockResolvedValue(undefined) } as unknown as ProjectAccessService,
+      changeRequests as unknown as ChangeRequestService,
     );
     return { service, prisma, crypto, audit, validation, changeRequests, submission };
   }
@@ -316,13 +323,13 @@ describe('EnvImportsService diff, selection and change requests', () => {
     };
     const crypto = { decrypt: jest.fn((cipher: string) => cipher.replace('cipher-', 'value-')) };
     const service = new EnvImportsService(
-      prisma as never,
-      crypto as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      prisma as unknown as PrismaService,
+      crypto as unknown as CryptoService,
+      {} as unknown as EnvFileService,
+      {} as unknown as AuditService,
+      {} as unknown as CatalogValidationService,
+      {} as unknown as ProjectAccessService,
+      {} as unknown as ChangeRequestService,
     );
 
     const entries: Array<{ key: string; value: string }> = [];
