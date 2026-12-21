@@ -195,6 +195,27 @@ export class AuthAdminController {
     response.redirect(`/admin/users/${id}`);
   }
 
+  @Post(':id/delete')
+  async remove(
+    @Param('id') id: string,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const lang = normalizeLanguage(request.lang);
+    try {
+      await this.adminUsers.deleteUser(id, request.user!.id);
+      if (request.sessionId) {
+        await this.sessions.setFlash(request.sessionId, this.i18n.translate(lang, 'admin.userDeleted'));
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof BadRequestException)) throw error;
+      if (request.sessionId) {
+        await this.sessions.setFlash(request.sessionId, error.message, 'error');
+      }
+    }
+    response.redirect('/admin/users');
+  }
+
   private requestBaseUrl(request: Request): string {
     const host = request.get('host')?.trim() ?? '';
     if (!host || !/^[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(host)) return '';

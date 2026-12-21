@@ -127,3 +127,18 @@
     <p class="muted">{{t "admin.noProjectMemberships"}}</p>
   {{/if}}
 </section>
+
+{{#unless isSelf}}
+  <section class="panel mt-1">
+    <div class="panel-header">
+      <div>
+        <h2>{{t "admin.deleteUserTitle"}}</h2>
+        <p>{{t "admin.deleteUserHint"}}</p>
+      </div>
+    </div>
+    <form method="post" action="/admin/users/{{targetUser.id}}/delete" data-confirm="{{t "admin.deleteUserConfirm"}}">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button class="danger" type="submit">{{> icon name="trash"}}{{t "admin.deleteUser"}}</button>
+    </form>
+  </section>
+{{/unless}}

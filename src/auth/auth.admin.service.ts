@@ -14,6 +14,8 @@ import type { CreateUserDto } from './dto/create-user.dto';
 import { AuthInvitationsService, INVITATION_TTL_DAYS } from './auth-invitations.service';
 import { assertPasswordPolicy } from './password-policy';
 
+const ANONYMIZED_EMAIL_PREFIX = 'deleted-';
+
 export interface SafeUserSummary {
   id: string;
   email: string;
@@ -337,6 +339,79 @@ export class AuthAdminService {
     });
 
     return nextActive;
+  }
+
+  /**
+   * Suprime una cuenta: elimina sus datos personales y de autenticación y
+   * anonimiza el registro de User. No se borra físicamente porque las claves
+   * foráneas de auditoría (Restrict) lo impiden; la fila anonimizada conserva la
+   * integridad referencial sin contener datos personales.
+   */
+  async deleteUser(userId: string, actorUserId: string): Promise<void> {
+    if (userId === actorUserId) {
+      throw new BadRequestException('You cannot delete your own account');
+    }
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.email.startsWith(ANONYMIZED_EMAIL_PREFIX)) {
+      throw new BadRequestException('User is already deleted');
+    }
+    if (user.role === UserRole.ADMIN && user.isActive) {
+      const otherAdmins = await this.prisma.user.count({
+        where: { role: UserRole.ADMIN, isActive: true, id: { not: userId } },
+      });
+      if (otherAdmins === 0) {
+        throw new BadRequestException('Cannot delete the last active administrator');
+      }
+    }
+
+    const anonymizedEmail = `${ANONYMIZED_EMAIL_PREFIX}${user.id}@anonymized.invalid`;
+    const passwordHash = await argon2.hash(randomBytes(32).toString('hex'), {
+      type: argon2.argon2id,
+    });
+
+    await this.prisma.$transaction(async (transaction) => {
+      await transaction.session.deleteMany({ where: { userId } });
+      await transaction.mfaRecoveryCode.deleteMany({ where: { userId } });
+      await transaction.mfaChallenge.deleteMany({ where: { userId } });
+      await transaction.externalIdentity.deleteMany({ where: { userId } });
+      await transaction.favorite.deleteMany({ where: { userId } });
+      await transaction.projectMember.deleteMany({ where: { userId } });
+      await transaction.authEvent.deleteMany({
+        where: { OR: [{ userId }, { email: user.email }] },
+      });
+      // ipAddress y userAgent no forman parte del hash de la cadena: se pueden
+      // borrar sin romper la verificación de integridad de la auditoría.
+      await transaction.auditLog.updateMany({
+        where: { actorUserId: userId },
+        data: { ipAddress: null, userAgent: null },
+      });
+      await transaction.user.update({
+        where: { id: userId },
+        data: {
+          email: anonymizedEmail,
+          firstName: null,
+          lastName: null,
+          passwordHash,
+          isActive: false,
+          mfaEnabled: false,
+          mfaSecretEncrypted: null,
+          mfaPendingSecretEncrypted: null,
+          mfaPendingCreatedAt: null,
+          mfaEnabledAt: null,
+          invitationTokenHash: null,
+          invitationExpiresAt: null,
+          invitationSentAt: null,
+        },
+      });
+      await this.audit.record(transaction, {
+        actorUserId,
+        action: 'USER_DELETED',
+        resourceType: 'User',
+        resourceId: userId,
+        metadata: { anonymized: true },
+      });
+    });
   }
 
   // Fachada de invitaciones: la implementación vive en AuthInvitationsService.
