@@ -5,6 +5,7 @@ import { EnvironmentsModule } from '../environments/environments.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { VersionsModule } from '../versions/versions.module';
+import { ChangeRequestApplyService } from './change-request-apply.service';
 import { ChangeRequestCleanupService } from './change-request-cleanup.service';
 import { ChangeRequestService } from './change-request.service';
 import { ChangeRequestsController } from './change-requests.controller';
@@ -21,7 +22,7 @@ import { VersionRestoreController } from './version-restore.controller';
     IntegrationsModule,
   ],
   controllers: [ChangeRequestsController, VersionRestoreController],
-  providers: [ChangeRequestService, EnvironmentPolicyService, ChangeRequestCleanupService],
+  providers: [ChangeRequestService, ChangeRequestApplyService, EnvironmentPolicyService, ChangeRequestCleanupService],
   exports: [ChangeRequestService, EnvironmentPolicyService],
 })
 export class ChangeRequestsModule {}

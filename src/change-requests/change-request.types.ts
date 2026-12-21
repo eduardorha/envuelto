@@ -32,6 +32,8 @@ export interface SubmitChangeResult {
   versionId?: string;
 }
 
+export type RequestWithItems = Prisma.ChangeRequestGetPayload<{ include: { items: true } }>;
+
 export interface EnvironmentChangePolicyValue {
   requireApproval: boolean;
   allowAdminSelfApproval: boolean;

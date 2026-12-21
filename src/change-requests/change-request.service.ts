@@ -8,20 +8,16 @@ import {
   Prisma,
   UserRole,
 } from '../prisma/client';
-import { createHash } from 'node:crypto';
-import { AuditDbClient, AuditService } from '../audit/audit.service';
+import { AuditService } from '../audit/audit.service';
 import { assertEditorMayAccessEnvironment, isProductionEnvironmentRecord } from '../common/production-environment.helper';
-import { CanonicalValuesService } from '../catalog/canonical-values.service';
-import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
 import { ProjectPermissions } from '../projects/project-permissions';
-import { VersionsService } from '../versions/versions.service';
+import { ChangeRequestApplyService } from './change-request-apply.service';
+import { importIdOf, versionIdOf } from './change-request-summary';
 import { EnvironmentPolicyService } from './environment-policy.service';
-import { SubmitChangeInput, SubmitChangeResult } from './change-request.types';
+import { RequestWithItems, SubmitChangeInput, SubmitChangeResult } from './change-request.types';
 import { IntegrationsService } from '../integrations/integrations.service';
-
-type RequestWithItems = Prisma.ChangeRequestGetPayload<{ include: { items: true } }>;
 
 const EXPIRATION_MS = 72 * 60 * 60 * 1000;
 
@@ -29,12 +25,10 @@ const EXPIRATION_MS = 72 * 60 * 60 * 1000;
 export class ChangeRequestService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly crypto: CryptoService,
-    private readonly canonical: CanonicalValuesService,
-    private readonly versions: VersionsService,
     private readonly audit: AuditService,
     private readonly access: ProjectAccessService,
     private readonly policy: EnvironmentPolicyService,
+    private readonly applicator: ChangeRequestApplyService,
     @Optional() private readonly integrations?: IntegrationsService,
   ) {}
 
@@ -42,7 +36,7 @@ export class ChangeRequestService {
     await this.access.assertPermissions(input.actor, input.projectId, [input.executionPermission]);
     if (!input.items.length) throw new BadRequestException('No changes to submit');
     const policy = await this.policy.get(input.environmentId);
-    const environmentFingerprint = await this.computeFingerprint(this.prisma, input.environmentId);
+    const environmentFingerprint = await this.applicator.computeFingerprint(this.prisma, input.environmentId);
     const summary = { ...(input.summary ?? {}), environmentFingerprint } as Prisma.InputJsonValue;
 
     const result = await this.prisma.$transaction(async (transaction) => {
@@ -93,7 +87,7 @@ export class ChangeRequestService {
       if (policy.requireApproval) {
         return { requestId: request.id, status: request.status, applied: false };
       }
-      const versionId = await this.applyInternal(transaction, request, input.actor, input.changeType, input.comment);
+      const versionId = await this.applicator.apply(transaction, request, input.actor, input.changeType, input.comment);
       return { requestId: request.id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
     });
     await this.notify(
@@ -146,7 +140,7 @@ export class ChangeRequestService {
         changeRequestId: id,
         metadata: { operationType: fresh.operationType },
       });
-      const versionId = await this.applyInternal(
+      const versionId = await this.applicator.apply(
         transaction,
         { ...fresh, status: ChangeRequestStatus.APPROVED },
         actor,
@@ -187,7 +181,7 @@ export class ChangeRequestService {
         changeRequestId: id,
         metadata: { operationType: request.operationType, hasReason: Boolean(reason?.trim()) },
       });
-      await this.applyImportHook(transaction, request, ImportStatus.REJECTED);
+      await this.applicator.applyImportHook(transaction, request, ImportStatus.REJECTED);
     });
     await this.notify('change_request.rejected', projectId, request.environmentId, actor);
   }
@@ -217,7 +211,7 @@ export class ChangeRequestService {
         changeRequestId: id,
         metadata: { operationType: request.operationType },
       });
-      await this.applyImportHook(transaction, request, ImportStatus.REJECTED);
+      await this.applicator.applyImportHook(transaction, request, ImportStatus.REJECTED);
     });
   }
 
@@ -283,7 +277,7 @@ export class ChangeRequestService {
     await this.access.assertPermissions(actor, projectId, [ProjectPermissions.APPROVE_CHANGES]);
     const request = await this.load(projectId, id);
     if (request.status === ChangeRequestStatus.APPLIED) {
-      return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId: this.versionIdOf(request) };
+      return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId: versionIdOf(request) };
     }
     if (request.status !== ChangeRequestStatus.APPROVED) {
       throw new BadRequestException('Change request is not approved');
@@ -294,12 +288,12 @@ export class ChangeRequestService {
       const fresh = await transaction.changeRequest.findUnique({ where: { id }, include: { items: true } });
       if (!fresh) throw new NotFoundException('Change request not found');
       if (fresh.status === ChangeRequestStatus.APPLIED) {
-        return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId: this.versionIdOf(fresh) };
+        return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId: versionIdOf(fresh) };
       }
       if (fresh.status !== ChangeRequestStatus.APPROVED) {
         throw new BadRequestException('Change request is not approved');
       }
-      const versionId = await this.applyInternal(transaction, fresh, actor, changeType, undefined);
+      const versionId = await this.applicator.apply(transaction, fresh, actor, changeType, undefined);
       return { requestId: id, status: ChangeRequestStatus.APPLIED, applied: true, versionId };
     });
     await this.notify('change_request.applied', projectId, request.environmentId, actor);
@@ -347,7 +341,7 @@ export class ChangeRequestService {
           changeRequestId: candidate.id,
           metadata: { operationType: candidate.operationType, system: true },
         });
-        const importId = this.importIdOf(candidate.summary);
+        const importId = importIdOf(candidate.summary);
         if (importId) {
           await transaction.envImport.updateMany({
             where: { id: importId, status: ImportStatus.PENDING },
@@ -425,169 +419,6 @@ export class ChangeRequestService {
     }
   }
 
-  private async applyInternal(
-    client: AuditDbClient,
-    request: RequestWithItems,
-    actor: Express.User,
-    changeType: ChangeType,
-    comment: string | undefined,
-  ): Promise<string> {
-    if (request.status === ChangeRequestStatus.APPLIED) return this.versionIdOf(request) ?? '';
-    if (request.status !== ChangeRequestStatus.APPROVED) {
-      throw new BadRequestException('Change request is not approved');
-    }
-
-    const storedFingerprint = this.fingerprintOf(request.summary);
-    if (storedFingerprint) {
-      const current = await this.computeFingerprint(client, request.environmentId);
-      if (current !== storedFingerprint) {
-        throw new ConflictException('Environment changed since this request was created; review it again');
-      }
-    }
-
-    const changedKeys: string[] = [];
-    let appliedCount = 0;
-    let deletedCount = 0;
-    let taggedCount = 0;
-
-    const deleteItems = request.items.filter((item) => item.action === ChangeItemAction.DELETE);
-    const valueItems = request.items.filter(
-      (item) =>
-        item.action === ChangeItemAction.CREATE ||
-        item.action === ChangeItemAction.UPDATE ||
-        item.action === ChangeItemAction.COPY,
-    );
-    const tagItems = request.items.filter(
-      (item) => item.action === ChangeItemAction.TAG_ADD || item.action === ChangeItemAction.TAG_REMOVE,
-    );
-
-    // Borrados agrupados: una sola operación por tabla en lugar de una por variable.
-    if (deleteItems.length) {
-      const keys = deleteItems.map((item) => item.key);
-      await client.environmentVariable.deleteMany({
-        where: { environmentId: request.environmentId, key: { in: keys } },
-      });
-      await client.environmentVariableValue.deleteMany({
-        where: { environmentId: request.environmentId, definition: { key: { in: keys } } },
-      });
-      changedKeys.push(...keys);
-      deletedCount += keys.length;
-    }
-
-    // Altas/actualizaciones: precalcular valores y agrupar la escritura.
-    if (valueItems.length) {
-      const prepared = valueItems.map((item) => {
-        if (!item.encryptedValue) throw new BadRequestException(`Change item ${item.key} has no value`);
-        const value = this.crypto.decrypt(item.encryptedValue);
-        return { key: item.key, encryptedValue: item.encryptedValue, fingerprint: this.crypto.fingerprint(value) };
-      });
-
-      const existing = await client.environmentVariable.findMany({
-        where: { environmentId: request.environmentId, key: { in: prepared.map((entry) => entry.key) } },
-        select: { key: true },
-      });
-      const existingKeys = new Set(existing.map((entry) => entry.key));
-      const toCreate = prepared.filter((entry) => !existingKeys.has(entry.key));
-
-      if (toCreate.length) {
-        await client.environmentVariable.createMany({
-          data: toCreate.map((entry) => ({
-            environmentId: request.environmentId,
-            key: entry.key,
-            encryptedValue: entry.encryptedValue,
-            valueFingerprint: entry.fingerprint,
-          })),
-        });
-      }
-      for (const entry of prepared) {
-        if (!existingKeys.has(entry.key)) continue;
-        await client.environmentVariable.update({
-          where: { environmentId_key: { environmentId: request.environmentId, key: entry.key } },
-          data: { encryptedValue: entry.encryptedValue, valueFingerprint: entry.fingerprint },
-        });
-      }
-
-      await this.canonical.upsertMany(client, request.environmentId, prepared);
-      changedKeys.push(...prepared.map((entry) => entry.key));
-      appliedCount += prepared.length;
-    }
-
-    for (const item of tagItems) {
-      const tagId = this.tagIdOf(item.metadata);
-      if (!item.variableId || !tagId) throw new BadRequestException(`Change item ${item.key} has no tag reference`);
-      if (item.action === ChangeItemAction.TAG_ADD) {
-        await client.environmentVariableTag.upsert({
-          where: { variableId_tagId: { variableId: item.variableId, tagId } },
-          update: {},
-          create: { variableId: item.variableId, tagId, createdById: actor.id },
-        });
-      } else {
-        await client.environmentVariableTag.deleteMany({
-          where: { variableId: item.variableId, tagId },
-        });
-      }
-      taggedCount += 1;
-    }
-
-    const unsupported = request.items.find(
-      (item) =>
-        ![
-          ChangeItemAction.DELETE,
-          ChangeItemAction.CREATE,
-          ChangeItemAction.UPDATE,
-          ChangeItemAction.COPY,
-          ChangeItemAction.TAG_ADD,
-          ChangeItemAction.TAG_REMOVE,
-        ].includes(item.action),
-    );
-    if (unsupported) {
-      throw new BadRequestException(`Unsupported change action: ${unsupported.action}`);
-    }
-
-    let versionId: string | undefined;
-    if (changedKeys.length) {
-      const version = await this.versions.createSnapshot(
-        client,
-        request.projectId,
-        request.environmentId,
-        actor.id,
-        changeType,
-        changedKeys,
-        comment,
-      );
-      versionId = version.id;
-    }
-    await client.changeRequest.update({
-      where: { id: request.id },
-      data: {
-        status: ChangeRequestStatus.APPLIED,
-        appliedAt: new Date(),
-        summary: this.withVersionId(request.summary, versionId),
-      },
-    });
-    await this.audit.record(client, {
-      actorUserId: actor.id,
-      projectId: request.projectId,
-      environmentId: request.environmentId,
-      action: 'CHANGE_REQUEST_APPLIED',
-      resourceType: 'ChangeRequest',
-      resourceId: request.id,
-      approvedById: actor.id,
-      changeRequestId: request.id,
-      metadata: { versionId: versionId ?? null, appliedCount, deletedCount, taggedCount, operationType: request.operationType },
-    });
-    await this.applyImportHook(client, request, ImportStatus.APPLIED);
-    return versionId ?? '';
-  }
-
-  private async applyImportHook(client: AuditDbClient, request: RequestWithItems, status: ImportStatus): Promise<void> {
-    const importId = this.importIdOf(request.summary);
-    if (!importId) return;
-    const data = status === ImportStatus.APPLIED ? { status, appliedAt: new Date() } : { status };
-    await client.envImport.updateMany({ where: { id: importId }, data });
-    await client.envImportEntry.deleteMany({ where: { importId } });
-  }
-
   private async expireOne(id: string): Promise<void> {
     await this.prisma.changeRequest.updateMany({
       where: { id, status: { in: [ChangeRequestStatus.PENDING_APPROVAL, ChangeRequestStatus.APPROVED] } },
@@ -595,15 +426,6 @@ export class ChangeRequestService {
     });
   }
 
-  private async computeFingerprint(client: AuditDbClient, environmentId: string): Promise<string> {
-    const variables = await client.environmentVariable.findMany({
-      where: { environmentId },
-      select: { key: true, valueFingerprint: true },
-      orderBy: { key: 'asc' },
-    });
-    const payload = variables.map((variable) => `${variable.key}:${variable.valueFingerprint ?? ''}`).join('\n');
-    return createHash('sha256').update(payload).digest('hex');
-  }
 
   private changeTypeFor(operationType: ChangeOperationType): ChangeType {
     switch (operationType) {
@@ -621,37 +443,4 @@ export class ChangeRequestService {
     }
   }
 
-  private fingerprintOf(summary: Prisma.JsonValue): string | undefined {
-    const value = this.summaryObject(summary).environmentFingerprint;
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private versionIdOf(request: { summary: Prisma.JsonValue }): string | undefined {
-    const value = this.summaryObject(request.summary).versionId;
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private importIdOf(summary: Prisma.JsonValue): string | undefined {
-    const value = this.summaryObject(summary).importId;
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private tagIdOf(metadata: Prisma.JsonValue): string | undefined {
-    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-      const value = (metadata as Record<string, unknown>).tagId;
-      if (typeof value === 'string') return value;
-    }
-    return undefined;
-  }
-
-  private summaryObject(summary: Prisma.JsonValue): Record<string, unknown> {
-    if (summary && typeof summary === 'object' && !Array.isArray(summary)) {
-      return summary as Record<string, unknown>;
-    }
-    return {};
-  }
-
-  private withVersionId(summary: Prisma.JsonValue, versionId: string | undefined): Prisma.InputJsonValue {
-    return { ...this.summaryObject(summary), ...(versionId ? { versionId } : {}) };
-  }
 }

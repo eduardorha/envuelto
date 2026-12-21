@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { ChangeRequestApplyService } from './change-request-apply.service';
 import { ChangeRequestService } from './change-request.service';
 
 const projectId = 'project-1';
@@ -95,16 +96,20 @@ function createFixture(options: {
     }),
     upsert: jest.fn(),
   };
-  const service = new ChangeRequestService(
-    client as never,
+  const applicator = new ChangeRequestApplyService(
     crypto as never,
     canonical as never,
     versions as never,
     audit as never,
+  );
+  const service = new ChangeRequestService(
+    client as never,
+    audit as never,
     access as never,
     policy as never,
+    applicator as never,
   );
-  return { service, client, crypto, canonical, versions, audit, access, policy };
+  return { service, client, crypto, canonical, versions, audit, access, policy, applicator };
 }
 
 const submitInput = (role: 'ADMIN' | 'EDITOR' = 'EDITOR', id = 'user-1') => ({
