@@ -85,6 +85,8 @@ With `.env.example`:
 
 Change these credentials before using the application outside of development.
 
+> **Do not run `prisma:seed` in production.** The seed resets the administrator password to `SEED_ADMIN_PASSWORD` and is disabled when `NODE_ENV=production`. Create administrators through **Administration → Users** instead.
+
 ## 📁 Workspaces, Projects and Environments
 
 The application hierarchy is:
@@ -124,7 +126,7 @@ Each authenticated user can open their profile from the user card in the sidebar
 The `POST /profile/password` form requires:
 
 - The current password to confirm identity.
-- A new password between 8 and 128 characters.
+- A new password between 12 and 128 characters, with at least one uppercase letter, one lowercase letter, one digit and one symbol.
 - An exact match confirmation.
 - That the new password be different from the current.
 
@@ -144,11 +146,12 @@ From **My profile → Two-step verification** each user can activate MFA with a 
 2. The user confirms with a 6-digit code.
 3. **10 single-use recovery codes** are shown. They are only displayed once.
 
-The TOTP secret is stored encrypted with `MASTER_ENCRYPTION_KEY`. Recovery codes are stored as hashes and marked as used when consumed.
+The TOTP secret is stored encrypted with `MASTER_ENCRYPTION_KEY`. Recovery codes are stored as salted and peppered hashes (`MFA_RECOVERY_PEPPER`) and marked as used when consumed.
 
 With MFA active:
 
 - Login asks for the code after validating the password. The challenge expires in `MFA_CHALLENGE_TTL_MINUTES` and locks after `MFA_MAX_ATTEMPTS` attempts.
+- MFA failures are tracked per user account (not just per IP); after `MFA_MAX_ATTEMPTS` failures the account is progressively locked.
 - Changing the password requires an MFA code.
 - Downloading or importing backups requires an MFA code in addition to the current password.
 - Regenerating or disabling MFA requires current password and MFA code.
@@ -157,6 +160,8 @@ With MFA active:
 MFA key rotation also re-encrypts MFA secrets.
 
 With `MFA_REQUIRED_FOR_ADMINS=true`, an administrator without MFA can only access `/profile` to configure it; the rest of routes redirect to the profile. It is recommended to activate it in production.
+
+With `MFA_REQUIRED_FOR_SSO_ADMINS=true`, an administrator who signs in through SSO but has not configured local MFA can only access `/profile` to configure it.
 
 ## 🔐 SSO OIDC
 
@@ -195,6 +200,7 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `SESSION_TTL_DAYS` | Session duration in days | `7` | |
 | `SESSION_COOKIE_NAME` | Session cookie name | `env_session` | |
 | `CSRF_COOKIE_NAME` | httpOnly CSRF binding cookie to sign the token | `env_csrf` | |
+| `CSRF_SECRET` | Dedicated 64-char hex key for signing CSRF tokens; separate from `MASTER_ENCRYPTION_KEY` | `cambiar-por-clave-csrf-de-64-hex` | |
 | `COOKIE_SECURE` | Require HTTPS for cookies | `false` in development ✅ `true` in production | |
 | `TRUST_PROXY` | Trust in reverse proxy headers: `false`, number of hops or list of IP/CIDR | `false` in local; `1` with a proxy | |
 | `ALLOW_PRIVATE_INTEGRATION_TARGETS` | Allow integrations to connect to loopback/private/link-local addresses (S3 local/LocalStack, local SMTP). Keep `false` in production to block SSRF | `false` | |
@@ -208,6 +214,8 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `MFA_PENDING_TTL_MINUTES` | MFA pending configuration validity | `15` | |
 | `MFA_MAX_ATTEMPTS` | Allowed attempts in the MFA challenge | `5` | |
 | `MFA_REQUIRED_FOR_ADMINS` | Forces administrators to configure MFA before using the app | `false` | |
+| `MFA_REQUIRED_FOR_SSO_ADMINS` | Forces SSO-authenticated administrators to also configure local MFA | `false` | |
+| `MFA_RECOVERY_PEPPER` | Pepper (64 hex chars) used to hash MFA recovery codes; mandatory in production | `cambiar-por-pepper-de-64-caracteres` | |
 | `SSO_COOKIE_NAME` | httpOnly OIDC `state` cookie | `env_oidc` | |
 | `SSO_STATE_TTL_MINUTES` | OIDC `state` validity | `10` | |
 | `MASTER_ENCRYPTION_KEY` | Current 64-character hex key for encrypting secrets | Obligatory in `KEY_PROVIDER=local` | ✅ Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
@@ -668,10 +676,27 @@ For LocalStack or other S3 compatible:
 
 ## 🔒 Security in Production
 
+### Required environment variables
+
+The following variables are **mandatory** when `NODE_ENV=production`; the application refuses to start if they are missing or insecure:
+
+| Variable | Requirement |
+|----------|-------------|
+| `NODE_ENV` | Must be `production` |
+| `COOKIE_SECURE` | Must be `true` |
+| `TRUST_PROXY` | Must be set to the real proxy hops or IP/CIDR; never `true` |
+| `CSRF_SECRET` | 64 hexadecimal characters; dedicated key for signing CSRF tokens |
+| `MFA_RECOVERY_PEPPER` | 64 hexadecimal characters; pepper used to hash MFA recovery codes |
+| `MASTER_ENCRYPTION_KEY` | Must not be the example key |
+| `FINGERPRINT_KEY` | Must not be the example key |
+| `SEED_ADMIN_PASSWORD` | Must not be the example password |
+
+### Security checklist
+
 - ✅ Use `NODE_ENV=production`, `COOKIE_SECURE=true` and HTTPS behind a reverse proxy.
-- ✅ Configure `TRUST_PROXY` with the real proxy hops or IP/CIDR; never `true`.
+- ✅ Configure `TRUST_PROXY` with the real proxy hops or IP/CIDR; never `true`. Required in production.
 - ✅ Keep `LOGIN_RATE_LIMIT_MAX` and `LOGIN_MAX_FAILURES` at reasonable values and review `AuthEvent` for failure spikes.
-- ✅ Change `MASTER_ENCRYPTION_KEY`, `MASTER_ENCRYPTION_KEY_ID`, `FINGERPRINT_KEY`, `SEED_ADMIN_PASSWORD` and any integration credentials.
+- ✅ Change `MASTER_ENCRYPTION_KEY`, `MASTER_ENCRYPTION_KEY_ID`, `FINGERPRINT_KEY`, `CSRF_SECRET`, `SEED_ADMIN_PASSWORD` and any integration credentials.
 - ✅ Rotate keys with the keyring and `npm run keys:reencrypt`; review **Administration → Keys**.
 - ✅ Restrict file and database directory permissions:
 
@@ -680,18 +705,33 @@ chmod 700 data
 chmod 600 data/environment.db
 ```
 
-- ✅ Keep backups outside the repository and with restricted permissions.
+- ✅ Keep backups outside the repository and with restricted permissions. Back up the full `data/` directory (including `-wal` and `-shm` files when WAL is active).
 - ✅ Execute `npm run prisma:deploy` before starting a new version.
 - ✅ Run a single instance over the SQLite file; for high availability or multiple replicas it would be necessary to migrate to a client-server engine.
 - ✅ Review S3 bucket permissions and the Shared Drive folder of Google.
 - ✅ Don't deactivate CSRF, Helmet nor rate limiting.
-- ✅ CSRF tokens are signed, linked to the session and never travel in the URL.
+- ✅ CSRF tokens are signed with a dedicated `CSRF_SECRET`, linked to the session and never travel in the URL.
 - ✅ Downloadable backups are encrypted with AES-256-GCM and an independent password.
 - ✅ Activate TOTP MFA on administrator accounts and keep recovery codes outside the server.
 - ✅ Use SSO OIDC with PKCE, `state` linked to the browser and `email_verified`; keep local login as fallback.
 - ✅ Rotate keys with the keyring and `npm run keys:reencrypt`; keep `FINGERPRINT_KEY` stable.
 - ✅ Don't run `npm audit fix --force` automatically in production; review Prisma and dependencies upgrades.
 - ✅ `npm audit --omit=dev` stays at 0 vulnerabilities. The full audit maintains 19 moderate tooling vulnerabilities (`@nestjs/cli`/Jest coverage) that are resolved when migrating to Nest 12.
+
+### Protected environments
+
+Environments can be marked as **protected** (`isProtected = true`). By default, `production` is protected. Editors cannot read or modify variables, versions, imports, bulk operations or change requests in protected environments. Only `ADMIN` users can create, edit or delete environments and manage change requests in protected environments.
+
+### Session management
+
+- Users can view and revoke their active sessions from **Profile → Sessions**.
+- Changing password or user role revokes all other active sessions.
+- Sessions expire after inactivity (`SESSION_TTL_DAYS`).
+- SSO-authenticated administrators can be required to configure local MFA (`MFA_REQUIRED_FOR_SSO_ADMINS`).
+
+### Audit chain integrity
+
+Every audit log record is chained cryptographically (`previousHash`/`chainHash`) to detect tampering. Verify the integrity of the audit chain from **Administration → Audit → Verify chain** or via `GET /admin/audit/verify-chain`.
 
 ## 🔧 Troubleshooting
 
