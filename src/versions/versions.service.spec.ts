@@ -1,67 +1,48 @@
-import { ForbiddenException } from '@nestjs/common';
-import { UserRole } from '../prisma/client';
+import { NotFoundException } from '@nestjs/common';
 import { VersionsService } from './versions.service';
 
-const editor = {
-  id: 'editor-1',
-  email: 'editor@example.com',
-  role: UserRole.EDITOR,
-  isActive: true,
-};
+function createService() {
+  const prisma = {
+    environmentVersion: {
+      findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+  };
+  return { service: new VersionsService(prisma as never, {} as never, {} as never), prisma };
+}
 
-describe('VersionsService production guards', () => {
-  it('blocks an editor from restoring a version in production', async () => {
-    const prisma = {
-      environment: {
-        findFirst: jest.fn().mockResolvedValue({ name: 'production', label: 'Production', isProtected: true }),
-      },
-      $transaction: jest.fn(),
-    };
-    const service = new VersionsService(prisma as never, {} as never, {} as never, {} as never);
+describe('VersionsService', () => {
+  it('returns a version scoped to the project', async () => {
+    const { service, prisma } = createService();
+    prisma.environmentVersion.findFirst.mockResolvedValue({ id: 'version-1', versionNumber: 2, items: [] });
 
-    await expect(service.restore('project-1', 'env-1', 'version-1', editor)).rejects.toBeInstanceOf(
-      ForbiddenException,
+    await expect(service.get('project-1', 'env-1', 'version-1')).resolves.toEqual(
+      expect.objectContaining({ id: 'version-1' }),
     );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.environmentVersion.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'version-1', environmentId: 'env-1', environment: { projectId: 'project-1' } },
+      }),
+    );
   });
 
-  it('submits a restore through the change request workflow and preserves existing keys', async () => {
-    const environment = { name: 'staging', label: 'Staging', isProtected: false };
-    const prisma = {
-      environment: { findFirst: jest.fn().mockResolvedValue(environment) },
-      environmentVersion: {
-        findFirst: jest.fn().mockResolvedValue({
-          id: 'version-1',
-          versionNumber: 3,
-          items: [
-            { key: 'KEEP', encryptedValue: 'cipher-keep' },
-            { key: 'RESTORED', encryptedValue: 'cipher-restored' },
-          ],
-        }),
-      },
-      environmentVariable: {
-        findMany: jest.fn().mockResolvedValue([{ key: 'KEEP' }, { key: 'REMOVED' }]),
-      },
-    };
-    const changeRequests = {
-      submit: jest.fn().mockResolvedValue({ requestId: 'cr-1', status: 'APPLIED', applied: true }),
-    };
-    const service = new VersionsService(prisma as never, {} as never, {} as never, changeRequests as never);
+  it('throws when the version does not exist', async () => {
+    const { service, prisma } = createService();
+    prisma.environmentVersion.findFirst.mockResolvedValue(null);
 
-    const result = await service.restore('project-1', 'env-1', 'version-1', editor);
+    await expect(service.get('project-1', 'env-1', 'missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
 
-    expect(result.applied).toBe(true);
-    expect(changeRequests.submit).toHaveBeenCalledWith(expect.objectContaining({
-      projectId: 'project-1',
-      environmentId: 'env-1',
-      actor: editor,
-      changeType: 'RESTORE',
-      executionPermission: 'WRITE_VARIABLES',
-      items: [
-        { action: 'DELETE', key: 'REMOVED' },
-        { action: 'UPDATE', key: 'KEEP', encryptedValue: 'cipher-keep' },
-        { action: 'UPDATE', key: 'RESTORED', encryptedValue: 'cipher-restored' },
-      ],
-    }));
+  it('lists versions of an environment', async () => {
+    const { service, prisma } = createService();
+
+    await service.list('project-1', 'env-1');
+
+    expect(prisma.environmentVersion.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { environmentId: 'env-1', environment: { projectId: 'project-1' } },
+        orderBy: { versionNumber: 'desc' },
+      }),
+    );
   });
 });

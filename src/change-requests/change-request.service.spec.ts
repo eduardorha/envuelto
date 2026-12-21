@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { ChangeRequestService } from './change-request.service';
 
@@ -38,6 +38,14 @@ function createFixture(options: {
         label: options.productionEnvironment ? 'Production' : 'Develop',
         isProtected: options.productionEnvironment ?? false,
       }),
+      findFirst: jest.fn().mockResolvedValue({
+        name: options.productionEnvironment ? 'production' : 'develop',
+        label: options.productionEnvironment ? 'Production' : 'Develop',
+        isProtected: options.productionEnvironment ?? false,
+      }),
+    },
+    environmentVersion: {
+      findFirst: jest.fn(),
     },
     changeRequest: {
       create: jest.fn(async ({ data }: { data: Record<string, any> }) => ({
@@ -316,6 +324,66 @@ describe('ChangeRequestService', () => {
         where: { id: 'import-1', status: 'PENDING' },
         data: { status: 'EXPIRED' },
       });
+    });
+  });
+
+  describe('restoreFromVersion', () => {
+    it('blocks editors from restoring versions in protected environments', async () => {
+      const fixture = createFixture({ productionEnvironment: true });
+
+      await expect(
+        fixture.service.restoreFromVersion(projectId, environmentId, 'version-1', actor('EDITOR')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(fixture.client.changeRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('submits deletes for missing keys and updates for stored ones', async () => {
+      const fixture = createFixture();
+      fixture.client.environmentVersion.findFirst.mockResolvedValue({
+        id: 'version-1',
+        versionNumber: 3,
+        items: [
+          { key: 'KEEP', encryptedValue: 'cipher-keep' },
+          { key: 'RESTORED', encryptedValue: 'cipher-restored' },
+        ],
+      });
+      fixture.client.environmentVariable.findMany
+        .mockResolvedValueOnce([{ key: 'KEEP' }, { key: 'REMOVED' }])
+        .mockResolvedValueOnce([]);
+
+      const result = await fixture.service.restoreFromVersion(
+        projectId,
+        environmentId,
+        'version-1',
+        actor('ADMIN'),
+      );
+
+      expect(result.applied).toBe(true);
+      expect(fixture.client.changeRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            items: {
+              create: [
+                expect.objectContaining({ action: 'DELETE', key: 'REMOVED' }),
+                expect.objectContaining({ action: 'UPDATE', key: 'KEEP', encryptedValue: 'cipher-keep' }),
+                expect.objectContaining({ action: 'UPDATE', key: 'RESTORED', encryptedValue: 'cipher-restored' }),
+              ],
+            },
+          }),
+        }),
+      );
+      expect(fixture.client.environmentVariable.deleteMany).toHaveBeenCalledWith({
+        where: { environmentId, key: { in: ['REMOVED'] } },
+      });
+    });
+
+    it('rejects when the version does not exist', async () => {
+      const fixture = createFixture();
+      fixture.client.environmentVersion.findFirst.mockResolvedValue(null);
+
+      await expect(
+        fixture.service.restoreFromVersion(projectId, environmentId, 'missing', actor('ADMIN')),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

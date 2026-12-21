@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional, forwardRef } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
   ChangeItemAction,
   ChangeOperationType,
@@ -31,7 +31,6 @@ export class ChangeRequestService {
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     private readonly canonical: CanonicalValuesService,
-    @Inject(forwardRef(() => VersionsService))
     private readonly versions: VersionsService,
     private readonly audit: AuditService,
     private readonly access: ProjectAccessService,
@@ -219,6 +218,64 @@ export class ChangeRequestService {
         metadata: { operationType: request.operationType },
       });
       await this.applyImportHook(transaction, request, ImportStatus.REJECTED);
+    });
+  }
+
+  /**
+   * Restaura una versión del entorno como change request (respeta aprobación,
+   * auditoría y protección de entornos).
+   */
+  async restoreFromVersion(
+    projectId: string,
+    environmentId: string,
+    versionId: string,
+    actor: Express.User,
+  ): Promise<SubmitChangeResult> {
+    const environment = await this.prisma.environment.findFirst({
+      where: { id: environmentId, projectId },
+      select: { name: true, label: true, isProtected: true },
+    });
+    if (!environment) throw new NotFoundException('Environment not found');
+    assertEditorMayAccessEnvironment(
+      actor,
+      environment,
+      'Editors cannot restore versions in production environments',
+    );
+
+    const source = await this.prisma.environmentVersion.findFirst({
+      where: { id: versionId, environmentId, environment: { projectId } },
+      include: { items: true },
+    });
+    if (!source) throw new NotFoundException('Version not found');
+    const current = await this.prisma.environmentVariable.findMany({
+      where: { environmentId },
+      select: { key: true },
+    });
+    const sourceKeys = new Set(source.items.map((item) => item.key));
+    const items: SubmitChangeInput['items'] = [
+      ...current
+        .filter((item) => !sourceKeys.has(item.key))
+        .map((item) => ({ action: ChangeItemAction.DELETE, key: item.key })),
+      ...source.items.map((item) => ({
+        action: ChangeItemAction.UPDATE,
+        key: item.key,
+        encryptedValue: item.encryptedValue,
+      })),
+    ];
+    if (!items.length) {
+      throw new NotFoundException('Version has no changes to restore');
+    }
+
+    return this.submit({
+      projectId,
+      environmentId,
+      actor,
+      operationType: ChangeOperationType.BULK_UPDATE,
+      changeType: ChangeType.RESTORE,
+      executionPermission: ProjectPermissions.WRITE_VARIABLES,
+      items,
+      summary: { versionId, versionNumber: source.versionNumber },
+      comment: `Restored version ${source.versionNumber}`,
     });
   }
 

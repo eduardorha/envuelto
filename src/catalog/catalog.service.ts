@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CatalogRequiredMode, CatalogRuleType, ChangeItemAction, ChangeOperationType, ChangeType, EnvironmentVariableDefinition, Prisma } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
@@ -23,7 +23,6 @@ export class CatalogService {
     private readonly crypto: CryptoService,
     private readonly audit: AuditService,
     private readonly versions: VersionsService,
-    @Inject(forwardRef(() => ChangeRequestService))
     private readonly changeRequests: ChangeRequestService,
   ) {}
 
