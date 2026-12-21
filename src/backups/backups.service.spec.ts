@@ -8,6 +8,7 @@ import type { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { BackupInspector } from './backup-inspector';
 import { BackupsService } from './backups.service';
 import { decryptBackupFile, encryptBackupFile } from './backup-crypto';
 
@@ -24,6 +25,7 @@ describe('BackupsService inspection', () => {
   let sourceClient: PrismaClient;
   let crypto: CryptoService;
   let service: BackupsService;
+  let inspector: BackupInspector;
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'envuelto-backup-test-'));
@@ -39,10 +41,12 @@ describe('BackupsService inspection', () => {
     currentClient = createPrismaClient(`file:${currentPath}`);
     sourceClient = createPrismaClient(`file:${sourcePath}`);
     crypto = new CryptoService({ getOrThrow: () => KEY } as unknown as ConfigService);
+    inspector = new BackupInspector(currentClient as unknown as PrismaService, crypto);
     service = new BackupsService(
       currentClient as unknown as PrismaService,
       crypto,
       { record: async () => undefined } as unknown as AuditService,
+      inspector,
     );
 
     await sourceClient.user.create({
@@ -70,10 +74,10 @@ describe('BackupsService inspection', () => {
 
   async function inspect(path: string, name = 'backup.db', actorEmail = 'admin@example.com') {
     const inspectFile = (
-      service as unknown as {
+      inspector as unknown as {
         inspectFile: (filePath: string, fileName: string, size: number, email?: string) => Promise<unknown>;
       }
-    ).inspectFile.bind(service);
+    ).inspectFile.bind(inspector);
     return inspectFile(path, name, statSync(path).size, actorEmail) as Promise<{
       schemaMatches: boolean;
       keyVerified: boolean;
@@ -103,7 +107,7 @@ describe('BackupsService inspection', () => {
     const encryptedSize = statSync(encryptedPath).size;
 
     const inspectFile = (
-      service as unknown as {
+      inspector as unknown as {
         inspectFile: (
           filePath: string,
           fileName: string,
@@ -119,7 +123,7 @@ describe('BackupsService inspection', () => {
           sizeBytes: number;
         }>;
       }
-    ).inspectFile.bind(service);
+    ).inspectFile.bind(inspector);
     const inspection = await inspectFile(
       decryptedPath,
       'backup.envuelto-backup',
@@ -137,16 +141,19 @@ describe('BackupsService inspection', () => {
   });
 
   it('rejects a backup encrypted with another key', async () => {
+    const otherCrypto = new CryptoService({ getOrThrow: () => OTHER_KEY } as unknown as ConfigService);
+    const otherInspector = new BackupInspector(currentClient as unknown as PrismaService, otherCrypto);
     const otherService = new BackupsService(
       currentClient as unknown as PrismaService,
-      new CryptoService({ getOrThrow: () => OTHER_KEY } as unknown as ConfigService),
+      otherCrypto,
       { record: async () => undefined } as unknown as AuditService,
+      otherInspector,
     );
     const inspectFile = (
-      otherService as unknown as {
+      otherInspector as unknown as {
         inspectFile: (filePath: string, fileName: string, size: number, email?: string) => Promise<{ keyVerified: boolean; errors: string[] }>;
       }
-    ).inspectFile.bind(otherService);
+    ).inspectFile.bind(otherInspector);
     const inspection = await inspectFile(sourcePath, 'backup.db', statSync(sourcePath).size, 'admin@example.com');
     expect(inspection.keyVerified).toBe(false);
     expect(inspection.errors.join(' ')).toContain('MASTER_ENCRYPTION_KEY');
@@ -212,6 +219,7 @@ describe('BackupsService inspection', () => {
         targetClient as unknown as PrismaService,
         crypto,
         { record: async () => undefined } as unknown as AuditService,
+        new BackupInspector(targetClient as unknown as PrismaService, crypto),
       );
       await (
         applyService as unknown as { copyBackupIntoCurrentDatabase: (source: string) => Promise<void> }
