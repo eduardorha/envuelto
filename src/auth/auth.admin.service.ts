@@ -433,6 +433,7 @@ export class AuthAdminService {
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException('Passwords do not match');
     }
+    assertPasswordPolicy(dto.password);
 
     const user = await this.getInvitationByToken(dto.token);
     if (!user) {

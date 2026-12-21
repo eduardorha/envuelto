@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Render,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, Post, Query, Render, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthGuard } from './auth.guards';
 import { SessionService } from './session.service';
@@ -25,33 +14,28 @@ export class AuthSessionsController {
 
   @Get()
   @Render('auth/sessions')
-  async list(@Req() request: Request) {
+  async list(@Req() request: Request, @Query('revoked') revoked?: string) {
     const lang = normalizeLanguage(request.lang);
-    const sessions = await this.sessions.listSessions(request.user!.id);
     return {
       title: this.i18n.translate(lang, 'auth.sessionsTitle'),
       user: request.user,
-      sessions: sessions.map((session) => ({
-        ...session,
-        isCurrent: false, // Se marca en la vista si coincide con request.sessionId
-      })),
+      sessions: await this.sessions.listSessions(request.user!.id),
       currentSessionId: request.sessionId,
+      revoked: revoked === '1',
       lang,
     };
   }
 
+  /**
+   * Revoca todas las sesiones excepto la actual. No toca la cookie de sesión:
+   * la sesión desde la que se ejecuta la acción debe seguir autenticada.
+   */
   @Post('revoke-all')
   async revokeAll(
     @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
     await this.sessions.revokeAllExcept(request.user!.id, request.sessionId!);
-    await response.clearCookie('env_session', {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: false,
-      path: '/',
-    });
     response.redirect('/auth/sessions?revoked=1');
   }
 
