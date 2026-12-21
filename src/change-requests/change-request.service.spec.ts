@@ -1,7 +1,14 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
+import { CanonicalValuesService } from '../catalog/canonical-values.service';
+import { CryptoService } from '../security/crypto.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectAccessService } from '../projects/project-access.service';
+import { VersionsService } from '../versions/versions.service';
 import { ChangeRequestApplyService } from './change-request-apply.service';
 import { ChangeRequestService } from './change-request.service';
+import { EnvironmentPolicyService } from './environment-policy.service';
 
 const projectId = 'project-1';
 const environmentId = 'environment-1';
@@ -97,17 +104,17 @@ function createFixture(options: {
     upsert: jest.fn(),
   };
   const applicator = new ChangeRequestApplyService(
-    crypto as never,
-    canonical as never,
-    versions as never,
-    audit as never,
+    crypto as unknown as CryptoService,
+    canonical as unknown as CanonicalValuesService,
+    versions as unknown as VersionsService,
+    audit as unknown as AuditService,
   );
   const service = new ChangeRequestService(
-    client as never,
-    audit as never,
-    access as never,
-    policy as never,
-    applicator as never,
+    client as unknown as PrismaService,
+    audit as unknown as AuditService,
+    access as unknown as ProjectAccessService,
+    policy as unknown as EnvironmentPolicyService,
+    applicator,
   );
   return { service, client, crypto, canonical, versions, audit, access, policy, applicator };
 }

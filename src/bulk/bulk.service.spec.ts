@@ -1,4 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
+import { CatalogValidationService } from '../catalog/catalog-validation.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import { EnvFileService } from '../env-file/env-file.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectAccessService } from '../projects/project-access.service';
+import { CryptoService } from '../security/crypto.service';
 import { BulkOperationsService } from './bulk.service';
 
 const projectId = 'project-1';
@@ -54,12 +60,12 @@ function createFixture() {
     parse: jest.fn().mockReturnValue({ entries: [{ key: 'DATABASE_URL', value: 'new-value', lineNumber: 1 }], errors: [] }),
   };
   const service = new BulkOperationsService(
-    prisma as never,
-    crypto as never,
-    validation as never,
-    access as never,
-    changeRequests as never,
-    parser as never,
+    prisma as unknown as PrismaService,
+    crypto as unknown as CryptoService,
+    validation as unknown as CatalogValidationService,
+    access as unknown as ProjectAccessService,
+    changeRequests as unknown as ChangeRequestService,
+    parser as unknown as EnvFileService,
   );
   return { service, prisma, crypto, validation, access, changeRequests, parser };
 }
