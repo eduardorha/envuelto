@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AuthAdminController } from './auth.admin.controller';
 import { AuthAdminService } from './auth.admin.service';
+import { AuthInvitationsService } from './auth-invitations.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthEventService } from './auth-event.service';
@@ -20,6 +21,7 @@ import { SsoConfigModule } from '../sso/sso-config.module';
   providers: [
     AuthService,
     AuthAdminService,
+    AuthInvitationsService,
     AuthEventService,
     MfaService,
     MfaEnforcementMiddleware,
@@ -30,7 +32,7 @@ import { SsoConfigModule } from '../sso/sso-config.module';
     EditorGuard,
     RolesGuard,
   ],
-  exports: [AuthService, AuthAdminService, AuthEventService, MfaService, SessionService, AuthGuard, EditorGuard, RolesGuard],
+  exports: [AuthService, AuthAdminService, AuthInvitationsService, AuthEventService, MfaService, SessionService, AuthGuard, EditorGuard, RolesGuard],
 })
 export class AuthModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

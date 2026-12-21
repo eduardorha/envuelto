@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { AuthAdminService } from './auth.admin.service';
+import { AuthInvitationsService } from './auth-invitations.service';
 
 function createService() {
   const prisma = {
@@ -14,12 +15,18 @@ function createService() {
     },
   };
   const i18n = { translate: (_lang: string, key: string) => key };
-  const service = new AuthAdminService(
+  const invitations = new AuthInvitationsService(
     prisma as never,
-    {} as never,
+    { record: jest.fn().mockResolvedValue(undefined) } as never,
     {} as never,
     i18n as never,
     config as never,
+  );
+  const service = new AuthAdminService(
+    prisma as never,
+    {} as never,
+    i18n as never,
+    invitations as never,
   );
   return { service, prisma };
 }
@@ -67,9 +74,8 @@ function createAdminFixture(user: { id: string; role: 'ADMIN' | 'EDITOR'; isActi
   const service = new AuthAdminService(
     prisma as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
-    {} as never,
     i18n as never,
-    config as never,
+    {} as never,
   );
   return { service, prisma };
 }
