@@ -1,11 +1,9 @@
 <form method="post" action="/login">
   <input type="hidden" name="csrfToken" value="{{csrfToken}}">
-  <label>{{t "auth.email"}}
-    <input type="email" name="email" value="{{email}}" required autocomplete="username" placeholder="you@company.com" autofocus>
-  </label>
-  <label>{{t "auth.password"}}
-    <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
-  </label>
-  <button type="submit">{{> icon name="login"}}{{t "auth.loginButton"}}</button>
+  <label for="login-email">{{t "auth.email"}}</label>
+  <input type="email" id="login-email" name="email" value="{{email}}" required autocomplete="username" placeholder="you@company.com" autofocus>
+  <label for="login-password">{{t "auth.password"}}</label>
+  <input type="password" id="login-password" name="password" required autocomplete="current-password" placeholder="••••••••">
+  <button type="submit">{{> icon name="login" class="icon-sm"}}{{t "auth.loginButton"}}</button>
 </form>
 <p class="login-foot">{{t "auth.loginHelp"}}</p>
