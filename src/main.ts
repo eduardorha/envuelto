@@ -1,4 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
+import compression from 'compression';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -20,12 +21,31 @@ function requestLanguage(request: Request): ReturnType<typeof normalizeLanguage>
   return normalizeLanguage(cookies[LANGUAGE_COOKIE_NAME]);
 }
 
+// Intl.DateTimeFormat es costoso de construir; se reutiliza uno por idioma.
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+function dateFormatter(lang: string): Intl.DateTimeFormat {
+  let formatter = dateFormatters.get(lang);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(lang, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    });
+    dateFormatters.set(lang, formatter);
+  }
+  return formatter;
+}
+
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
   const i18n = app.get(I18nService);
 
   app.set('trust proxy', config.getOrThrow<TrustProxySetting>('app.trustProxy'));
+  app.use(compression());
   app.use(requestContextMiddleware);
   app.use(helmet({
     contentSecurityPolicy: {
@@ -151,14 +171,7 @@ async function bootstrap(): Promise<void> {
         const date = new Date(String(value));
         if (Number.isNaN(date.getTime())) return String(value);
         const lang = normalizeLanguage(options?.data?.root?.lang);
-        return new Intl.DateTimeFormat(lang, {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: 'UTC',
-        }).format(date);
+        return dateFormatter(lang).format(date);
       },
       t: function (this: Record<string, unknown>, key: string, options?: { data?: { root?: Record<string, unknown> }; hash?: Record<string, unknown> }) {
         const root = options?.data?.root;

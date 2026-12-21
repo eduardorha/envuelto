@@ -470,6 +470,7 @@ model AuditLog {
   @@index([actorUserId, createdAt])
   @@index([requestId])
   @@index([changeRequestId, createdAt])
+  @@index([createdAt])
 }
 
 /// Eventos de autenticación. Se separan de AuditLog porque un login fallido

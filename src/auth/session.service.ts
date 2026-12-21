@@ -52,10 +52,15 @@ export class SessionService {
       return null;
     }
 
-    await this.prisma.session.update({
-      where: { id: session.id },
-      data: { lastAccessAt: new Date() },
-    });
+    // Evita una escritura por petición (SQLite tiene un solo escritor): basta con
+    // refrescar lastAccessAt una vez por minuto para la expiración por inactividad.
+    const now = Date.now();
+    if (!session.lastAccessAt || now - session.lastAccessAt.getTime() > 60_000) {
+      await this.prisma.session.update({
+        where: { id: session.id },
+        data: { lastAccessAt: new Date(now) },
+      });
+    }
 
     return {
       id: session.id,

@@ -75,12 +75,22 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   /**
    * WAL permite lecturas concurrentes mientras se escribe y busy_timeout evita
-   * errores SQLITE_BUSY en operaciones simultáneas.
+   * errores SQLITE_BUSY en operaciones simultáneas. synchronous=NORMAL es el
+   * ajuste recomendado con WAL (un fsync por checkpoint, no por commit) y la
+   * caché/mmap reducen la I/O de lectura sobre el archivo.
    */
   private async applySqlitePragmas(): Promise<void> {
     if (!(process.env.DATABASE_URL ?? '').startsWith('file:')) return;
 
-    const pragmas = ['PRAGMA journal_mode = WAL', 'PRAGMA busy_timeout = 5000', 'PRAGMA foreign_keys = ON'];
+    const pragmas = [
+      'PRAGMA journal_mode = WAL',
+      'PRAGMA busy_timeout = 5000',
+      'PRAGMA foreign_keys = ON',
+      'PRAGMA synchronous = NORMAL',
+      // Caché de 64 MiB (-64000 = KiB negativos) y mmap de 256 MiB.
+      'PRAGMA cache_size = -64000',
+      'PRAGMA mmap_size = 268435456',
+    ];
     for (const pragma of pragmas) {
       try {
         await this.$queryRawUnsafe(pragma);

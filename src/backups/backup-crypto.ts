@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { chmod, open, rm, stat, writeFile, appendFile } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
@@ -86,7 +86,7 @@ export async function encryptBackupFile(
   const salt = randomBytes(SALT_LENGTH);
   const iv = randomBytes(IV_LENGTH);
   const headerBlock = buildHeader(salt, iv);
-  const key = deriveKey(passphrase, salt, DEFAULT_SCRYPT);
+  const key = await deriveKey(passphrase, salt, DEFAULT_SCRYPT);
 
   await writeFile(targetPath, headerBlock, { mode: 0o600 });
 
@@ -132,7 +132,7 @@ export async function decryptBackupFile(
     await handle.close();
   }
 
-  const key = deriveKey(passphrase, parsed.salt, parsed.header);
+  const key = await deriveKey(passphrase, parsed.salt, parsed.header);
   const decipher = createDecipheriv('aes-256-gcm', key, parsed.iv);
   decipher.setAAD(parsed.headerBlock);
   decipher.setAuthTag(tag);
@@ -275,12 +275,24 @@ function parseHeaderJson(jsonBuffer: Buffer): BackupHeader {
  * otra clave del sistema. La contraseña del respaldo nunca se deriva de la clave
  * maestra de cifrado, por lo que un compromiso de MASTER_ENCRYPTION_KEY no expone
  * los respaldos y viceversa.
+ *
+ * Se usa la variante asíncrona para no bloquear el event loop durante la derivación.
  */
-function deriveKey(passphrase: string, salt: Buffer, params: { n: number; r: number; p: number }): Buffer {
-  return scryptSync(passphrase.normalize('NFKC'), salt, KEY_LENGTH, {
-    N: params.n,
-    r: params.r,
-    p: params.p,
-    maxmem: SCRYPT_MAXMEM,
+function deriveKey(
+  passphrase: string,
+  salt: Buffer,
+  params: { n: number; r: number; p: number },
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(
+      passphrase.normalize('NFKC'),
+      salt,
+      KEY_LENGTH,
+      { N: params.n, r: params.r, p: params.p, maxmem: SCRYPT_MAXMEM },
+      (error, key) => {
+        if (error) reject(error);
+        else resolve(key);
+      },
+    );
   });
 }
