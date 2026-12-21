@@ -13,17 +13,17 @@ Repository: [github.com/eduardorha/envuelto](https://github.com/eduardorha/envue
 ## 🚀 Key Features
 
 - 📁 **Workspaces** that group projects.
-- 📁 **Configurable environments** per project: `develop`, `staging` and `production` by default, plus custom environments like `pre-production`.
+- 📁 **Configurable environments** per project, inherited from workspace templates: `develop`, `staging` and `production` by default, plus custom environments like `pre-production`.
 - 🔒 **Encrypted variables at rest**; values are never displayed in listings.
 - 📋 **Canonical variable catalog**, rules and per-environment values.
 - 📜 **Version history** that can be restored and operation audit trail.
 - 📥 **Import, download and clipboard copy** of `.env` files.
 - 🔄 **Bulk operations** with preview.
 - 📝 **Change requests** with approval flow.
-- 🛰️ **Multi-instance integrations** with S3, Google Drive, SMTP, Webhook, Slack and Microsoft Teams, with project and environment destinations.
-- 🏷️ **Tags** per project, microservices and integrations.
+- 🛰️ **Multi-instance integrations** with S3, Google Drive, SMTP, Webhook, Slack and Microsoft Teams; S3 and Google Drive support project and environment destinations.
+- 🏷️ **Tags** per project and on environment variables.
 - 🏗️ **Project and workspace deletion** with confirmation and cascaded deletion.
-- 👤 **User profile** with password change and session closure.
+- 👤 **User profile** with password change and session management.
 - 💾 **Full downloadable backup** and restoration from the admin interface.
 - 📱 **Responsive interface** with light/dark mode and persistent navigation between environments.
 
@@ -34,6 +34,7 @@ Repository: [github.com/eduardorha/envuelto](https://github.com/eduardorha/envue
 - Prisma 7 + SQLite with `@prisma/adapter-better-sqlite3`
 - TypeScript 6
 - Handlebars (server-side rendering)
+- HTTP compression (`compression`) and security headers with Helmet
 
 > NestJS 12, TypeScript 7 and `express-handlebars@10` are pending due to runtime and tooling requirements: Nest 12 with Jest requires Node 24.9+, TypeScript 7 is not yet compatible with `ts-jest`, and `express-handlebars@10` requires Node 26.14+.
 
@@ -42,7 +43,7 @@ Repository: [github.com/eduardorha/envuelto](https://github.com/eduardorha/envue
 Clone the repository if you haven't already:
 
 ```bash
-git clone git@github.com:eduardorha/envuelto.git
+git clone https://github.com/eduardorha/envuelto.git
 cd envuelto
 ```
 
@@ -58,7 +59,7 @@ In PowerShell:
 Copy-Item .env.example .env
 ```
 
-Generate a new `MASTER_ENCRYPTION_KEY` (64 hexadecimal characters) and change `SEED_ADMIN_PASSWORD`.
+Generate a new `MASTER_ENCRYPTION_KEY` (64 hexadecimal characters), change `SEED_ADMIN_PASSWORD` and, for production, set `CSRF_SECRET` and `MFA_RECOVERY_PEPPER`.
 
 2. Install dependencies and prepare the database:
 
@@ -82,10 +83,7 @@ The application is available at <http://localhost:3020>. The port is controlled 
 
 The seed creates the administrator indicated by `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, the **General** workspace and a demo project `demo-project` with the three default environments.
 
-With `.env.example`:
-
-- User: `admin@example.com`
-- Password: `ChangeMe123!`
+`.env.example` ships with `SEED_ADMIN_EMAIL=admin@example.com` and `SEED_ADMIN_PASSWORD=ChangeMe123!`, but the seed refuses to run while the password is still the example value: set your own before running `db:setup` or `prisma:seed`.
 
 Change these credentials before using the application outside of development.
 
@@ -104,10 +102,10 @@ Workspace (Personal)
 
 - A **workspace** groups projects by context: personal, work, clients, etc.
 - Each **project** belongs to a workspace and can be moved between workspaces from **Configure project**.
-- Each project is born with `develop`, `staging` and `production`. From the project page you can create additional environments with the identifier and label you want (for example `pre-production`).
+- New projects inherit the environment templates of their workspace (`develop`, `staging` and `production` by default). From the project page you can create additional environments with the identifier and label you want (for example `pre-production`). An `ADMIN` can add templates on the workspace page; they are copied to existing projects and inherited by new ones.
 - The environment identifier is used in URLs and catalog rules; the label is only for display. Environments are sorted by their position and quick transfers advance to the next environment.
 - An environment can only be deleted if it has no variables and if the project retains at least one other environment.
-- Each environment has an explicit **protected** flag (`isProtected`), editable only by `ADMIN`. `EDITOR` users cannot read or modify variables, versions, imports, comparisons or bulk operations in protected environments (default: `production`). Production is no longer inferred from the name or label.
+- Each environment has an explicit **protected** flag (`isProtected`), editable only by `ADMIN`. `EDITOR` users cannot read or modify variables, versions, imports, comparisons or bulk operations in protected environments (default: `production`). Access checks use only that flag, never the name or label.
 - Variable comparison uses the first two environments of the project according to their position.
 - **Deleting a project** also deletes its environments, variables, version history, microservices, tags, members, imports and change requests.
 - **Deleting a workspace** deletes in cascade all its projects and associated data.
@@ -155,7 +153,7 @@ The TOTP secret is stored encrypted with `MASTER_ENCRYPTION_KEY`. Recovery codes
 With MFA active:
 
 - Login asks for the code after validating the password. The challenge expires in `MFA_CHALLENGE_TTL_MINUTES` and locks after `MFA_MAX_ATTEMPTS` attempts.
-- MFA failures are tracked per user account (not just per IP); after `MFA_MAX_ATTEMPTS` failures the account is progressively locked.
+- MFA failures are tracked per user account (not just per IP) and feed the same progressive lockout as login failures (thresholds derived from `LOGIN_MAX_FAILURES`).
 - Changing the password requires an MFA code.
 - Downloading or importing backups requires an MFA code in addition to the current password.
 - Regenerating or disabling MFA requires current password and MFA code.
@@ -165,7 +163,7 @@ MFA key rotation also re-encrypts MFA secrets.
 
 With `MFA_REQUIRED_FOR_ADMINS=true`, an administrator without MFA can only access `/profile` to configure it; the rest of routes redirect to the profile. It is recommended to activate it in production.
 
-With `MFA_REQUIRED_FOR_SSO_ADMINS=true`, an administrator who signs in through SSO but has not configured local MFA can only access `/profile` to configure it.
+With `MFA_REQUIRED_FOR_SSO_ADMINS=true`, an administrator who signs in through SSO but has not configured local MFA can only access `/profile` (plus session management, logout, language and health endpoints) until MFA is configured.
 
 ## 🔐 SSO OIDC
 
@@ -179,7 +177,7 @@ An `ADMIN` can configure an OpenID Connect provider in **Administration → SSO*
 - **Auto-provisioning:** creates the user if the email is verified and doesn't exist locally.
 - **Admin group claim and value:** promotes to `ADMIN` when the claim contains the configured value.
 
-The flow uses Authorization Code + PKCE (S256), `state` and `state`. The `state` is linked to an httpOnly cookie, saved as hash and is single-use. Only accounts are linked or users are created if the IdP returns `email_verified=true`.
+The flow uses Authorization Code + PKCE (S256), `state` and `nonce`. The `state` is linked to an httpOnly cookie, saved as hash and is single-use. Only accounts are linked or users are created if the IdP returns `email_verified=true`.
 
 Sessions started by SSO are marked as `authMethod=sso` and are not affected by `MFA_REQUIRED_FOR_ADMINS`; it is assumed that the provider applies its own authentication policy. Local MFA still applies to password login.
 
@@ -207,6 +205,8 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `CSRF_SECRET` | Dedicated 64-char hex key for signing CSRF tokens; separate from `MASTER_ENCRYPTION_KEY` | `cambiar-por-clave-csrf-de-64-hex` | |
 | `COOKIE_SECURE` | Require HTTPS for cookies | `false` in development ✅ `true` in production | |
 | `TRUST_PROXY` | Trust in reverse proxy headers: `false`, number of hops or list of IP/CIDR | `false` in local; `1` with a proxy | |
+| `RATE_LIMIT_MAX` | Requests per IP allowed by the global rate limit (all routes) | `200` | |
+| `RATE_LIMIT_WINDOW_MINUTES` | Global rate limit window, in minutes | `15` | |
 | `ALLOW_PRIVATE_INTEGRATION_TARGETS` | Allow integrations to connect to loopback/private/link-local addresses (S3 local/LocalStack, local SMTP). Keep `false` in production to block SSRF | `false` | |
 | `LOGIN_RATE_LIMIT_MAX` | `POST /login` and `POST /login/mfa` attempts allowed per IP and window | `10` | |
 | `LOGIN_RATE_LIMIT_WINDOW_MINUTES` | Login rate limit window, in minutes | `15` | |
@@ -230,10 +230,10 @@ Redirect URI: https://envuelto.example.com/auth/oidc/callback
 | `KEY_PROVIDER` | Key provider: `local`, `vault` or `aws-kms` | `local` | |
 | `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_TRANSIT_KEY`, `VAULT_WRAPPED_DEK` | Vault Transit configuration | Only with `KEY_PROVIDER=vault` | |
 | `AWS_KMS_KEY_ID`, `AWS_KMS_WRAPPED_DEK`, `AWS_REGION` | AWS KMS configuration | Only with `KEY_PROVIDER=aws-kms` | |
-| `BACKUP_MAX_SIZE_MB` | Maximum size of `.db` backup that can be imported (max. 2048) | `512` | |
+| `BACKUP_MAX_SIZE_MB` | Maximum size of a backup file that can be imported (max. 2048) | `512` | |
 | `BACKUP_PASSPHRASE` | Password of the CLI backup/restore scripts (min. 12) | Only CLI, not used by the web | |
 | `SEED_ADMIN_EMAIL` | Administrator seed email | `admin@example.com` | |
-| `SEED_ADMIN_PASSWORD` | Administrator seed password | Change | ✅ Remove in production |
+| `SEED_ADMIN_PASSWORD` | Administrator seed password | Must not be `ChangeMe123!` | ✅ Remove in production |
 
 ### Key Rotation (keyring)
 
@@ -263,7 +263,7 @@ FINGERPRINT_KEY=<stable-64-hex-key>
 npm run keys:reencrypt -- --dry-run
 ```
 
-5. Execute the real re-encryption. Create a backup in `backups/` and verify everything:
+5. Execute the real re-encryption. The script asks for confirmation (type `REENCIFRAR`), creates a backup in `backups/`, re-encrypts and verifies everything:
 
 ```bash
 npm run keys:reencrypt
@@ -336,6 +336,8 @@ The application creates the directory if it doesn't exist and applies these PRAG
 - `journal_mode = WAL` to allow concurrent reads during writes.
 - `busy_timeout = 5000` to tolerate brief locks.
 - `foreign_keys = ON` to maintain referential integrity.
+- `synchronous = NORMAL`, the recommended setting with WAL (one fsync per checkpoint, not per commit).
+- `cache_size = -64000` (64 MiB) and `mmap_size = 268435456` (256 MiB) to reduce read I/O.
 
 With WAL, auxiliary files `environment.db-wal` and `environment.db-shm` may appear. They are part of the database while the application is running.
 
@@ -371,13 +373,15 @@ npm run db:setup
 | Command | Description |
 | --- | --- |
 | `npm run start:dev` | Development server with reload |
+| `npm run start:debug` | Development server with debugger and reload |
 | `npm run build` | Compiles the application |
-| `npm run start` | Runs the compilation |
+| `npm run start` | Runs the compiled application |
 | `npm run typecheck` | Checks types with TypeScript |
 | `npm test` | Runs tests |
+| `npm run test:watch` | Runs tests in watch mode |
 | `npm run bench:load` | Runs the load benchmark against a running server and checks latency budgets |
 | `npm run prisma:generate` | Generates Prisma Client in `src/generated/prisma` |
-| `npm run prisma:migrate -- --name nombre` | Creates and applies a migration and regenerates the client |
+| `npm run prisma:migrate` | Creates and applies a migration (prompts for a name) and regenerates the client |
 | `npm run prisma:deploy` | Applies pending migrations |
 | `npm run db:setup` | Generates client + migrations + backfills + seed |
 | `npm run db:backup` | Creates an encrypted SQLite backup |
@@ -411,8 +415,8 @@ The import validates the header, integrity, foreign key references, migrations, 
 When confirming the import:
 
 - All current data is replaced, including users, hashed passwords, encrypted variables and integrations.
-- `REEMPLAZAR` must be written, the current administrator password, and if the backup is encrypted, the backup password.
-- A local copy of the previous base is automatically saved as `data/environment.db.before-import-<date>.envuelto-backup`, encrypted with the same backup password. In old imports without password, the copy remains unencrypted with `600` permissions.
+- `REEMPLAZAR` must be written, the current administrator password (or an MFA code for SSO accounts), and if the backup is encrypted, the backup password.
+- A local copy of the previous database is automatically saved as `data/environment.db.before-import-<date>` (with the `.envuelto-backup` extension when it is encrypted with the same backup password). In imports without a password, the copy remains unencrypted with `600` permissions.
 - The operation is saved in `data/restore.log` and, if the user exists in the backup, in the audit.
 - All sessions are closed and the user is redirected to login.
 
@@ -459,11 +463,11 @@ Backups contain encrypted secrets and personal data. Store them with restricted 
 
 ## 🐳 Docker Compose
 
-The `docker-compose.yml` defines the `environment-manager` service, publishes the application at <http://localhost:3020> and shares the SQLite database via the bind mount `./data:/app/data`.
+The `docker-compose.yml` defines the `environment-manager` service, publishes the application at <http://localhost:3020> (bound to `127.0.0.1`, so use a reverse proxy with TLS for external access) and shares the SQLite database via the bind mount `./data:/app/data`.
 
 ### Prepare and start
 
-1. Create the `.env` and configure `PORT=3020`, `MASTER_ENCRYPTION_KEY` and the seed credentials.
+1. Create the `.env` and configure `PORT=3020`, `MASTER_ENCRYPTION_KEY` and the seed credentials. For a production deployment also set `NODE_ENV=production`, `COOKIE_SECURE=true`, `TRUST_PROXY`, `CSRF_SECRET` and `MFA_RECOVERY_PEPPER` (see Security in Production).
 2. Prepare the database from the host (migrations don't run during build):
 
 ```bash
@@ -534,14 +538,21 @@ Stop only the previous instance of ENVuelto and run again `docker compose up --b
 - Run **one single instance** of the application over the SQLite file. Do not scale replicas sharing the same base.
 - The healthcheck of the compose assumes `PORT=3020`. If you change the port in `.env`, also update `ports` and the healthcheck in `docker-compose.yml`.
 
-## 📦 Migraciones
+## 📦 Migrations
 
-Migrations are in `prisma/migrations`. The initial one is `20261021141324_init` and the most recent incorporates configurable workspaces and environments. Old PostgreSQL migrations were kept in `prisma/legacy-postgresql/migrations` only as historical reference; **they are not applied** with Prisma.
+Migrations are in `prisma/migrations`. The initial one is `20261021141324_init`; the most recent ones add protected environments (`20261218170000_environment_is_protected`), the MFA recovery-code salt, the audit-log hash chain and its `createdAt` index. Old PostgreSQL migrations were kept in `prisma/legacy-postgresql/migrations` only as historical reference; **they are not applied** with Prisma.
 
-To create a new migration in development:
+To create a new migration in development (Prisma prompts for a name and the client is regenerated):
 
 ```bash
-npm run prisma:migrate -- --name description_of_the_change
+npm run prisma:migrate
+```
+
+To pass the name non-interactively, call Prisma directly and regenerate afterwards:
+
+```bash
+npx prisma migrate dev --name description_of_the_change
+npm run prisma:generate
 ```
 
 To apply migrations in a deployed environment:
@@ -677,8 +688,10 @@ For LocalStack or other S3 compatible:
 {"webhookUrl":"https://outlook.office.com/webhook/...","events":["change_request.created","change_request.applied"]}
 ```
 
-> Types SFTP, WebDAV, Vault, AWS, GitHub Actions, GitLab and OIDC/SSO/MFA are
-> planned in `docs/integrations-multi-provider-plan.md`, but still not implemented in the interface.
+> Additional integration types (SFTP, WebDAV, Vault, AWS Secrets Manager/SSM, GitHub Actions, GitLab CI)
+> are planned in `docs/integrations-multi-provider-plan.md` but not implemented in the interface.
+> OIDC/SSO and MFA, also mentioned in that plan, are already available from **Administration → SSO**
+> and **My profile**.
 
 ## 🔒 Security in Production
 
@@ -701,9 +714,9 @@ The following variables are **mandatory** when `NODE_ENV=production`; the applic
 
 - ✅ Use `NODE_ENV=production`, `COOKIE_SECURE=true` and HTTPS behind a reverse proxy.
 - ✅ Configure `TRUST_PROXY` with the real proxy hops or IP/CIDR; never `true`. Required in production.
-- ✅ Keep `LOGIN_RATE_LIMIT_MAX` and `LOGIN_MAX_FAILURES` at reasonable values and review `AuthEvent` for failure spikes.
-- ✅ Change `MASTER_ENCRYPTION_KEY`, `MASTER_ENCRYPTION_KEY_ID`, `FINGERPRINT_KEY`, `CSRF_SECRET`, `SEED_ADMIN_PASSWORD` and any integration credentials.
-- ✅ Rotate keys with the keyring and `npm run keys:reencrypt`; review **Administration → Keys**.
+- ✅ Keep `RATE_LIMIT_MAX`, `LOGIN_RATE_LIMIT_MAX` and `LOGIN_MAX_FAILURES` at reasonable values and review `AuthEvent` for failure spikes.
+- ✅ Change `MASTER_ENCRYPTION_KEY`, `MASTER_ENCRYPTION_KEY_ID`, `FINGERPRINT_KEY`, `CSRF_SECRET`, `MFA_RECOVERY_PEPPER`, `SEED_ADMIN_PASSWORD` and any integration credentials.
+- ✅ Rotate keys with the keyring and `npm run keys:reencrypt`; keep `FINGERPRINT_KEY` stable and review **Administration → Keys**.
 - ✅ Restrict file and database directory permissions:
 
 ```bash
@@ -720,7 +733,6 @@ chmod 600 data/environment.db
 - ✅ Downloadable backups are encrypted with AES-256-GCM and an independent password.
 - ✅ Activate TOTP MFA on administrator accounts and keep recovery codes outside the server.
 - ✅ Use SSO OIDC with PKCE, `state` linked to the browser and `email_verified`; keep local login as fallback.
-- ✅ Rotate keys with the keyring and `npm run keys:reencrypt`; keep `FINGERPRINT_KEY` stable.
 - ✅ Don't run `npm audit fix --force` automatically in production; review Prisma and dependencies upgrades.
 - ✅ `npm audit --omit=dev` stays at 0 vulnerabilities. The full audit maintains 19 moderate tooling vulnerabilities (`@nestjs/cli`/Jest coverage) that are resolved when migrating to Nest 12.
 
@@ -730,14 +742,14 @@ Environments can be marked as **protected** (`isProtected = true`). By default, 
 
 ### Session management
 
-- Users can view and revoke their active sessions from **Profile → Sessions**.
-- Changing password or user role revokes all other active sessions.
+- Users can view and revoke their active sessions at `/auth/sessions`.
+- Changing your password revokes your other sessions; changing a user's role or deactivating the account revokes all of that user's sessions.
 - Sessions expire after inactivity (`SESSION_TTL_DAYS`).
 - SSO-authenticated administrators can be required to configure local MFA (`MFA_REQUIRED_FOR_SSO_ADMINS`).
 
 ### Audit chain integrity
 
-Every audit log record is chained cryptographically (`previousHash`/`chainHash`) to detect tampering. Verify the integrity of the audit chain from **Administration → Audit → Verify chain** or via `GET /admin/audit/verify-chain`.
+Every audit log record is chained cryptographically (`previousHash`/`chainHash`) to detect tampering. Verify the integrity of the audit chain with `GET /admin/audit/verify-chain` (JSON response). Audit records older than `AUDIT_LOG_RETENTION_DAYS` are pruned, and chain verification tolerates the pruned prefix.
 
 ## 🔧 Troubleshooting
 
@@ -798,7 +810,9 @@ prisma/
 src/                          NestJS modules
 views/                        Handlebars templates
 public/                       CSS, JavaScript and icons
-scripts/                      SQLite backup and restoration
+scripts/                      SQLite backup/restoration and key rotation
+bench/                        Load benchmark (autocannon)
+docs/locale/                  i18n dictionaries loaded at runtime
 data/                         SQLite database (ignored by Git)
 backups/                      Backups (ignored by Git)
 LICENSE                       MIT License
