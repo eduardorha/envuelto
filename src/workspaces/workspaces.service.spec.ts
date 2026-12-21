@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import { WorkspacesService } from './workspaces.service';
 
@@ -88,5 +88,109 @@ describe('WorkspacesService workspace environments', () => {
     await expect(
       fixture.service.createEnvironment('workspace-1', { name: 'qa' }, admin),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+function createWorkspaceFixture() {
+  const prisma: Record<string, any> = {
+    workspace: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'workspace-1',
+          name: 'General',
+          projects: [
+            { id: 'p1', environments: [{ _count: { variables: 2 } }] },
+            { id: 'p2', environments: [{ _count: { variables: 3 } }, { _count: { variables: 1 } }] },
+          ],
+        },
+      ]),
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'workspace-1',
+        name: 'General',
+        environmentTemplates: [
+          { name: 'develop', label: 'Develop', position: 0 },
+          { name: 'qa', label: 'QA', position: 3 },
+        ],
+        projects: [],
+      }),
+      findUnique: jest.fn().mockResolvedValue({ id: 'workspace-1', name: 'General', slug: 'general' }),
+      create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: 'workspace-new', ...data })),
+      update: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: 'workspace-1', ...data })),
+      delete: jest.fn().mockResolvedValue(undefined),
+    },
+    project: {
+      findMany: jest.fn().mockResolvedValue([{ id: 'p1', name: 'BFF', slug: 'bff', environments: [] }]),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+  };
+  prisma.$transaction = jest.fn(async (callback: (client: typeof prisma) => Promise<unknown>) =>
+    callback(prisma),
+  );
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  return { service: new WorkspacesService(prisma as never, audit as never), prisma, audit };
+}
+
+describe('WorkspacesService core operations', () => {
+  it('aggregates project, environment and variable counts in the listing', async () => {
+    const { service } = createWorkspaceFixture();
+
+    const [workspace] = await service.listForUser(admin);
+
+    expect(workspace.projectCount).toBe(2);
+    expect(workspace.environmentCount).toBe(3);
+    expect(workspace.variableCount).toBe(6);
+  });
+
+  it('marks the default environment templates and throws for a missing workspace', async () => {
+    const { service, prisma } = createWorkspaceFixture();
+
+    const workspace = await service.getForUser(admin, 'workspace-1');
+    expect(workspace.environmentTemplates).toEqual([
+      expect.objectContaining({ name: 'develop', isDefault: true }),
+      expect.objectContaining({ name: 'qa', isDefault: false }),
+    ]);
+
+    prisma.workspace.findFirst.mockResolvedValue(null);
+    await expect(service.getForUser(admin, 'missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('creates a workspace with the default environment templates', async () => {
+    const { service, prisma } = createWorkspaceFixture();
+
+    await service.create({ name: ' Nuevo ', slug: 'Nuevo-Espacio' } as never, admin);
+
+    expect(prisma.workspace.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        name: 'Nuevo',
+        slug: 'nuevo-espacio',
+        environmentTemplates: {
+          create: expect.arrayContaining([
+            expect.objectContaining({ name: 'production', isProtected: true }),
+          ]),
+        },
+      }),
+    });
+  });
+
+  it('maps slug conflicts on create and update', async () => {
+    const { service, prisma } = createWorkspaceFixture();
+    prisma.workspace.create.mockRejectedValue({ code: 'P2002' });
+    await expect(service.create({ name: 'X', slug: 'x' } as never, admin)).rejects.toBeInstanceOf(ConflictException);
+
+    prisma.workspace.update.mockRejectedValue({ code: 'P2002' });
+    await expect(service.update('workspace-1', { name: 'X', slug: 'x' } as never, admin)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('deletes a workspace and its projects with an audit trail', async () => {
+    const { service, prisma, audit } = createWorkspaceFixture();
+
+    await service.remove('workspace-1', admin);
+
+    expect(prisma.project.deleteMany).toHaveBeenCalledWith({ where: { workspaceId: 'workspace-1' } });
+    expect(prisma.workspace.delete).toHaveBeenCalledWith({ where: { id: 'workspace-1' } });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ action: 'WORKSPACE_DELETED' }),
+    );
   });
 });
