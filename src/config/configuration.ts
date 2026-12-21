@@ -126,6 +126,8 @@ export default registerAs('app', () => ({
   ),
   mfaMaxAttempts: Number(process.env.MFA_MAX_ATTEMPTS ?? DEFAULT_MFA_MAX_ATTEMPTS),
   mfaRequiredForAdmins: process.env.MFA_REQUIRED_FOR_ADMINS === 'true',
+  mfaRequiredForSsoAdmins: process.env.MFA_REQUIRED_FOR_SSO_ADMINS === 'true',
+  mfaRecoveryPepper: process.env.MFA_RECOVERY_PEPPER ?? '',
   publicBaseUrl: (process.env.APP_BASE_URL ?? '').replace(/\/+$/, ''),
   ssoCookieName: process.env.SSO_COOKIE_NAME ?? 'env_oidc',
   ssoStateTtlMinutes: Number(
@@ -137,6 +139,7 @@ export default registerAs('app', () => ({
   masterEncryptionKeys: parseEncryptionKeys(process.env.MASTER_ENCRYPTION_KEYS),
   keyProvider: parseKeyProvider(process.env.KEY_PROVIDER),
   fingerprintKey: process.env.FINGERPRINT_KEY ?? '',
+  csrfSecret: process.env.CSRF_SECRET ?? '',
   vaultAddr: process.env.VAULT_ADDR ?? '',
   vaultToken: process.env.VAULT_TOKEN ?? '',
   vaultTransitKey: process.env.VAULT_TRANSIT_KEY ?? '',
@@ -177,6 +180,8 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
   const keyProvider = parseKeyProvider(config.KEY_PROVIDER);
   const fingerprintKey = String(config.FINGERPRINT_KEY ?? '');
   const seedPassword = String(config.SEED_ADMIN_PASSWORD ?? '');
+  const csrfSecret = String(config.CSRF_SECRET ?? '');
+  const mfaRecoveryPepper = String(config.MFA_RECOVERY_PEPPER ?? '');
   const backupMaxSizeMb = Number(config.BACKUP_MAX_SIZE_MB ?? DEFAULT_BACKUP_MAX_SIZE_MB);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -240,8 +245,6 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
   if (!config.DATABASE_URL) {
     throw new Error('DATABASE_URL is required');
   }
-
-  parseTrustProxy(config.TRUST_PROXY);
 
   requireInteger(
     'LOGIN_RATE_LIMIT_MAX',
@@ -313,6 +316,11 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
     throw new Error('COOKIE_SECURE=true is required when NODE_ENV=production');
   }
 
+  const trustProxy = parseTrustProxy(config.TRUST_PROXY);
+  if (nodeEnv === 'production' && !trustProxy) {
+    throw new Error('TRUST_PROXY must be configured when NODE_ENV=production');
+  }
+
   if (nodeEnv === 'production' && masterKey.toLowerCase() === EXAMPLE_MASTER_ENCRYPTION_KEY) {
     throw new Error('MASTER_ENCRYPTION_KEY cannot use the example key in production');
   }
@@ -326,6 +334,14 @@ export function validateConfiguration(config: Record<string, unknown>): Record<s
 
   if (nodeEnv === 'production' && seedPassword === EXAMPLE_SEED_ADMIN_PASSWORD) {
     throw new Error('SEED_ADMIN_PASSWORD cannot use the example password in production');
+  }
+
+  if (nodeEnv === 'production' && !csrfSecret) {
+    throw new Error('CSRF_SECRET must be set when NODE_ENV=production');
+  }
+
+  if (nodeEnv === 'production' && !mfaRecoveryPepper) {
+    throw new Error('MFA_RECOVERY_PEPPER must be set when NODE_ENV=production');
   }
 
   return config;

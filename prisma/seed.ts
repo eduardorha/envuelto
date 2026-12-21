@@ -7,11 +7,17 @@ import { createPrismaClient } from '../src/prisma/create-client';
 const prisma = createPrismaClient();
 
 async function main(): Promise<void> {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'prisma:seed no debe ejecutarse en producción. Crea el administrador a través de la interfaz de administración o de un script dedicado.',
+    );
+  }
+
   const email = (process.env.SEED_ADMIN_EMAIL ?? 'admin@example.com').trim().toLowerCase();
   const password = (process.env.SEED_ADMIN_PASSWORD ?? EXAMPLE_SEED_ADMIN_PASSWORD).trim();
 
-  if (process.env.NODE_ENV === 'production' && password === EXAMPLE_SEED_ADMIN_PASSWORD) {
-    throw new Error('SEED_ADMIN_PASSWORD must be changed before running the seed in production');
+  if (password === EXAMPLE_SEED_ADMIN_PASSWORD) {
+    throw new Error('SEED_ADMIN_PASSWORD must be changed before running the seed');
   }
 
   const passwordHash = await argon2.hash(password, { type: argon2.argon2id });

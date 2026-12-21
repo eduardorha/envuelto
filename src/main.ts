@@ -27,7 +27,28 @@ async function bootstrap(): Promise<void> {
 
   app.set('trust proxy', config.getOrThrow<TrustProxySetting>('app.trustProxy'));
   app.use(requestContextMiddleware);
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        fontSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        upgradeInsecureRequests: [],
+      },
+    },
+    crossOriginEmbedderPolicy: true,
+    crossOriginOpenerPolicy: true,
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    originAgentCluster: true,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  }));
   app.use(rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 200,
@@ -61,6 +82,35 @@ async function bootstrap(): Promise<void> {
       return;
     }
     loginRateLimiter(request, response, next);
+  });
+
+  const sensitiveRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (request: Request, response: Response, _next: NextFunction, options: { windowMs: number }) => {
+      const retryAfter = Math.max(1, Math.ceil(options.windowMs / 1000));
+      response.setHeader('Retry-After', String(retryAfter));
+      const lang = requestLanguage(request);
+      response.status(429).render('error', {
+        status: 429,
+        message: i18n.translate(lang, 'common.rateLimitExceeded'),
+      });
+    },
+  });
+
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const path = request.path;
+    if (
+      path.startsWith('/admin/backups') ||
+      path.startsWith('/projects/') && path.includes('/environments/') && path.includes('/import') ||
+      path.startsWith('/projects/') && path.includes('/change-requests')
+    ) {
+      sensitiveRateLimiter(request, response, next);
+    } else {
+      next();
+    }
   });
 
   app.use((request: Request, response: Response, next: NextFunction) => {

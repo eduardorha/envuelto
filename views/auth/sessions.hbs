@@ -1,0 +1,88 @@
+<div class="page-header">
+  <div>
+    <h1>{{t "auth.sessionsTitle"}}</h1>
+    <p class="subtitle">{{t "auth.sessionsSubtitle"}}</p>
+  </div>
+  <div class="page-actions">
+    <a class="button secondary" href="/profile">{{> icon name="arrow-left"}}{{t "profile.backToProfile"}}</a>
+  </div>
+</div>
+
+{{#if flash}}
+  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
+{{/if}}
+
+{{#if revoked}}
+  <div class="success" role="status">{{> icon name="check-circle"}}<span>{{t "auth.sessionsRevoked"}}</span></div>
+{{/if}}
+
+<div class="sessions-grid">
+  <section class="panel" aria-labelledby="sessions-title">
+    <div class="panel-header">
+      <div>
+        <h2 id="sessions-title">{{t "auth.activeSessions"}}</h2>
+        <p>{{t "auth.activeSessionsSubtitle"}}</p>
+      </div>
+    </div>
+
+    {{#if sessions.length}}
+      <table class="sessions-table">
+        <thead>
+          <tr>
+            <th>{{t "auth.sessionDevice"}}</th>
+            <th>{{t "auth.sessionAuthMethod"}}</th>
+            <th>{{t "auth.sessionCreated"}}</th>
+            <th>{{t "auth.sessionLastAccess"}}</th>
+            <th>{{t "auth.sessionExpires"}}</th>
+            <th>{{t "auth.sessionActions"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each sessions}}
+            <tr>
+              <td>
+                {{#if (eq ../currentSessionId id)}}
+                  <strong>{{t "auth.sessionCurrent"}} {{> icon name="check" class="icon-sm"}}</strong>
+                {{else}}
+                  {{#if (eq authMethod "sso")}}SSO{{else}}Local{{/if}}
+                {{/if}}
+              </td>
+              <td>{{#if (eq authMethod "sso")}}{{t "auth.sso"}}{{else}}{{t "auth.local"}}{{/if}}</td>
+              <td>{{datetime createdAt}}</td>
+              <td>{{datetime lastAccessAt}}</td>
+              <td>{{datetime expiresAt}}</td>
+              <td class="cell-actions">
+                {{#if (eq ../currentSessionId id)}}
+                  <span class="muted">{{t "auth.sessionCurrentBadge"}}</span>
+                {{else}}
+                  <form class="inline-form" method="post" action="/auth/sessions/revoke/{{id}}" data-confirm="{{t "auth.sessionRevokeConfirm" }}">
+                    <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+                    <button class="danger-soft btn-sm" type="submit">{{> icon name="trash" class="icon-sm"}}{{t "common.revoke"}}</button>
+                  </form>
+                {{/if}}
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    {{else}}
+      <div class="empty-state">
+        <span class="empty-icon">{{> icon name="logout"}}</span>
+        <p>{{t "auth.noActiveSessions"}}</p>
+      </div>
+    {{/if}}
+  </section>
+
+  <section class="panel mt-1">
+    <div class="panel-header">
+      <div>
+        <h2>{{t "auth.revokeAllTitle"}}</h2>
+        <p>{{t "auth.revokeAllSubtitle"}}</p>
+      </div>
+    </div>
+    <form class="inline-form" method="post" action="/auth/sessions/revoke-all" data-confirm="{{t "auth.revokeAllConfirm" }}">
+      <input type="hidden" name="csrfToken" value="{{csrfToken}}">
+      <button class="danger" type="submit">{{> icon name="logout-all"}}{{t "auth.revokeAllButton"}}</button>
+    </form>
+  </section>
+</div>

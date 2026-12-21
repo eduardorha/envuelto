@@ -78,6 +78,11 @@ export class AuditController {
     };
   }
 
+  @Get('verify-chain')
+  async verifyChain(@Query('projectId') projectId?: string) {
+    return this.audit.verifyAuditChain(projectId ?? undefined);
+  }
+
   @Get('export.csv')
   async export(
     @Req() request: Request,

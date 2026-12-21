@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 import { AuditService } from '../audit/audit.service';
 import { MfaService } from '../auth/mfa.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertPasswordPolicy } from '../auth/password-policy';
 
 export interface Profile {
   id: string;
@@ -99,12 +100,7 @@ export class ProfileService {
     if (newPassword !== confirmPassword) {
       throw new BadRequestException('La nueva contraseña y su confirmación no coinciden');
     }
-    if (newPassword.length < 8) {
-      throw new BadRequestException('La nueva contraseña debe tener al menos 8 caracteres');
-    }
-    if (newPassword.length > 128) {
-      throw new BadRequestException('La nueva contraseña no puede superar los 128 caracteres');
-    }
+    assertPasswordPolicy(newPassword);
     if (newPassword === currentPassword) {
       throw new BadRequestException('La nueva contraseña debe ser diferente de la actual');
     }

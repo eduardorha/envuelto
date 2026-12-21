@@ -42,6 +42,7 @@ describe('validateConfiguration', () => {
         baseConfig({
           NODE_ENV: 'production',
           COOKIE_SECURE: 'true',
+          TRUST_PROXY: '1',
           MASTER_ENCRYPTION_KEY: EXAMPLE_MASTER_ENCRYPTION_KEY,
         }),
       ),
@@ -54,6 +55,7 @@ describe('validateConfiguration', () => {
         baseConfig({
           NODE_ENV: 'production',
           COOKIE_SECURE: 'true',
+          TRUST_PROXY: '1',
           SEED_ADMIN_PASSWORD: EXAMPLE_SEED_ADMIN_PASSWORD,
         }),
       ),

@@ -16,6 +16,12 @@ export interface LoginLockState {
   failures: number;
 }
 
+export interface MfaLockState {
+  locked: boolean;
+  retryAfterSeconds: number;
+  failures: number;
+}
+
 /**
  * Registra eventos de autenticación y calcula el bloqueo progresivo.
  *
@@ -112,6 +118,97 @@ export class AuthEventService {
       ipAddress: target.ipAddress,
       userAgent: target.userAgent,
     });
+  }
+
+  async mfaLockState(userId: string): Promise<MfaLockState> {
+    const since = new Date(Date.now() - this.windowMs);
+    const where = this.mfaFailureFilter(userId, since);
+
+    const [failures, lastFailure] = await Promise.all([
+      this.prisma.authEvent.count({ where }),
+      this.prisma.authEvent.findFirst({
+        where,
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+    ]);
+
+    if (!failures || !lastFailure) {
+      return { locked: false, retryAfterSeconds: 0, failures: 0 };
+    }
+
+    const backoffSeconds = this.backoffSeconds(failures);
+    if (!backoffSeconds) {
+      return { locked: false, retryAfterSeconds: 0, failures };
+    }
+
+    const unlockAt = lastFailure.createdAt.getTime() + backoffSeconds * 1000;
+    const retryAfterSeconds = Math.max(0, Math.ceil((unlockAt - Date.now()) / 1000));
+
+    return {
+      locked: retryAfterSeconds > 0,
+      retryAfterSeconds,
+      failures,
+    };
+  }
+
+  async authFailureSpike(
+    options: { windowMinutes?: number; threshold?: number } = {},
+  ) {
+    const windowMinutes = options.windowMinutes ?? 15;
+    const threshold = options.threshold ?? this.maxFailures * 3;
+    const since = new Date(Date.now() - windowMinutes * 60 * 1000);
+
+    const [loginFailures, mfaFailures] = await Promise.all([
+      this.prisma.authEvent.count({
+        where: {
+          type: AuthEventType.LOGIN_FAILED,
+          createdAt: { gte: since },
+        },
+      }),
+      this.prisma.authEvent.count({
+        where: {
+          type: AuthEventType.MFA_FAILED,
+          createdAt: { gte: since },
+        },
+      }),
+    ]);
+
+    return {
+      windowMinutes,
+      threshold,
+      loginFailures,
+      mfaFailures,
+      totalFailures: loginFailures + mfaFailures,
+      spikeDetected: loginFailures + mfaFailures >= threshold,
+    };
+  }
+
+  async registerMfaFailure(
+    userId: string,
+    email: string,
+    ipAddress?: string,
+    reason = 'invalid_mfa_code',
+  ): Promise<MfaLockState> {
+    await this.audit.recordAuthEvent(this.prisma, {
+      type: AuthEventType.MFA_FAILED,
+      result: AuthEventResult.FAILURE,
+      email: this.normalizeEmail(email),
+      userId,
+      ipAddress,
+      userAgent: undefined,
+      reason,
+    });
+
+    return this.mfaLockState(userId);
+  }
+
+  private mfaFailureFilter(userId: string, since: Date): Prisma.AuthEventWhereInput {
+    return {
+      type: AuthEventType.MFA_FAILED,
+      userId,
+      createdAt: { gte: since },
+    };
   }
 
   private failureFilter(

@@ -268,6 +268,14 @@ function parseHeaderJson(jsonBuffer: Buffer): BackupHeader {
   return header as BackupHeader;
 }
 
+/**
+ * Deriva una clave de cifrado a partir de la contraseña del respaldo usando scrypt.
+ *
+ * Esta clave es completamente independiente de MASTER_ENCRYPTION_KEY y de cualquier
+ * otra clave del sistema. La contraseña del respaldo nunca se deriva de la clave
+ * maestra de cifrado, por lo que un compromiso de MASTER_ENCRYPTION_KEY no expone
+ * los respaldos y viceversa.
+ */
 function deriveKey(passphrase: string, salt: Buffer, params: { n: number; r: number; p: number }): Buffer {
   return scryptSync(passphrase.normalize('NFKC'), salt, KEY_LENGTH, {
     N: params.n,

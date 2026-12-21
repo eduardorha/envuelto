@@ -38,9 +38,10 @@ export class CsrfService {
     };
     const masterKey = read('app.masterEncryptionKey');
     const fingerprintKey = read('app.fingerprintKey');
-    const secret = fingerprintKey || masterKey;
+    const csrfSecret = read('app.csrfSecret');
+    const secret = csrfSecret || fingerprintKey || masterKey;
     if (!/^[0-9a-fA-F]{64}$/.test(secret)) {
-      throw new Error('FINGERPRINT_KEY or MASTER_ENCRYPTION_KEY must be 64 hexadecimal characters');
+      throw new Error('CSRF_SECRET or FINGERPRINT_KEY or MASTER_ENCRYPTION_KEY must be 64 hexadecimal characters');
     }
     this.signingKey = createHmac('sha256', Buffer.from(secret, 'hex'))
       .update('envuelto:csrf:v1')

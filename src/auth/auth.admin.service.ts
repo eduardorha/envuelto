@@ -15,6 +15,7 @@ import { CryptoService } from '../security/crypto.service';
 import type { SmtpIntegrationConfig } from '../integrations/integration.types';
 import type { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import type { CreateUserDto } from './dto/create-user.dto';
+import { assertPasswordPolicy } from './password-policy';
 
 const INVITATION_TTL_DAYS = 7;
 
@@ -197,6 +198,9 @@ export class AuthAdminService {
 
     const role = dto.role === UserRole.ADMIN ? UserRole.ADMIN : UserRole.EDITOR;
     const rawPassword = dto.password?.trim();
+    if (rawPassword) {
+      assertPasswordPolicy(rawPassword);
+    }
     const needsPasswordSetup = !rawPassword;
     const secretMaterial = rawPassword || randomBytes(32).toString('base64url');
     const passwordHash = await argon2.hash(secretMaterial, { type: argon2.argon2id });
@@ -309,6 +313,7 @@ export class AuthAdminService {
         where: { id: userId },
         data: { role },
       });
+      await transaction.session.deleteMany({ where: { userId } });
       await this.audit.record(transaction, {
         actorUserId,
         action: 'USER_ROLE_UPDATED',

@@ -1,6 +1,7 @@
 import { Controller, Get, Render, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
-import { AuthGuard } from '../auth/auth.guards';
+import { AuthGuard, Roles, RolesGuard } from '../auth/auth.guards';
+import { UserRole } from '../prisma/client';
 import { I18nService, normalizeLanguage } from '../i18n/i18n.service';
 import { DashboardService } from './dashboard.service';
 
@@ -29,5 +30,12 @@ export class DashboardController {
       favoriteWorkspaces: favorites.workspaces,
       recentAuditLogs,
     };
+  }
+
+  @Get('auth-failure-spike')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async authFailureSpike(@Req() request: Request) {
+    return this.dashboard.getAuthFailureSpike(request.user!);
   }
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHmac } from 'node:crypto';
 import {
   AuthEvent,
   AuthEventResult,
@@ -57,19 +58,79 @@ export interface AuthEventPage {
   totalPages: number;
 }
 
+export interface AuditChainVerification {
+  valid: boolean;
+  totalRecords: number;
+  brokenAt?: string;
+  brokenReason?: string;
+}
+
+const CHAIN_HASH_SECRET = 'audit-chain-v1';
+
+function computeChainHash(
+  id: string,
+  createdAt: Date | string,
+  actorUserId: string,
+  action: string,
+  resourceType: string,
+  resourceId: string,
+  previousHash: string | null,
+  metadata: Prisma.InputJsonValue | undefined,
+): string {
+  const payload = [
+    id,
+    String(createdAt),
+    actorUserId,
+    action,
+    resourceType,
+    resourceId,
+    previousHash ?? '',
+    JSON.stringify(metadata ?? {}),
+  ].join('|');
+  return createHmac('sha256', CHAIN_HASH_SECRET).update(payload).digest('hex');
+}
+
 @Injectable()
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(client: AuditDbClient, entry: AuditEntry): Promise<void> {
     const context = getRequestContext();
-    await client.auditLog.create({
+    const requestId = entry.requestId ?? context?.requestId;
+    const ipAddress = entry.ipAddress ?? context?.ipAddress;
+    const userAgent = entry.userAgent ?? context?.userAgent;
+
+    // Obtener el último registro de auditoría para encadenar
+    const previous = await client.auditLog.findFirst({
+      orderBy: { createdAt: 'desc' },
+      select: { chainHash: true },
+    });
+    const previousHash = previous?.chainHash ?? null;
+
+    const created = await client.auditLog.create({
       data: {
         ...entry,
-        requestId: entry.requestId ?? context?.requestId,
-        ipAddress: entry.ipAddress ?? context?.ipAddress,
-        userAgent: entry.userAgent ?? context?.userAgent,
+        requestId,
+        ipAddress,
+        userAgent,
+        previousHash,
       },
+    });
+
+    const chainHash = computeChainHash(
+      created.id,
+      created.createdAt,
+      created.actorUserId,
+      created.action,
+      created.resourceType,
+      created.resourceId,
+      previousHash,
+      created.metadata ?? undefined,
+    );
+
+    await client.auditLog.update({
+      where: { id: created.id },
+      data: { chainHash },
     });
   }
 
@@ -144,5 +205,63 @@ export class AuditService {
     if (Object.keys(createdAt).length) where.createdAt = createdAt;
 
     return where;
+  }
+
+  async verifyAuditChain(projectId?: string): Promise<AuditChainVerification> {
+    const records = await this.prisma.auditLog.findMany({
+      where: projectId ? { projectId } : {},
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        createdAt: true,
+        actorUserId: true,
+        action: true,
+        resourceType: true,
+        resourceId: true,
+        previousHash: true,
+        chainHash: true,
+        metadata: true,
+      },
+    });
+
+    if (records.length === 0) {
+      return { valid: true, totalRecords: 0 };
+    }
+
+    let expectedPrevious: string | null = null;
+    for (const record of records) {
+      const expectedHash = computeChainHash(
+        record.id,
+        record.createdAt,
+        record.actorUserId,
+        record.action,
+        record.resourceType,
+        record.resourceId,
+        expectedPrevious,
+        record.metadata ?? undefined,
+      );
+
+      if (record.previousHash !== expectedPrevious) {
+        return {
+          valid: false,
+          totalRecords: records.length,
+          brokenAt: record.id,
+          brokenReason: `previousHash mismatch: expected ${expectedPrevious}, got ${record.previousHash}`,
+        };
+      }
+
+      if (record.chainHash !== expectedHash) {
+        return {
+          valid: false,
+          totalRecords: records.length,
+          brokenAt: record.id,
+          brokenReason: `chainHash mismatch: expected ${expectedHash}, got ${record.chainHash}`,
+        };
+      }
+
+      expectedPrevious = record.chainHash;
+    }
+
+    return { valid: true, totalRecords: records.length };
   }
 }

@@ -160,10 +160,19 @@ export class AuthController {
       return;
     }
 
+    const mfaLockState = await this.authEvents.mfaLockState(challenge.userId);
+    if (mfaLockState.locked) {
+      await this.mfa.deleteChallenge(challenge.id);
+      this.clearMfaCookie(response);
+      const sso = await this.ssoConfig.getPublicConfig().catch(() => undefined);
+      this.renderLocked(response, challenge.email, mfaLockState.retryAfterSeconds, sso, lang);
+      return;
+    }
+
     const verification = await this.mfa.verifyForUser(challenge.userId, dto.code);
     if (!verification.valid) {
       const state = await this.mfa.registerChallengeFailure(challenge.id);
-      const failedState = await this.authEvents.registerFailure(target, 'invalid_mfa_code');
+      const failedState = await this.authEvents.registerMfaFailure(challenge.userId, challenge.email, target.ipAddress, 'invalid_mfa_code');
       if (state.locked || failedState.locked) {
         this.clearMfaCookie(response);
         const sso = await this.ssoConfig.getPublicConfig().catch(() => undefined);

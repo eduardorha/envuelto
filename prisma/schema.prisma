@@ -243,6 +243,7 @@ model MfaRecoveryCode {
   id        String    @id @default(cuid())
   userId    String
   codeHash  String    @unique
+  salt      String
   usedAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -455,6 +456,8 @@ model AuditLog {
   beforeFingerprint  String?
   afterFingerprint   String?
   changeRequestId    String?
+  previousHash       String?
+  chainHash          String?
   createdAt          DateTime     @default(now())
   actor              User         @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
   approvedBy         User?        @relation("AuditApprover", fields: [approvedById], references: [id], onDelete: SetNull)

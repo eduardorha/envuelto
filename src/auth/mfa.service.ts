@@ -10,7 +10,7 @@ import { AuthEventResult, AuthEventType, UserRole } from '../prisma/client';
 import argon2 from 'argon2';
 import QRCode from 'qrcode';
 import { authenticator } from 'otplib';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { CryptoService } from '../security/crypto.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -49,6 +49,7 @@ export class MfaService implements OnModuleInit {
   readonly challengeTtlMs: number;
   readonly maxAttempts: number;
   private readonly pendingTtlMs: number;
+  private readonly recoveryPepper: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -60,6 +61,7 @@ export class MfaService implements OnModuleInit {
       configService.getOrThrow<number>('app.mfaChallengeTtlMinutes') * 60_000;
     this.pendingTtlMs = configService.getOrThrow<number>('app.mfaPendingTtlMinutes') * 60_000;
     this.maxAttempts = configService.getOrThrow<number>('app.mfaMaxAttempts');
+    this.recoveryPepper = readConfigValue(configService, 'app.mfaRecoveryPepper');
     authenticator.options = { window: 1 };
   }
 
@@ -153,7 +155,8 @@ export class MfaService implements OnModuleInit {
     }
 
     const recoveryCodes = this.generateRecoveryCodes();
-    const hashes = recoveryCodes.map((value) => this.hashRecoveryCode(value));
+    const salts = recoveryCodes.map(() => randomBytes(16).toString('hex'));
+    const hashes = recoveryCodes.map((value, index) => this.hashRecoveryCode(value, salts[index]));
 
     await this.prisma.$transaction(async (transaction) => {
       await transaction.user.update({
@@ -168,7 +171,7 @@ export class MfaService implements OnModuleInit {
       });
       await transaction.mfaRecoveryCode.deleteMany({ where: { userId } });
       await transaction.mfaRecoveryCode.createMany({
-        data: hashes.map((codeHash) => ({ userId, codeHash })),
+        data: hashes.map((codeHash, index) => ({ userId, codeHash, salt: salts[index] })),
       });
       await transaction.mfaChallenge.deleteMany({ where: { userId } });
       await this.audit.recordAuthEvent(transaction, {
@@ -221,12 +224,13 @@ export class MfaService implements OnModuleInit {
     await this.assertCode(userId, code);
 
     const recoveryCodes = this.generateRecoveryCodes();
-    const hashes = recoveryCodes.map((value) => this.hashRecoveryCode(value));
+    const salts = recoveryCodes.map(() => randomBytes(16).toString('hex'));
+    const hashes = recoveryCodes.map((value, index) => this.hashRecoveryCode(value, salts[index]));
 
     await this.prisma.$transaction(async (transaction) => {
       await transaction.mfaRecoveryCode.deleteMany({ where: { userId } });
       await transaction.mfaRecoveryCode.createMany({
-        data: hashes.map((codeHash) => ({ userId, codeHash })),
+        data: hashes.map((codeHash, index) => ({ userId, codeHash, salt: salts[index] })),
       });
       await this.audit.recordAuthEvent(transaction, {
         type: AuthEventType.MFA_RECOVERY_REGENERATED,
@@ -358,15 +362,21 @@ export class MfaService implements OnModuleInit {
   }
 
   private async consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
-    const codeHash = this.hashRecoveryCode(code);
-    const record = await this.prisma.mfaRecoveryCode.findUnique({ where: { codeHash } });
-    if (!record || record.userId !== userId || record.usedAt) return false;
-
-    const updated = await this.prisma.mfaRecoveryCode.updateMany({
-      where: { id: record.id, usedAt: null },
-      data: { usedAt: new Date() },
+    const normalized = code.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const records = await this.prisma.mfaRecoveryCode.findMany({
+      where: { userId, usedAt: null },
     });
-    return updated.count === 1;
+    for (const record of records) {
+      const expectedHash = this.hashRecoveryCode(normalized, record.salt);
+      if (record.codeHash === expectedHash) {
+        const updated = await this.prisma.mfaRecoveryCode.updateMany({
+          where: { id: record.id, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        return updated.count === 1;
+      }
+    }
+    return false;
   }
 
   private generateRecoveryCodes(): string[] {
@@ -378,9 +388,11 @@ export class MfaService implements OnModuleInit {
     return [...codes];
   }
 
-  private hashRecoveryCode(code: string): string {
+  private hashRecoveryCode(code: string, salt: string): string {
     const normalized = code.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    return createHash('sha256').update(normalized, 'utf8').digest('hex');
+    return createHmac('sha256', this.recoveryPepper)
+      .update(`${normalized}.${salt}`, 'utf8')
+      .digest('hex');
   }
 
   private hashToken(token: string): string {
@@ -437,5 +449,26 @@ export class MfaService implements OnModuleInit {
       email,
       reason,
     });
+  }
+}
+
+function readConfigValue(
+  configService: ConfigService,
+  key: string,
+): string {
+  const service = configService as unknown as { get?: (path: string) => unknown };
+  if (typeof service.get === 'function') {
+    try {
+      const value = service.get(key);
+      if (typeof value === 'string') return value;
+    } catch {
+      /* usar getOrThrow como alternativa */
+    }
+  }
+  try {
+    const value = configService.getOrThrow<string>(key);
+    return typeof value === 'string' ? value : '';
+  } catch {
+    return '';
   }
 }

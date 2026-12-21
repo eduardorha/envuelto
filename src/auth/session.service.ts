@@ -46,6 +46,12 @@ export class SessionService {
       return null;
     }
 
+    const inactivityCutoff = new Date(Date.now() - this.ttlDays * 24 * 60 * 60 * 1000);
+    if (session.lastAccessAt && session.lastAccessAt < inactivityCutoff) {
+      await this.prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
+      return null;
+    }
+
     await this.prisma.session.update({
       where: { id: session.id },
       data: { lastAccessAt: new Date() },
@@ -85,6 +91,33 @@ export class SessionService {
 
   async revoke(token: string): Promise<void> {
     await this.prisma.session.deleteMany({ where: { tokenHash: this.hash(token) } });
+  }
+
+  async revokeAllExcept(userId: string, keepSessionId: string): Promise<void> {
+    await this.prisma.session.deleteMany({
+      where: { userId, id: { not: keepSessionId } },
+    });
+  }
+
+  async revokeSessionById(userId: string, sessionId: string): Promise<void> {
+    await this.prisma.session.deleteMany({
+      where: { userId, id: sessionId },
+    });
+  }
+
+  async listSessions(userId: string) {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId },
+      orderBy: { lastAccessAt: 'desc' },
+      select: {
+        id: true,
+        createdAt: true,
+        lastAccessAt: true,
+        expiresAt: true,
+        authMethod: true,
+      },
+    });
+    return sessions;
   }
 
   private hash(token: string): string {
