@@ -149,6 +149,8 @@ export default registerAs('app', () => ({
   awsRegion: process.env.AWS_REGION ?? process.env.AWS_DEFAULT_REGION ?? '',
   backupMaxSizeMb: Number(process.env.BACKUP_MAX_SIZE_MB ?? DEFAULT_BACKUP_MAX_SIZE_MB),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  globalRateLimitMax: Number(process.env.RATE_LIMIT_MAX ?? 200),
+  globalRateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MINUTES ?? 15) * 60_000,
   allowPrivateTargets: process.env.ALLOW_PRIVATE_INTEGRATION_TARGETS === 'true',
   loginRateLimitMax: Number(process.env.LOGIN_RATE_LIMIT_MAX ?? DEFAULT_LOGIN_RATE_LIMIT_MAX),
   loginRateLimitWindowMs:

@@ -70,8 +70,8 @@ async function bootstrap(): Promise<void> {
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   }));
   app.use(rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 200,
+    windowMs: config.getOrThrow<number>('app.globalRateLimitWindowMs'),
+    limit: config.getOrThrow<number>('app.globalRateLimitMax'),
     standardHeaders: 'draft-8',
     legacyHeaders: false,
   }));

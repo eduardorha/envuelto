@@ -38,6 +38,56 @@ jobs:
         # Bloquea solo vulnerabilidades críticas. Las altas de Prisma 6 se revisan aparte.
         run: npm audit --omit=dev --audit-level=critical
 
+  benchmark:
+    name: Load benchmark budgets
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Prepare benchmark database
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: file:/tmp/bench.db
+
+      - name: Build
+        run: npm run build
+
+      - name: Start server
+        run: |
+          MASTER_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+          DATABASE_URL=file:/tmp/bench.db \
+          COOKIE_SECURE=false \
+          PORT=3020 \
+          RATE_LIMIT_MAX=1000000 \
+          nohup node dist/src/main.js > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3020/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/server.log
+          exit 1
+
+      - name: Run load benchmark
+        run: npm run bench:load
+
+      - name: Stop server
+        if: always()
+        run: pkill -f "node dist/src/main.js" || true
+
   codeql:
     name: CodeQL
     runs-on: ubuntu-latest

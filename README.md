@@ -371,6 +371,7 @@ npm run db:setup
 | `npm run start` | Runs the compilation |
 | `npm run typecheck` | Checks types with TypeScript |
 | `npm test` | Runs tests |
+| `npm run bench:load` | Runs the load benchmark against a running server and checks latency budgets |
 | `npm run prisma:generate` | Generates Prisma Client in `src/generated/prisma` |
 | `npm run prisma:migrate -- --name nombre` | Creates and applies a migration and regenerates the client |
 | `npm run prisma:deploy` | Applies pending migrations |
