@@ -217,6 +217,96 @@
     }
   }
 
+  // ── CONFIRMACIÓN DE ACCIONES DESTRUCTIVAS ───────────────────────
+  function setupConfirmDialogs() {
+    var forms = document.querySelectorAll('form[data-confirm]');
+    if (!forms.length) return;
+
+    var confirmed = new WeakSet();
+    var supportsDialog =
+      typeof HTMLDialogElement !== 'undefined' && Boolean(HTMLDialogElement.prototype.showModal);
+
+    if (!supportsDialog) {
+      document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form.hasAttribute || !form.hasAttribute('data-confirm')) return;
+        if (confirmed.has(form)) {
+          confirmed.delete(form);
+          return;
+        }
+        if (window.confirm(form.getAttribute('data-confirm'))) confirmed.add(form);
+        else event.preventDefault();
+      });
+      return;
+    }
+
+    var dialog = document.createElement('dialog');
+    dialog.className = 'confirm-dialog';
+    dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
+    dialog.setAttribute('aria-describedby', 'confirm-dialog-message');
+    dialog.innerHTML =
+      '<h2 id="confirm-dialog-title"></h2>' +
+      '<p id="confirm-dialog-message"></p>' +
+      '<div class="actions">' +
+      '<button type="button" class="secondary" data-confirm-cancel></button>' +
+      '<button type="button" class="danger" data-confirm-accept></button>' +
+      '</div>';
+    document.body.appendChild(dialog);
+
+    var message = dialog.querySelector('#confirm-dialog-message');
+    var cancel = dialog.querySelector('[data-confirm-cancel]');
+    var accept = dialog.querySelector('[data-confirm-accept]');
+    dialog.querySelector('#confirm-dialog-title').textContent = translate('confirm-title', 'Confirm action');
+    cancel.textContent = translate('confirm-cancel', 'Cancel');
+    accept.textContent = translate('confirm-accept', 'Confirm');
+
+    var pending = null;
+
+    document.addEventListener('submit', function (event) {
+      var form = event.target;
+      if (!form.hasAttribute || !form.hasAttribute('data-confirm')) return;
+      if (confirmed.has(form)) {
+        confirmed.delete(form);
+        return;
+      }
+      event.preventDefault();
+      pending = { form: form, submitter: event.submitter || null };
+      message.textContent = form.getAttribute('data-confirm');
+      dialog.showModal();
+      cancel.focus();
+    });
+
+    cancel.addEventListener('click', function () {
+      pending = null;
+      dialog.close();
+    });
+    accept.addEventListener('click', function () {
+      if (!pending) return;
+      var target = pending;
+      pending = null;
+      confirmed.add(target.form);
+      dialog.close();
+      if (target.submitter) target.form.requestSubmit(target.submitter);
+      else target.form.requestSubmit();
+    });
+    dialog.addEventListener('cancel', function () {
+      pending = null;
+    });
+  }
+
+  // ── SINCRONIZACIÓN DEL EDITOR DE VALORES DEL CATÁLOGO ───────────
+  function setupCatalogValueSync() {
+    var select = document.querySelector('[data-catalog-definition-select]');
+    var textarea = document.querySelector('[data-catalog-value-input]');
+    if (!select || !textarea) return;
+    select.addEventListener('change', function () {
+      // El valor mostrado pertenece a la variable seleccionada al renderizar:
+      // al cambiar de variable se limpia para no guardar un valor ajeno.
+      textarea.value = '';
+      textarea.focus();
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     setLoading(false);
 
@@ -255,5 +345,8 @@
     window.addEventListener('popstate', function () {
       setActiveNavLink();
     });
+
+    setupConfirmDialogs();
+    setupCatalogValueSync();
   });
 })();

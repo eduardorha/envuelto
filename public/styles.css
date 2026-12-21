@@ -1956,3 +1956,35 @@ tbody td code { font-size: 0.8rem; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Diálogo de confirmación de acciones destructivas */
+.confirm-dialog {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 1.25rem 1.35rem;
+  width: calc(100% - 2rem);
+  max-width: 26rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.confirm-dialog::backdrop {
+  background: rgba(2, 6, 23, 0.55);
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.confirm-dialog p {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.confirm-dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

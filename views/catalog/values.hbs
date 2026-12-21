@@ -49,10 +49,11 @@
   <form method="post" action="/projects/{{projectId}}/environments/{{environment.id}}/values">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>{{t "variables.variableSingle"}}
-      <select name="definitionId" required>{{#each definitions}}<option value="{{id}}"{{#if selected}} selected{{/if}}>{{key}}</option>{{/each}}</select>
+      <select name="definitionId" required data-catalog-definition-select>{{#each definitions}}<option value="{{id}}"{{#if selected}} selected{{/if}}>{{key}}</option>{{/each}}</select>
     </label>
     <label>{{t "variables.value"}}
-      <textarea name="value" required maxlength="10000">{{#each definitions}}{{#if selected}}{{currentValue}}{{/if}}{{/each}}</textarea>
+      <textarea name="value" required maxlength="10000" data-catalog-value-input>{{#each definitions}}{{#if selected}}{{currentValue}}{{/if}}{{/each}}</textarea>
+      <span class="hint">{{t "catalog.valueSwitchHint"}}</span>
     </label>
     <div class="form-actions">
       <button type="submit">{{> icon name="lock"}}{{t "catalog.saveEncryptedValue"}}</button>
