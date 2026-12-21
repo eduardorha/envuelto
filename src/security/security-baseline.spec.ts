@@ -116,6 +116,7 @@ describe('Security baseline: integration secret masking on edit', () => {
       crypto as never,
       audit as never,
       { get: () => 'development' } as unknown as ConfigService,
+      { targetConfig: jest.fn() } as never,
     );
 
     const masked = await service.getConfigForEdit<{ secret?: string; url: string }>(

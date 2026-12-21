@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import { IntegrationType } from '../prisma/client';
 import { CryptoService } from '../security/crypto.service';
 import { INTEGRATION_SECRET_MASK, IntegrationsService } from './integrations.service';
+import { IntegrationTargetsService } from './integration-targets.service';
 
 const KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -16,6 +17,7 @@ function service(prisma: unknown) {
     crypto(),
     { record: jest.fn().mockResolvedValue(undefined) } as never,
     { get: () => 'development' } as unknown as ConfigService,
+    new IntegrationTargetsService(prisma as never),
   );
 }
 
@@ -195,11 +197,9 @@ describe('IntegrationsService', () => {
       .fn()
       .mockResolvedValueOnce({ config: { prefix: 'env-prefix' } })
       .mockResolvedValueOnce({ config: { prefix: 'project-prefix' } });
-    const instance = service({ integrationTarget: { findFirst } });
+    const targets = new IntegrationTargetsService({ integrationTarget: { findFirst } } as never);
 
-    const result = await (
-      instance as unknown as { targetConfig: (i: string, p: string, e: string) => Promise<Record<string, unknown>> }
-    ).targetConfig('integration-1', 'project-1', 'env-1');
+    const result = await targets.targetConfig('integration-1', 'project-1', 'env-1');
 
     expect(result).toEqual({ prefix: 'env-prefix' });
     expect(findFirst).toHaveBeenNthCalledWith(
