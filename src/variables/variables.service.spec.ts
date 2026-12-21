@@ -1,4 +1,12 @@
 import { ForbiddenException } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import { CanonicalValuesService } from '../catalog/canonical-values.service';
+import { CatalogValidationService } from '../catalog/catalog-validation.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectAccessService } from '../projects/project-access.service';
+import { CryptoService } from '../security/crypto.service';
+import { VersionsService } from '../versions/versions.service';
 import { VariablesService } from './variables.service';
 
 const actor = { id: 'user-1', email: 'actor@example.com', role: 'ADMIN' as const, isActive: true };
@@ -20,14 +28,14 @@ describe('VariablesService production restrictions', () => {
       $transaction: jest.fn(),
     };
     const service = new VariablesService(
-      prisma as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      accessMock() as never,
-      {} as never,
-      {} as never,
+      prisma as unknown as PrismaService,
+      {} as unknown as CryptoService,
+      {} as unknown as VersionsService,
+      {} as unknown as CanonicalValuesService,
+      {} as unknown as AuditService,
+      accessMock() as unknown as ProjectAccessService,
+      {} as unknown as CatalogValidationService,
+      {} as unknown as ChangeRequestService,
     );
     return { service, prisma };
   }
@@ -87,14 +95,14 @@ describe('VariablesService environment transfer', () => {
       submit: jest.fn().mockResolvedValue({ requestId: 'cr-1', status: 'APPLIED', applied: true, versionId: 'version-1' }),
     };
     const service = new VariablesService(
-      prisma as never,
-      crypto as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      accessMock() as never,
-      {} as never,
-      changeRequests as never,
+      prisma as unknown as PrismaService,
+      crypto as unknown as CryptoService,
+      {} as unknown as VersionsService,
+      {} as unknown as CanonicalValuesService,
+      {} as unknown as AuditService,
+      accessMock() as unknown as ProjectAccessService,
+      {} as unknown as CatalogValidationService,
+      changeRequests as unknown as ChangeRequestService,
     );
 
     const result = await service.applyTransfer('project-1', 'develop-1', 'staging', actor);
@@ -138,7 +146,7 @@ describe('VariablesService environment transfer', () => {
         ]),
       },
     };
-    const service = new VariablesService(prisma as never, {} as never, {} as never, {} as never, {} as never, accessMock() as never, {} as never, {} as never);
+    const service = new VariablesService(prisma as unknown as PrismaService, {} as unknown as CryptoService, {} as unknown as VersionsService, {} as unknown as CanonicalValuesService, {} as unknown as AuditService, accessMock() as unknown as ProjectAccessService, {} as unknown as CatalogValidationService, {} as unknown as ChangeRequestService);
 
     const result = await service.compareEnvironments('project-1');
 
@@ -175,14 +183,14 @@ describe('VariablesService environment transfer', () => {
       submit: jest.fn().mockResolvedValue({ requestId: 'cr-1', status: 'PENDING_APPROVAL', applied: false }),
     };
     const service = new VariablesService(
-      prisma as never,
-      crypto as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      accessMock() as never,
-      {} as never,
-      changeRequests as never,
+      prisma as unknown as PrismaService,
+      crypto as unknown as CryptoService,
+      {} as unknown as VersionsService,
+      {} as unknown as CanonicalValuesService,
+      {} as unknown as AuditService,
+      accessMock() as unknown as ProjectAccessService,
+      {} as unknown as CatalogValidationService,
+      changeRequests as unknown as ChangeRequestService,
     );
 
     const result = await service.copyMissingVariable('project-1', actor, {
@@ -225,7 +233,7 @@ describe('VariablesService environment transfer', () => {
       environmentVariable: { findFirst: jest.fn().mockResolvedValue(variable) },
     };
     const crypto = { decrypt: jest.fn().mockReturnValue('database-value') };
-    const service = new VariablesService(prisma as never, crypto as never, {} as never, {} as never, {} as never, accessMock() as never, {} as never, {} as never);
+    const service = new VariablesService(prisma as unknown as PrismaService, crypto as unknown as CryptoService, {} as unknown as VersionsService, {} as unknown as CanonicalValuesService, {} as unknown as AuditService, accessMock() as unknown as ProjectAccessService, {} as unknown as CatalogValidationService, {} as unknown as ChangeRequestService);
 
     const result = await service.findForEdit('project-1', 'environment-1', 'variable-1');
 

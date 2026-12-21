@@ -1,3 +1,11 @@
+import { AuditService } from '../audit/audit.service';
+import { CanonicalValuesService } from '../catalog/canonical-values.service';
+import { CatalogValidationService } from '../catalog/catalog-validation.service';
+import { ChangeRequestService } from '../change-requests/change-request.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ProjectAccessService } from '../projects/project-access.service';
+import { CryptoService } from '../security/crypto.service';
+import { VersionsService } from '../versions/versions.service';
 import { VariablesService } from './variables.service';
 
 const projectId = 'project-1';
@@ -62,14 +70,14 @@ function createFixture() {
     decrypt: jest.fn(),
   };
   const service = new VariablesService(
-    prisma as never,
-    crypto as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    { assertPermissions: jest.fn() } as never,
-    validation as never,
-    {} as never,
+    prisma as unknown as PrismaService,
+    crypto as unknown as CryptoService,
+    {} as unknown as VersionsService,
+    {} as unknown as CanonicalValuesService,
+    {} as unknown as AuditService,
+    { assertPermissions: jest.fn() } as unknown as ProjectAccessService,
+    validation as unknown as CatalogValidationService,
+    {} as unknown as ChangeRequestService,
   );
   return { service, prisma, validation, crypto };
 }
