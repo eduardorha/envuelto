@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { DEFAULT_ENVIRONMENTS, humanizeEnvironmentName, normalizeEnvironmentName } from '../environments/environment-defaults';
 import { resolveNewEnvironmentProtection, type CreateEnvironmentDto } from '../environments/dto/environment.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -87,7 +88,7 @@ export class WorkspacesService {
         return workspace;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Workspace slug already exists');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Workspace slug already exists');
       throw error;
     }
   }
@@ -150,7 +151,7 @@ export class WorkspacesService {
         return { template, projectCount: projects.length, createdCount };
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) {
+      if (isUniqueConstraintError(error)) {
         throw new ConflictException('Environment already exists in this workspace');
       }
       throw error;
@@ -184,7 +185,7 @@ export class WorkspacesService {
         return workspace;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Workspace slug already exists');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Workspace slug already exists');
       throw error;
     }
   }
@@ -232,7 +233,4 @@ export class WorkspacesService {
     return workspace;
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }

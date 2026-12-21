@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserRole } from '../prisma/client';
 import { assertEditorMayAccessEnvironment } from '../common/production-environment.helper';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProjectAccessService } from '../projects/project-access.service';
@@ -42,7 +43,7 @@ export class TagsService {
         return tag;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('A tag with that name already exists in this project');
+      if (isUniqueConstraintError(error)) throw new ConflictException('A tag with that name already exists in this project');
       throw error;
     }
   }
@@ -70,7 +71,7 @@ export class TagsService {
         return updated;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('A tag with that name already exists in this project');
+      if (isUniqueConstraintError(error)) throw new ConflictException('A tag with that name already exists in this project');
       throw error;
     }
   }
@@ -120,7 +121,7 @@ export class TagsService {
         });
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('The variable already has this tag');
+      if (isUniqueConstraintError(error)) throw new ConflictException('The variable already has this tag');
       throw error;
     }
   }
@@ -157,7 +158,4 @@ export class TagsService {
     return tag;
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/github-cover.jpg" alt="ENVuelto · Environment Manager" width="880">
+</p>
+
 # ENVuelto · Environment Manager
 
 A server-rendered environment variable manager for workspaces, projects, environments and encrypted environment variables.

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProjectRole } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { DEFAULT_ENVIRONMENTS } from '../environments/environment-defaults';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProjectDto, UpdateProjectDto } from './dto/project.dto';
@@ -64,7 +65,7 @@ export class ProjectsService {
         return project;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Project slug already exists');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Project slug already exists');
       throw error;
     }
   }
@@ -118,7 +119,7 @@ export class ProjectsService {
         return project;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Project slug already exists');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Project slug already exists');
       throw error;
     }
   }
@@ -189,7 +190,7 @@ export class ProjectsService {
     try {
       await this.prisma.projectMember.create({ data: { projectId, userId: user.id, role: ProjectRole.VIEWER } });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('User is already assigned to this project');
+      if (isUniqueConstraintError(error)) throw new ConflictException('User is already assigned to this project');
       throw error;
     }
   }
@@ -248,7 +249,4 @@ export class ProjectsService {
     if (!admins) throw new BadRequestException('Project must keep at least one PROJECT_ADMIN member');
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }

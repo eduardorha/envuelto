@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { humanizeEnvironmentName, normalizeEnvironmentName } from './environment-defaults';
 import { CreateEnvironmentDto, resolveNewEnvironmentProtection, UpdateEnvironmentDto } from './dto/environment.dto';
@@ -91,7 +92,7 @@ export class EnvironmentsService {
         return environment;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) {
+      if (isUniqueConstraintError(error)) {
         throw new ConflictException('Ya existe un ambiente con ese identificador en el proyecto');
       }
       throw error;
@@ -173,7 +174,4 @@ export class EnvironmentsService {
     return (last?.position ?? -1) + 1;
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }

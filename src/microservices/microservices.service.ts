@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMicroserviceDto, UpdateMicroserviceDto } from './dto/microservice.dto';
 
@@ -72,7 +73,7 @@ export class MicroservicesService {
         return microservice;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Microservice name already exists in this environment');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Microservice name already exists in this environment');
       throw error;
     }
   }
@@ -111,7 +112,7 @@ export class MicroservicesService {
         return microservice;
       });
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Microservice name already exists in this environment');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Microservice name already exists in this environment');
       throw error;
     }
   }
@@ -171,7 +172,4 @@ export class MicroservicesService {
     return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) ? normalized : undefined;
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }

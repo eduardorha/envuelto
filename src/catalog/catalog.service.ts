@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CatalogRequiredMode, CatalogRuleType, ChangeItemAction, ChangeOperationType, ChangeType, EnvironmentVariableDefinition, Prisma } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { isUniqueConstraintError } from '../common/prisma-errors';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import type { SubmitChangeResult } from '../change-requests/change-request.types';
 import { ProjectPermissions } from '../projects/project-permissions';
@@ -214,7 +215,7 @@ export class CatalogService {
       });
       this.invalidateDefinitionsCache();
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Definition key already exists in global catalog');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Definition key already exists in global catalog');
       throw error;
     }
   }
@@ -254,7 +255,7 @@ export class CatalogService {
       });
       this.invalidateDefinitionsCache();
     } catch (error: unknown) {
-      if (this.isUniqueError(error)) throw new ConflictException('Definition key already exists in global catalog');
+      if (isUniqueConstraintError(error)) throw new ConflictException('Definition key already exists in global catalog');
       throw error;
     }
   }
@@ -456,7 +457,4 @@ export class CatalogService {
     };
   }
 
-  private isUniqueError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
-  }
 }
