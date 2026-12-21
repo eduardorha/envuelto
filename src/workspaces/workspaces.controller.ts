@@ -54,13 +54,16 @@ export class WorkspacesController {
   @Render('workspaces/show')
   async show(@Param('workspaceId') workspaceId: string, @Req() request: Request) {
     const userId = request.user!.id;
-    const workspace = await this.workspaces.getForUser(request.user!, workspaceId);
+    const workspaceData = await this.workspaces.getForUser(request.user!, workspaceId);
     const favoriteProjects = await this.favorites.getUserFavorites(userId);
     const favoriteProjectIds = new Set(favoriteProjects.projects.map((p) => p.id));
-    workspace.projects = workspace.projects.map((project: any) => ({
-      ...project,
-      isFavorited: favoriteProjectIds.has(project.id),
-    }));
+    const workspace = {
+      ...workspaceData,
+      projects: workspaceData.projects.map((project) => ({
+        ...project,
+        isFavorited: favoriteProjectIds.has(project.id),
+      })),
+    };
     const flash = request.sessionId ? await this.sessions.consumeFlash(request.sessionId) : undefined;
     return {
       title: this.i18n.translate(normalizeLanguage(request.lang), 'workspaces.showTitle'),

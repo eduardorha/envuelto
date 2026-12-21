@@ -1,5 +1,12 @@
+import type { I18nService } from '../i18n/i18n.service';
 import { AuthSessionsController } from './auth.sessions.controller';
+import type { SessionService } from './session.service';
 
+/**
+ * Mocks tipados en el límite: `as unknown as T` verifica que el mock encaja con
+ * la firma real del constructor. Si la dependencia cambia de tipo, TypeScript
+ * falla aquí (a diferencia de `as never`, que desactiva toda comprobación).
+ */
 function createController() {
   const sessions = {
     listSessions: jest.fn().mockResolvedValue([
@@ -9,8 +16,11 @@ function createController() {
     revokeAllExcept: jest.fn().mockResolvedValue(undefined),
     revokeSessionById: jest.fn().mockResolvedValue(undefined),
   };
-  const i18n = { translate: (_lang: string, key: string) => key };
-  const controller = new AuthSessionsController(sessions as never, i18n as never);
+  const i18n = { translate: jest.fn((_lang: string, key: string) => key) };
+  const controller = new AuthSessionsController(
+    sessions as unknown as SessionService,
+    i18n as unknown as I18nService,
+  );
   return { controller, sessions };
 }
 

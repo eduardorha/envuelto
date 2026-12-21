@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
-import { CatalogRequiredMode, CatalogRuleType, ChangeItemAction, ChangeOperationType, ChangeType, Prisma } from '../prisma/client';
+import { CatalogRequiredMode, CatalogRuleType, ChangeItemAction, ChangeOperationType, ChangeType, EnvironmentVariableDefinition, Prisma } from '../prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { ChangeRequestService } from '../change-requests/change-request.service';
 import type { SubmitChangeResult } from '../change-requests/change-request.types';
@@ -443,14 +443,14 @@ export class CatalogService {
     return uniqueProjectIds;
   }
 
-  private async replaceRequiredProjects(transaction: any, definitionId: string, mode: CatalogRequiredMode, projectIds: string[]): Promise<void> {
+  private async replaceRequiredProjects(transaction: Prisma.TransactionClient, definitionId: string, mode: CatalogRequiredMode, projectIds: string[]): Promise<void> {
     await transaction.environmentVariableDefinitionProject.deleteMany({ where: { definitionId } });
     if (mode === CatalogRequiredMode.SPECIFIC && projectIds.length) {
       await transaction.environmentVariableDefinitionProject.createMany({ data: projectIds.map((projectId) => ({ definitionId, projectId })) });
     }
   }
 
-  private mapDefinition(definition: any) {
+  private mapDefinition(definition: EnvironmentVariableDefinition & { requiredProjects?: Array<{ projectId: string }> | null }) {
     return {
       ...definition,
       requiredProjectIds: definition.requiredProjects?.map((item: { projectId: string }) => item.projectId) ?? [],
