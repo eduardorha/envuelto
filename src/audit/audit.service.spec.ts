@@ -101,6 +101,41 @@ function createChainService(batches: Array<Array<Record<string, unknown>>>) {
   return { service, findMany };
 }
 
+describe('AuditService chain recording', () => {
+  it('chains concurrent records with a single create each and never forks', async () => {
+    const rows: Array<Record<string, any>> = [];
+    const auditLog = {
+      findFirst: jest.fn(async () =>
+        rows.length
+          ? { chainHash: rows[rows.length - 1].chainHash, createdAt: rows[rows.length - 1].createdAt }
+          : null,
+      ),
+      create: jest.fn(async ({ data }: { data: Record<string, any> }) => {
+        rows.push(data);
+        return data;
+      }),
+      update: jest.fn(),
+    };
+    const prisma = { auditLog } as never;
+    const service = new AuditService(prisma);
+
+    await Promise.all([
+      service.record(prisma, { actorUserId: 'u-1', action: 'A', resourceType: 'R', resourceId: '1' }),
+      service.record(prisma, { actorUserId: 'u-1', action: 'B', resourceType: 'R', resourceId: '2' }),
+      service.record(prisma, { actorUserId: 'u-1', action: 'C', resourceType: 'R', resourceId: '3' }),
+    ]);
+
+    expect(auditLog.update).not.toHaveBeenCalled();
+    expect(auditLog.create).toHaveBeenCalledTimes(3);
+    expect(rows).toHaveLength(3);
+    expect(rows[0].previousHash).toBeNull();
+    expect(rows[1].previousHash).toBe(rows[0].chainHash);
+    expect(rows[2].previousHash).toBe(rows[1].chainHash);
+    expect(rows[1].createdAt.getTime()).toBeGreaterThan(rows[0].createdAt.getTime());
+    expect(rows[2].createdAt.getTime()).toBeGreaterThan(rows[1].createdAt.getTime());
+  });
+});
+
 describe('AuditService chain verification', () => {
   it('returns valid for an empty audit log', async () => {
     const { service } = createChainService([[]]);

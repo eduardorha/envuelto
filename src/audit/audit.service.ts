@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import {
   AuthEvent,
   AuthEventResult,
@@ -92,45 +92,67 @@ export function computeChainHash(
 
 @Injectable()
 export class AuditService {
+  /**
+   * Serializa la lectura de la cabeza de la cadena y la escritura del nuevo
+   * registro cuando se usa el cliente raíz. Sin esto, dos escrituras
+   * concurrentes pueden leer la misma cabeza y bifurcar la cadena.
+   */
+  private writeQueue: Promise<unknown> = Promise.resolve();
+  private lastChainTimestamp = 0;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async record(client: AuditDbClient, entry: AuditEntry): Promise<void> {
+    if (client === this.prisma) {
+      const run = this.writeQueue.then(() => this.writeRecord(client, entry));
+      this.writeQueue = run.catch(() => undefined);
+      return run;
+    }
+    // Dentro de una transacción del llamador, SQLite ya serializa las escrituras.
+    await this.writeRecord(client, entry);
+  }
+
+  private async writeRecord(client: AuditDbClient, entry: AuditEntry): Promise<void> {
     const context = getRequestContext();
-    const requestId = entry.requestId ?? context?.requestId;
-    const ipAddress = entry.ipAddress ?? context?.ipAddress;
-    const userAgent = entry.userAgent ?? context?.userAgent;
 
-    // Obtener el último registro de auditoría para encadenar
-    const previous = await client.auditLog.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { chainHash: true },
+    // Cabeza actual de la cadena (el registro con la fecha más reciente).
+    const head = await client.auditLog.findFirst({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { chainHash: true, createdAt: true },
     });
-    const previousHash = previous?.chainHash ?? null;
+    const previousHash = head?.chainHash ?? null;
 
-    const created = await client.auditLog.create({
-      data: {
-        ...entry,
-        requestId,
-        ipAddress,
-        userAgent,
-        previousHash,
-      },
-    });
+    // createdAt estrictamente creciente para que la cabeza sea inequívoca
+    // incluso con varias escrituras en el mismo milisegundo.
+    const createdAt = new Date(
+      Math.max(Date.now(), Math.max(this.lastChainTimestamp, head?.createdAt.getTime() ?? 0) + 1),
+    );
+    this.lastChainTimestamp = createdAt.getTime();
 
+    const id = randomUUID();
     const chainHash = computeChainHash(
-      created.id,
-      created.createdAt,
-      created.actorUserId,
-      created.action,
-      created.resourceType,
-      created.resourceId,
+      id,
+      createdAt,
+      entry.actorUserId,
+      entry.action,
+      entry.resourceType,
+      entry.resourceId,
       previousHash,
-      created.metadata ?? undefined,
+      entry.metadata,
     );
 
-    await client.auditLog.update({
-      where: { id: created.id },
-      data: { chainHash },
+    // Una sola escritura: el hash se calcula antes del insert.
+    await client.auditLog.create({
+      data: {
+        ...entry,
+        id,
+        createdAt,
+        requestId: entry.requestId ?? context?.requestId,
+        ipAddress: entry.ipAddress ?? context?.ipAddress,
+        userAgent: entry.userAgent ?? context?.userAgent,
+        previousHash,
+        chainHash,
+      },
     });
   }
 
