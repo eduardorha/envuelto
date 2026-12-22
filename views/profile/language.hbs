@@ -14,11 +14,7 @@
   </div>
 </div>
 
-{{#if flash}}
-  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
-{{/if}}
-
-<section class="panel">
+ <section class="panel">
   <form method="post" action="/profile/language">
     <input type="hidden" name="csrfToken" value="{{csrfToken}}">
     <label>{{t "profile.language"}}

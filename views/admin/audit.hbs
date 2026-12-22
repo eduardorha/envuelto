@@ -70,10 +70,10 @@
       <tbody>
         {{#each result.items}}
           <tr>
-            <td class="cell-key">{{datetime createdAt}}</td>
+            <td class="cell-key nowrap">{{datetime createdAt}}</td>
             <td><span class="{{badgeClass}}">{{typeLabel}}</span></td>
             <td>{{#if email}}{{email}}{{else}}<span class="muted">—</span>{{/if}}</td>
-            <td><code>{{#if ipAddress}}{{ipAddress}}{{else}}—{{/if}}</code></td>
+            <td class="nowrap"><code>{{#if ipAddress}}{{ipAddress}}{{else}}—{{/if}}</code></td>
             <td class="muted">{{#if userAgent}}{{userAgent}}{{else}}—{{/if}}</td>
             <td><code>{{#if requestId}}{{requestId}}{{else}}—{{/if}}</code></td>
             <td>{{#if reason}}{{reason}}{{else}}<span class="muted">—</span>{{/if}}</td>

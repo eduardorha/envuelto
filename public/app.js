@@ -314,9 +314,21 @@
     var navToggle = document.querySelector('[data-nav-open]');
 
     function setNav(open) {
+      var wasOpen = body.classList.contains('nav-open');
       body.classList.toggle('nav-open', open);
       if (navToggle) navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open && !wasOpen) {
+        var closeButton = document.querySelector('.sidebar [data-nav-close]');
+        if (closeButton) closeButton.focus();
+      } else if (!open && wasOpen && navToggle) {
+        navToggle.focus();
+      }
     }
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !body.classList.contains('nav-open')) return;
+      setNav(false);
+    });
 
     if (navToggle) {
       navToggle.addEventListener('click', function () {
@@ -348,5 +360,8 @@
 
     setupConfirmDialogs();
     setupCatalogValueSync();
+
+    var serverToasts = document.querySelectorAll('[data-toast]');
+    for (var t = 0; t < serverToasts.length; t += 1) wireToast(serverToasts[t]);
   });
 })();

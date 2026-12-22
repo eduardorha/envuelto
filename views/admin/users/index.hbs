@@ -8,11 +8,7 @@
   </div>
 </div>
 
-{{#if flash}}
-  <div class="{{flash.type}}" role="status">{{> icon name="check-circle"}}<span>{{flash.message}}</span></div>
-{{/if}}
-
-<div class="panel toolbar mb-1">
+ <div class="panel toolbar mb-1">
   <form method="get" action="/admin/users">
     <div class="toolbar-search">
       <label class="grow">{{t "common.search"}}
