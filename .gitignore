@@ -21,6 +21,9 @@ data/restore.log
 # Plan de implementación local (no se publica)
 IMPLEMENTATION_PLAN.md
 
+# Instrucciones locales de agentes (no se publican)
+AGENTS.md
+
 # Documentación interna local (no se publica)
 docs/*
 # Los diccionarios de i18n son necesarios en tiempo de ejecución
